@@ -16,7 +16,7 @@ from typing import Any
 
 from ai.llm.template.core import TemplateContext
 from ai.llm.template.session import AGENT_REFUSED_OTHER_SPEC, AGENT_REFUSED_SPECS
-from core.agent.external_agents import EXTERNAL_AGENTS, find_external_agent
+from core.agent.external_agents import EXTERNAL_AGENTS, find_external_agent, require_executor
 from core.chat_history.identity import CHAT_TURN_ID
 from core.chat_history.models import is_real_user_turn_message
 from core.chat_history.text import DEFAULT_USER_DISPLAY_NAME, chat_history_to_turns
@@ -64,8 +64,6 @@ _REQUEST_AGENT = (
     "Set project_dir only for an explicitly named project matching an authorized folder exactly. "
     "Otherwise leave it empty for an isolated workspace."
 )
-_EXECUTOR_NAMES = {kind: spec.name for kind, spec in EXTERNAL_AGENTS.items()}
-_EXECUTORS = ("builtin", *_EXECUTOR_NAMES)
 
 
 def _request_agent_description(executor_ids: Sequence[str] | None = None) -> str:
@@ -215,7 +213,8 @@ class AgentDelegationTools:
     def _refused(self, error: AgentRequestError, *, continuing: bool = False) -> dict[str, Any]:
         """The job was not taken: what went wrong and what to tell the user now."""
         reason = error.error.details.get("reason")
-        if continuing and reason not in AGENT_REFUSED_SPECS:
+        # A continuation keeps its executor, so picking another one cannot help here.
+        if continuing and (reason == "executor_unknown" or reason not in AGENT_REFUSED_SPECS):
             reason = "continuation_unavailable"
         spec = AGENT_REFUSED_SPECS.get(reason, AGENT_REFUSED_OTHER_SPEC)
         context = TemplateContext(locale=self._locale()) if self._locale else TemplateContext()
@@ -228,8 +227,11 @@ class AgentDelegationTools:
         if effort not in ("light", "heavy"):
             return {"ok": False, "error": "effort must be 'light' or 'heavy'"}
         executor = str(executor or "").strip().casefold()
-        if executor and executor not in _EXECUTORS:
-            return {"ok": False, "error": "executor must be empty or one of: " + ", ".join(_EXECUTORS)}
+        if executor:
+            try:
+                require_executor(executor)
+            except AgentRequestError as error:
+                return self._refused(error)
         if requires not in ("", "app_tools", "native_checks"):
             return {"ok": False, "error": "requires must be empty, app_tools or native_checks"}
         context, turn_id = self._context()

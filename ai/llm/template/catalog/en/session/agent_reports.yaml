@@ -16,6 +16,8 @@ agent_refused_executor_capability: |-
   The job was not queued. Explain the missing capability. app_tools means Shinsekai tools and native_checks means host checks on every native tool call. Ask before changing executors and preserve the original requirement.
 agent_refused_executor_unavailable: |-
   The job was not queued. Use the error to say whether the selected executor is disabled, missing or could not be checked. Ask the user to check its status. Do not assume a sign-in failure or switch executors without consent.
+agent_refused_executor_unknown: |-
+  The job was not queued: there is no executor with the name in the error, which also lists the known names. If the name was only misspelled, submit again with the right one. Otherwise tell the user that this executor cannot be used and ask them to choose a known one. Do not switch executors without consent or say the assistant is working on it.
 agent_refused_project_unavailable: |-
   The task has not started. Ask the user to check that the project folder still exists and exactly matches a folder authorized in settings. Do not guess or retry with another path.
 agent_refused_continuation_unavailable: |-

@@ -11,7 +11,7 @@ from application.agent.execution.dispatch_task import profile_for_effort
 from application.agent.executor_discovery import ExecutorDiscovery
 from core.agent.external_agents import (
     EXTERNAL_AGENTS, PROGRAMS, PROVIDER_DEFAULT, executor_capabilities,
-    find_external_agent, installation_ref, session_executor,
+    find_external_agent, installation_ref, require_executor, session_executor,
 )
 from core.agent.ipc import fault
 from core.agent.executor_preferences import Choice, ExecutorSettings, Inventory
@@ -158,8 +158,7 @@ class ExecutorRegistry:
         return kind not in (getattr(settings, "agent_disabled_executors", None) or ())
 
     def bind(self, kind: str) -> Installation:
-        if kind not in EXTERNAL_AGENTS:
-            raise fault("CAPABILITY_UNSUPPORTED", "No task adapter for this executor")
+        require_executor(kind)
         if not self.enabled(kind):
             raise fault("BACKEND_UNAVAILABLE", f"Executor {kind} is disabled",
                         details={"reason": "executor_disabled", "executor": kind})

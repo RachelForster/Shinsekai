@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
-from ai.agent.backends.external.router import ExecutorRouter
+from ai.agent.backends.external.router import ExecutorRouter, _ADAPTERS, _adapter
 from ai.agent.backends.external.session import ExternalSession
-from core.agent.external_agents import PROVIDER_DEFAULT, installation_ref
+from core.agent.external_agents import EXTERNAL_AGENTS, PROVIDER_DEFAULT, installation_ref
 from sdk.agent import AgentBackendConfig, AgentRequestError, AgentSessionConfig
 
 
@@ -143,3 +144,17 @@ def test_legacy_unregistered_reference_cannot_go_to_pi(tmp_path, run_async):
     with pytest.raises(AgentRequestError) as raised:
         run_async(scenario())
     assert raised.value.error.code == "SESSION_BACKEND_MISMATCH" and not pi.opened
+
+
+def test_every_registered_executor_has_an_adapter_imported_on_first_use():
+    assert set(_ADAPTERS) == set(EXTERNAL_AGENTS)
+    for kind, (module, name) in _ADAPTERS.items():
+        adapter = _adapter(kind)
+        assert (type(adapter).__module__, type(adapter).__name__) == (module, name)
+        assert _adapter(kind) is not adapter
+    with pytest.raises(AgentRequestError) as raised:
+        _adapter("gone")
+    assert raised.value.error.code == "CAPABILITY_UNSUPPORTED"
+    fresh = "import sys, ai.agent.backends.external.router as r; print([m for m, _ in r._ADAPTERS.values() if m in sys.modules])"
+    result = subprocess.run([sys.executable, "-B", "-c", fresh], capture_output=True, text=True, timeout=60)
+    assert result.stdout.strip() == "[]", result.stderr

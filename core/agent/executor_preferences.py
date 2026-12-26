@@ -6,13 +6,20 @@ import time
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from core.agent.external_agents import EXECUTOR_KINDS
 from core.storage.codecs import PydanticJsonCodec
 from core.storage.file_store import FileDocumentStore
 
-KINDS = ("builtin", "claude", "codex", "antigravity", "cursor", "dsh")
-Kind = Literal["builtin", "claude", "codex", "antigravity", "cursor", "dsh"]
+
+def _known(kind: str) -> str:
+    if kind not in EXECUTOR_KINDS:
+        raise ValueError("Unknown task executor")
+    return kind
+
+
+Kind = Annotated[str, AfterValidator(_known)]
 Text = Annotated[str, StringConstraints(strict=True, max_length=300, pattern=r"^[^\x00-\x1f\x7f]*$")]
 Level = Annotated[str, StringConstraints(strict=True, max_length=80, pattern=r"^[^\x00-\x1f\x7f]*$")]
 FRESH_SECONDS = 900
@@ -77,8 +84,20 @@ class Inventory(Record):
 
 
 class Preferences(Record):
-    primary: Literal["auto", "builtin", "claude", "codex", "antigravity", "cursor", "dsh"] = "auto"
+    primary: Literal["auto"] | Kind = "auto"
     defaults: dict[Kind, Choice] = Field(default_factory=dict)
+
+
+def _drop_unknown(saved):
+    """Another version may have saved an executor this one lacks. Keep the user's other choices."""
+    if not isinstance(saved, dict):
+        return saved
+    kept = dict(saved)
+    if kept.get("primary") not in EXECUTOR_KINDS:
+        kept["primary"] = "auto"
+    if isinstance(kept.get("defaults"), dict):
+        kept["defaults"] = {kind: choice for kind, choice in kept["defaults"].items() if kind in EXECUTOR_KINDS}
+    return kept
 
 
 class ExecutorSettings:
@@ -87,13 +106,14 @@ class ExecutorSettings:
     def __init__(self, agent_root: Path):
         folder = Path(agent_root) / "executors"
         self.preferences = FileDocumentStore(
-            "executor_preferences", folder / "preferences.json", PydanticJsonCodec(Preferences)
+            "executor_preferences", folder / "preferences.json",
+            PydanticJsonCodec(Preferences, pre_decode=_drop_unknown),
         )
         self.inventory = {
             kind: FileDocumentStore(
                 "executor_" + kind, folder / (kind + ".json"), PydanticJsonCodec(Inventory)
             )
-            for kind in KINDS
+            for kind in EXECUTOR_KINDS
         }
 
     def read(self) -> dict:

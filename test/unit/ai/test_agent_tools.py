@@ -242,3 +242,29 @@ def test_project_and_continuation_refusals_are_distinct(locale, folder, followup
     assert not response["ok"] and folder in response["note"]
     response = tools.request_agent("Continue", continue_from="at-1")
     assert not response["ok"] and followup in response["note"]
+
+
+def test_continuing_a_task_of_a_removed_executor_does_not_offer_another_one():
+    from ai.tools.agent_tools import AgentDelegationTools
+
+    class Removed(FakeRequester):
+        def request_agent(self, request):
+            raise AgentRequestError(AgentError(
+                code="CAPABILITY_UNSUPPORTED", message="No task adapter for executor 'gone'",
+                details={"reason": "executor_unknown", "executor": "gone"},
+            ))
+
+    note = AgentDelegationTools(Removed(), locale=lambda: "en").request_agent("Go on", continue_from="at-1")["note"]
+    assert "was not continued" in note and "choose a known one" not in note
+
+
+@pytest.mark.parametrize("locale,consent", [("zh_CN", "未经同意"), ("en", "without consent"), ("ja", "同意なく")])
+def test_unknown_executor_is_refused_with_the_registered_names(locale, consent):
+    from ai.tools.agent_tools import AgentDelegationTools
+    from core.agent.external_agents import EXTERNAL_AGENTS
+
+    requester = FakeRequester()
+    response = AgentDelegationTools(requester, locale=lambda: locale).request_agent("Fix it.", executor="gemini")
+    assert not response["ok"] and response["errorCode"] == "CAPABILITY_UNSUPPORTED"
+    assert all(name in response["error"] for name in ("gemini", "builtin", *EXTERNAL_AGENTS))
+    assert consent in response["note"] and requester.requests == []

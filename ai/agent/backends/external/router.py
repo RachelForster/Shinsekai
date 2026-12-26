@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator
+from importlib import import_module
 from pathlib import Path
 
 from ai.agent.backends.external.events import ExternalEvents
@@ -23,29 +24,21 @@ from sdk.agent import (
 )
 
 
+_ADAPTERS = {
+    "claude": ("ai.agent.backends.external.claude_code", "ClaudeCodeAdapter"),
+    "codex": ("ai.agent.backends.external.codex", "CodexAdapter"),
+    "antigravity": ("ai.agent.backends.external.antigravity", "AntigravityAdapter"),
+    "cursor": ("ai.agent.backends.external.cursor", "CursorAdapter"),
+    "dsh": ("ai.agent.backends.external.dsh", "DshAdapter"),
+}
+
+
 def _adapter(kind: str):
     """A fresh adapter for one attempt; imported only when that executor is used."""
-    if kind == "claude":
-        from ai.agent.backends.external.claude_code import ClaudeCodeAdapter
-
-        return ClaudeCodeAdapter()
-    if kind == "codex":
-        from ai.agent.backends.external.codex import CodexAdapter
-
-        return CodexAdapter()
-    if kind == "antigravity":
-        from ai.agent.backends.external.antigravity import AntigravityAdapter
-
-        return AntigravityAdapter()
-    if kind == "cursor":
-        from ai.agent.backends.external.cursor import CursorAdapter
-
-        return CursorAdapter()
-    if kind == "dsh":
-        from ai.agent.backends.external.dsh import DshAdapter
-
-        return DshAdapter()
-    raise fault("CAPABILITY_UNSUPPORTED", "Unknown task executor")
+    if kind not in _ADAPTERS:
+        raise fault("CAPABILITY_UNSUPPORTED", "Unknown task executor")
+    module, name = _ADAPTERS[kind]
+    return getattr(import_module(module), name)()
 
 
 class ExecutorRouter:

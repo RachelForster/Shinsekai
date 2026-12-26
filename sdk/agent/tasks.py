@@ -370,8 +370,8 @@ class AgentDelegationRequest(AgentContract):
 
     task: _DelegatedTaskText
     effort: Literal["light", "heavy"] = "heavy"
-    executor: Literal["builtin", "claude", "codex", "antigravity", "cursor", "dsh"] | None = None
-    """Who does the job; ``None`` is the user's default executor."""
+    executor: _Identifier | None = None
+    """Who does the job; ``None`` is the user's default executor. The host refuses a name it does not know."""
     requires: Literal["app_tools", "native_checks"] | None = None
     """An additional capability the job needs. Never grants a permission."""
     continue_from: _HostKey | None = None

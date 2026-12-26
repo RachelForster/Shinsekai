@@ -143,6 +143,7 @@ export const agentZhCNMessages = {
   "agent.handoff.reviewUnknown": "上一次尝试可能改过、也可能没改过这些文件。请先检查，再决定是否继续：\n{paths}",
   "agent.escalated": "这个任务已转交给深度执行继续处理。",
   "agent.handoffBlocked": "旧的执行进程没有确认退出，任务已暂停，未转交。",
+  "agent.executorUnknown": "当前版本没有「{executor}」这个执行器，任务没有开始。",
   "agent.folders.title": "助手授权文件夹",
   "agent.folders.description":
     "「自动」等级下，助手可直接在这些文件夹中新建和修改文件，其他位置的更改由「权限判断」模型评估。读取文件无需授权。",

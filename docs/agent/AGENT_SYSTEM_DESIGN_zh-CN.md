@@ -523,7 +523,7 @@ assets/agent/
 ### 12.1 已实现的公共接口
 
 - `sdk.agent.AgentClient`：完整的调用方任务 API，由实现绑定真实调用方身份。
-- `AgentRequester`：角色的提交、查询、列举、回答与取消端口（`request_agent`、`get_agent_task`、`cancel_agent_task`、`list_agent_tasks`、`answer_agent_question`）；`AgentDelegationRequest` 支持 `task`、`effort`（`light`/`heavy`）、`context_refs`、`request_id`、`source_turn_id` 与受限上下文片段 `context`（仅允许 `chat:user_utterance` / `chat:recent_dialogue`）。
+- `AgentRequester`：角色的提交、查询、列举、回答与取消端口（`request_agent`、`get_agent_task`、`cancel_agent_task`、`list_agent_tasks`、`answer_agent_question`）；`AgentDelegationRequest` 支持 `task`、`effort`（`light`/`heavy`）、`executor`（开放标识，由宿主核对，见 §12.5）、`context_refs`、`request_id`、`source_turn_id` 与受限上下文片段 `context`（仅允许 `chat:user_utterance` / `chat:recent_dialogue`）。
 - `AgentDelegationInbox`：聊天生命周期使用的投递读取、确认与上下文失效端口，不注册为角色工具。
 - `AgentBackend` / `AgentHostPort` / `AgentNativeToolGate`：worker 内的异步后端、宿主工具、原生工具闸门与补充输入契约；后端 session handle 不进入公共 JSON。
 - `AgentTask` / `AgentEvent` 等 DTO：Python 字段为 snake_case，使用 `to_wire()` 生成 camelCase JSON，使用 `model_validate()` 或 `model_validate_json()` 校验输入。时间统一转换为 UTC，未知用量保留 `null`。
@@ -580,10 +580,11 @@ except AgentRequestError as exc:
 ### 12.5 本机编程智能体作为执行器
 
 - **选择**：`request_agent` 点名的执行器优先。新任务没点名时采用用户设置的首选执行器，首选为 `auto` 时由宿主 `ExecutorRegistry.choose` 结合任务内容、工程上下文、所需能力、套餐和余量选择。依赖应用工具或逐步原生工具检查的自动任务只交给 Pi。续接复用原会话的执行器及模型绑定。
+- **名单**：执行器名在 `sdk.agent` 中是开放标识。已接入的程序只登记在 `core/agent/external_agents.py`：`PROGRAMS` 是全部程序，`EXTERNAL_AGENTS` 是其中有权限闸门、可以接任务的。派单时点名其他名字会以 `CAPABILITY_UNSUPPORTED`、`reason=executor_unknown` 拒绝，不会改派。已排队的任务若绑定到不再接入的执行器，恢复队列后以同一原因失败，不挡住其他任务。首选设置文件里不认识的执行器读取时忽略（首选退回 `auto`），其余选择保留，保存设置时仍拒绝未知名字。
 - **候选**：`ExecutorDiscovery` 在后台查询本机工具，常规刷新间隔为 5 分钟。自动派单只采用 15 分钟内的外部清单，跳过已禁用、不可用、登录失效或不支持所选模型与思考强度的候选。DSH 按工具提供的模型判断。宿主在提交和启动时检查安装，外部 worker 只接收当次执行器绑定和相应策略。
 - **额度**：`core/agent/route_executor.py` 取未重置的共享窗口与当前模型适用窗口的最小余量。没有适用窗口时再看余额，未知余量不加分。工具自行选模型且无法确定默认模型时，保守采用仍有效的窗口。
 - **执行反馈**：只有适配器明确标为 `LIMIT_EXCEEDED` 且 `reason=provider_quota` 的任务错误，才让自动派单在接下来的 5 分钟跳过该安装和模型（Pi 按凭据槽和模型区分）。标记仅存在当前运行实例中，同一绑定执行成功会提前解除。仍有效的额度窗口独立生效。登录问题、单任务预算和普通回复不触发此标记。已失败的任务不会自动重放。
-- **接入**：`ai/agent/backends/external/router.py` 根据绑定选择适配器，会话仍放在 `<state_ref>/<session_id>`，`binding.json` 记住执行器和它自己的对话 id。
+- **接入**：`ai/agent/backends/external/router.py` 根据绑定选择适配器（`_ADAPTERS` 登记各执行器的适配器，用到时才导入），会话仍放在 `<state_ref>/<session_id>`，`binding.json` 记住执行器和它自己的对话 id。
   - Claude Code：`claude -p` 的 stream-json 控制协议，PreToolUse 钩子把每次工具调用交给宿主。
   - Antigravity、Cursor、DSH 使用 Agent Client Protocol。Cursor 和 DSH 复用 `acp.py` 与 `acp_tools.py`，Antigravity 单独处理会话和工具请求：
     - Antigravity：`agy acp`，`session/request_permission` 与 `fs/*` 读写经宿主核准。

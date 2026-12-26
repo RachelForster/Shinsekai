@@ -157,6 +157,7 @@ export const agentJaMessages: Record<AgentMessageKey, string> = {
     "前回の試行でこれらのファイルが変更されたかどうか確認できません。確認してから続けるか決めてください：\n{paths}",
   "agent.escalated": "このタスクは詳細実行に引き継がれました。",
   "agent.handoffBlocked": "以前の実行プロセスの終了を確認できなかったため、引き継がずに一時停止しました。",
+  "agent.executorUnknown": "このバージョンには実行プログラム「{executor}」がないため、タスクを開始できませんでした。",
   "agent.folders.title": "アシスタントの許可フォルダー",
   "agent.folders.description":
     "「自動」レベルでは、アシスタントがこれらのフォルダー内のファイルを直接作成・編集できます。その他の場所での変更は「権限の判断」モデルが評価します。ファイルの読み取りに承認は不要です。",

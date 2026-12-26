@@ -157,6 +157,7 @@ export const agentEnMessages: Record<AgentMessageKey, string> = {
     "The previous attempt may or may not have changed these files. Check them, then decide whether to continue:\n{paths}",
   "agent.escalated": "This task was handed over to a deep task to continue.",
   "agent.handoffBlocked": "The previous process did not confirm that it exited. The task was paused, not handed over.",
+  "agent.executorUnknown": "This version has no executor named “{executor}”. The task did not start.",
   "agent.folders.title": "Assistant authorized folders",
   "agent.folders.description":
     "At the Auto level, the assistant can create and edit files in these folders directly. The Permission check model evaluates changes elsewhere. Reading files requires no authorization.",

@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 
 from core.agent.ipc import fault
-from core.agent.external_agents import PLAN_TOOL, executor_capabilities, session_executor
+from core.agent.external_agents import PLAN_TOOL, executor_capabilities, require_executor, session_executor
 from core.agent.project import bind_project
 from sdk.agent import (
     AGENT_REFUSAL_CONFIGURATION,
@@ -176,6 +176,7 @@ class AgentDelegationOrigins(AgentTaskRecords):
                 task = self._authorize_task(previous["taskId"], client)
                 return AgentTaskReceipt(task_id=task.task_id, status=task.status)
             executor = request.executor or "builtin"
+            require_executor(executor)
             if not request.executor and not request.continue_from and self.executor_registry:
                 executor = self.executor_registry.choose(
                     request.task, request.effort, project=bool(request.project_dir),

@@ -69,6 +69,7 @@ AGENT_REFUSED_SPECS: Mapping[str, PromptSpec[TemplateContext, TemplateContext]] 
     "executor_capability": _refusal("executor_capability"),
     "executor_disabled": _refusal("executor_unavailable"),
     "executor_unavailable": _refusal("executor_unavailable"),
+    "executor_unknown": _refusal("executor_unknown"),
 }
 """What to tell the user when the assistant refused a job, by the refusal's reason."""
 AGENT_REFUSED_OTHER_SPEC = _refusal("other")

@@ -265,3 +265,46 @@ def test_legacy_binding_and_moved_program_cannot_fall_back_to_pi(start, programs
     with pytest.raises(AgentRequestError) as raised:
         registry.resolve(session)
     assert raised.value.error.code == "BACKEND_UNAVAILABLE"
+
+
+def test_unknown_executor_is_refused_without_a_task_or_a_substitute(start):
+    owner, attempts = start(ModelConfig())
+    for submit in (
+        lambda: _delegate(owner, "gone"),
+        lambda: _delegate(owner, "gone", requires="native_checks"),
+        lambda: owner.dispatch_task(UI_ORIGIN, effort="heavy", text="inspect", request_id="direct", executor="gone"),
+    ):
+        with pytest.raises(AgentRequestError) as raised:
+            submit()
+        assert raised.value.error.code == "CAPABILITY_UNSUPPORTED"
+        assert raised.value.error.details == {"reason": "executor_unknown", "executor": "gone"}
+    with owner.access() as client:
+        assert not client.list_tasks().tasks and not client.list_sessions().sessions
+    assert attempts == []
+
+
+def _rebind(service, session_id, kind):
+    record = service._session_record(session_id)
+    service._store.put("session", session_id, {**record, "executorId": kind, "executorRef": f"external:{kind}:x"})
+
+
+def test_stored_work_of_a_removed_executor_loads_and_fails_without_holding_the_queue(start):
+    owner, attempts = start(ModelConfig())
+    done = _task(owner, _delegate(owner, "claude"))
+    service = owner._service
+    with service._cv:
+        removed, kept = _delegate(owner, "codex"), _delegate(owner, "codex")
+        service.queue_paused = True
+        _rebind(service, done.session_id, "gone")
+        _rebind(service, service._task(removed.task_id).session_id, "gone")
+    owner.close()
+    new_owner, _ = start(ModelConfig())
+    new_owner.resume_queue()
+    failed = _task(new_owner, removed)
+    assert failed.status == "failed" and failed.error.details["reason"] == "executor_unknown"
+    assert _task(new_owner, kept).result.summary == "codex"
+    for options in ({}, {"requires": "app_tools"}):
+        with pytest.raises(AgentRequestError) as raised:
+            _delegate(new_owner, None, continue_from=done.task_id, **options)
+        assert raised.value.error.details["reason"] == "executor_unknown"
+    assert attempts == []

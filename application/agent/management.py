@@ -28,7 +28,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from core.agent.external_agents import session_executor
+from core.agent.external_agents import EXECUTOR_KINDS, session_executor
 from core.agent.ipc import fault
 from core.agent.project import verify_project
 from core.agent.storage import AgentStore
@@ -325,6 +325,8 @@ class AgentService(
             self._ensure_open()
             if self.executor_registry:
                 for session in self._queued_sessions():
+                    if session_executor(session)[0] not in EXECUTOR_KINDS:
+                        continue  # It would hold back the queue for good. Its own start fails and says why.
                     if session.project_dir or session.project_identity:
                         verify_project(session, self.authorized_roots())
                     if self.executor_registry.resolve(session) is None and (

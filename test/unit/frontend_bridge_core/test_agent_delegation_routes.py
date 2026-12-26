@@ -206,3 +206,14 @@ def test_chat_side_client_comes_only_from_the_host_environment():
     with pytest.raises(AgentRequestError) as failure:
         client.read_deliveries()
     assert failure.value.error.code == "BACKEND_UNAVAILABLE" and failure.value.error.retryable
+
+
+def test_an_unknown_executor_comes_back_as_a_structured_refusal(bridge):
+    runtime, base = bridge
+    _, client = chat(runtime, base)
+    for requires in (None, "app_tools"):
+        with pytest.raises(AgentRequestError) as raised:
+            client.request_agent(AgentDelegationRequest(task="Inspect.", executor="gone", requires=requires))
+        assert raised.value.error.code == "CAPABILITY_UNSUPPORTED"
+        assert raised.value.error.details == {"reason": "executor_unknown", "executor": "gone"}
+    assert not client.list_agent_tasks().tasks

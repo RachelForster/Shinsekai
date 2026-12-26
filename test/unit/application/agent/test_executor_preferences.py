@@ -1,5 +1,6 @@
 """Real queue with local, non-billable worker doubles and disposable settings."""
 
+import json
 import time
 from types import SimpleNamespace
 
@@ -38,10 +39,31 @@ def test_setting_checks_real_model_effort_and_concurrent_revision(tmp_path):
     select(first, "codex", {"codex": CHOICE})
     assert other.save({"primary":"auto"}, revision) == {"error":"conflict"}
     assert other.preferences.get().defaults["codex"].effort == "special"
-    with pytest.raises(ValidationError):
-        first.save({"primary":"unregistered"}, first.preferences.revision)
+    for unknown in ({"primary": "unregistered"}, {"defaults": {"unregistered": {}}}):
+        with pytest.raises(ValidationError):
+            first.save(unknown, first.preferences.revision)
     with pytest.raises(ValidationError):
         Choice(model="--settings")
+
+
+def test_saved_file_loads_and_an_unknown_executor_only_drops_its_own_entry(start, tmp_path):
+    saved = {"primary": "codex", "defaults": {"codex": CHOICE, "claude": {"model": "", "effort": ""}}}
+    file = tmp_path / "executors" / "preferences.json"
+    file.parent.mkdir(parents=True)
+    file.write_text(json.dumps(saved, indent=2) + "\n", encoding="utf-8")
+    store = ExecutorSettings(tmp_path)
+    assert store.read()["settings"] == saved
+    foreign = {"primary": "gone", "defaults": {"gone": {"model": "m", "speed": 1}, **saved["defaults"]}}
+    file.write_text(json.dumps(foreign), encoding="utf-8")
+    view = store.read()
+    assert view["settings"] == {**saved, "primary": "auto"}
+    assert json.loads(file.read_text(encoding="utf-8")) == foreign
+    owner, _ = start(ModelConfig())
+    assert owner._service.executor_registry.choose("look up a word", "light") == "builtin"
+    record(store)
+    assert store.save({**view["settings"], "primary": "claude"}, view["revision"])["settings"] == {
+        **saved, "primary": "claude",
+    }
 
 
 def test_precedence_and_continuation_snapshot(start, tmp_path):

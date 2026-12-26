@@ -59,6 +59,8 @@ PROGRAMS: dict[str, ExternalAgentSpec] = {
     "dsh": ExternalAgentSpec("dsh", "dsh", (), "DeepSeek Harness", "acp_permission"),
 }
 EXTERNAL_AGENTS = {kind: spec for kind, spec in PROGRAMS.items() if spec.gate}
+EXECUTOR_KINDS = ("builtin", *EXTERNAL_AGENTS)
+"""Every ``executor`` that can take a task."""
 PLAN_TOOL = "shinsekai.plan"
 PROVIDER_DEFAULT = "provider-default"
 
@@ -77,11 +79,24 @@ def session_executor(session: AgentSessionConfig) -> tuple[str, str | None]:
     return session.executor_id or "builtin", session.executor_ref
 
 
+def require_executor(kind: str) -> None:
+    """Refuse a name without an adapter; in requests and stored sessions it is an open identifier."""
+    if kind not in EXECUTOR_KINDS:
+        from core.agent.ipc import fault
+
+        raise fault(
+            "CAPABILITY_UNSUPPORTED",
+            f"No task adapter for executor {kind!r}. Known executors: {', '.join(EXECUTOR_KINDS)}",
+            details={"reason": "executor_unknown", "executor": kind},
+        )
+
+
 def executor_capabilities(kind: str) -> AgentBackendCapabilities:
     """The same limits apply to discovery, admission and the actual worker handshake."""
     from sdk.agent import AgentBackendCapabilities
 
-    spec = None if kind == "builtin" else EXTERNAL_AGENTS[kind]
+    require_executor(kind)
+    spec = EXTERNAL_AGENTS.get(kind)
     return AgentBackendCapabilities(
         host_tools=True,
         tool_policy_enforcement=True,
@@ -127,6 +142,7 @@ def agent_environment(extra: Mapping[str, str] | None = None) -> dict[str, str]:
 
 
 __all__ = [
-    "agent_environment", "EXTERNAL_AGENTS", "PROGRAMS", "PLAN_TOOL", "PROVIDER_DEFAULT", "ExternalAgentSpec",
-    "executor_capabilities", "executor_descriptor", "find_external_agent", "installation_ref", "session_executor",
+    "agent_environment", "EXECUTOR_KINDS", "EXTERNAL_AGENTS", "PROGRAMS", "PLAN_TOOL", "PROVIDER_DEFAULT",
+    "ExternalAgentSpec", "executor_capabilities", "executor_descriptor", "find_external_agent", "installation_ref",
+    "require_executor", "session_executor",
 ]
