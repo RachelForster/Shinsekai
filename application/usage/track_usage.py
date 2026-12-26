@@ -54,17 +54,33 @@ class UsageService:
         self._rate_store = open_exchange_rate_store(layout)
         self._download_rates = download_rates
         self._clock = clock
+        self._balance_lock = threading.Lock()
+        self._balance_revision = None
+        self._balance_rows: list[dict[str, Any]] = []
         self._refresh_lock = threading.Lock()
         self._refreshing = False
 
-    def summary(self, *, since: float = 0.0, until: float | None = None) -> dict[str, Any]:
+    def summary(
+        self, *, since: float = 0.0, until: float | None = None,
+        cast_key: str | None = None, cast_label: str = "", current_chat: bool = False,
+    ) -> dict[str, Any]:
         table = self._table_store.get()
         rates = self._rate_store.get()
         now = self._clock()
         if price_table_is_stale(table, now=now) or now - rates.fetched_at > EXCHANGE_RATE_MAX_AGE_SECONDS:
             self._refresh_in_background()
         book = self._book_store.get()
-        payload = summarize_usage(self._usage.events(since=since, until=until), table=table, book=book)
+        # An unknown chat has no attributable rows. Never silently substitute the global ledger.
+        events = [] if current_chat and not cast_key else self._usage.events(
+            since=since, until=until, cast_key=cast_key,
+        )
+        payload = summarize_usage(events, table=table, book=book)
+        payload["castLabel"] = cast_label
+        payload["castKey"] = cast_key
+        if not current_chat:
+            payload["casts"] = self._usage.casts()
+            if not cast_key:
+                payload["prefilled"] = self.prefilled_balances() if book.balances else []
         payload["since"] = since
         payload["userPrices"] = user_prices_payload(book)
         payload["priceTable"]["refreshing"] = self._refreshing
@@ -78,16 +94,20 @@ class UsageService:
 
     def prefilled_balances(self) -> list[dict[str, Any]]:
         """Each prefilled balance minus what was spent since it was entered."""
-        book = self._book_store.get()
-        if not book.balances:
-            return []
-        since = min(balance.set_at for balance in book.balances.values())
-        return prefilled_balances(
-            self._usage.events(since=since),
-            table=self._table_store.get(),
-            book=book,
-            rates=self._rate_store.get().rates,
-        )
+        # Multiple panels poll every five seconds. Reprice the retained history only on change.
+        with self._balance_lock:
+            revision = (self._book_store.revision, self._table_store.revision,
+                        self._rate_store.revision, self._usage.ledger_revision())
+            if revision != self._balance_revision:
+                book = self._book_store.get()
+                self._balance_rows = prefilled_balances(
+                    self._usage.events(),
+                    table=self._table_store.get(),
+                    book=book,
+                    rates=self._rate_store.get().rates,
+                ) if book.balances else []
+                self._balance_revision = revision
+            return [row.copy() for row in self._balance_rows]
 
     def set_prefilled_balance(self, provider: str, amount: float | None, currency: str = "USD") -> list[dict[str, Any]]:
         """Save (or, with ``None``, remove) the balance the user entered for ``provider``."""

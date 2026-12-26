@@ -188,6 +188,7 @@ export const storyZhCNMessages = {
   "template.error.generateFallback": "请检查角色与背景选择。",
   "template.error.launchFailed": "启动失败",
   "template.error.saveFallback": "模板内容未保存。",
+  "template.error.setupNotRemembered": "这次的设置没能记住，下次打开可能还是之前的",
   "template.field.background": "背景",
   "template.field.characters": "角色",
   "template.field.content": "内容",

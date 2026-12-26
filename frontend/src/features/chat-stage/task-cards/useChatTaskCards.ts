@@ -7,8 +7,10 @@ import { platformErrorCode } from "../../../shared/platform/errors";
 
 /** While a card's task runs or its events are still being read. */
 export const ACTIVE_POLL_MS = 1000;
-/** Only to notice a newly delegated task; nothing on the stage is moving. */
-export const IDLE_POLL_MS = 10_000;
+/** Only to notice a newly delegated task, soon enough to watch a short one. */
+export const IDLE_POLL_MS = 3000;
+/** Nobody sees the stage. */
+export const HIDDEN_POLL_MS = 10_000;
 /** The host has no agent runtime (Android, preview, or the runtime is stopped). */
 export const UNAVAILABLE_POLL_MS = 60_000;
 const FINISHED_WINDOW_MS = 12 * 60 * 60 * 1000;
@@ -85,7 +87,7 @@ export function useChatTaskCards(): ChatTaskCardsState {
     const schedule = (delay: number) => {
       window.clearTimeout(timer);
       if (disposed) return;
-      const wait = document.visibilityState === "hidden" ? Math.max(delay, IDLE_POLL_MS) : delay;
+      const wait = document.visibilityState === "hidden" ? Math.max(delay, HIDDEN_POLL_MS) : delay;
       timer = window.setTimeout(() => void poll(), wait);
     };
     const poll = async () => {

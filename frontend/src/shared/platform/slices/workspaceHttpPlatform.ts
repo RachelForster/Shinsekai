@@ -3,6 +3,7 @@ import { isTauriDesktop, openDesktopExternalUrl } from "../../desktop/desktopApi
 import { ExternalLinkUnsupportedError } from "../externalLink";
 import type { HttpTransport } from "../httpTransport";
 import type {
+  AssetFolderOpenRequest,
   DiagnosticBundleResult,
   FileBrowserSnapshot,
   FilesPlatform,
@@ -213,6 +214,12 @@ export function createFilesHttpPlatform(transport: HttpTransport): FilesPlatform
   const { bridgeUrl, requestBlob, requestJson, uploadFiles } = transport;
 
   return {
+    openAssetFolder(request: AssetFolderOpenRequest) {
+      return requestJson<{ path: string }>("/api/files/asset-folder/open", {
+        body: JSON.stringify(request),
+        method: "POST",
+      });
+    },
     openT2iWorkflowFolder() {
       return requestJson<{ path: string }>("/api/files/t2i-workflows/open", { method: "POST" });
     },
@@ -366,6 +373,11 @@ export function createTemplatesHttpPlatform(transport: HttpTransport): Templates
       }),
     saveSession: (session) =>
       requestJson<TemplateLaunchSession>("/api/templates/session", {
+        body: JSON.stringify(session),
+        method: "POST",
+      }),
+    saveSetupDraft: (session) =>
+      requestJson<TemplateLaunchSession>("/api/templates/session/draft", {
         body: JSON.stringify(session),
         method: "POST",
       }),

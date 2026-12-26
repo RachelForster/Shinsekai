@@ -6,6 +6,7 @@
   gap: var(--space-3);
 }
 
+.model-state-editor__header-actions,
 .model-state-editor__delete-actions {
   display: flex;
   flex-wrap: wrap;

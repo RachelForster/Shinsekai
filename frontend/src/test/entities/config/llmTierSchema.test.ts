@@ -55,6 +55,7 @@ const DEFAULT_ASSIGNMENT = {
   compact: "tier_save",
   memory: "tier_save",
   perception: "tier_fast",
+  permission_check: "tier_fast",
   proactive: "tier_save",
   stage_cues: "tier_fast",
 };
@@ -99,7 +100,7 @@ describe("llmTierSchema", () => {
         id: "tier_save",
         name: "省",
       }),
-      entry({ features: ["agent_quick"], id: "tier_fast", name: "快" }),
+      entry({ features: ["agent_quick", "permission_check"], id: "tier_fast", name: "快" }),
       entry({
         api_key: "own-key",
         base_url: "https://example.com/v1",
@@ -138,6 +139,7 @@ describe("llmTierSchema", () => {
       ...DEFAULT_ASSIGNMENT,
       compact: "main",
       perception: "tier_save",
+      permission_check: "main",
       proactive: "main",
       stage_cues: "main",
     });
@@ -170,7 +172,7 @@ describe("llmTierSchema", () => {
         entry({ api_key: "own", features: ["agent_quick"], id: "route-4", model: "flash", provider: "Gemini" }),
       ]),
     );
-    expect(plan.tierOf).toEqual(DEFAULT_ASSIGNMENT);
+    expect(plan.tierOf).toEqual({ ...DEFAULT_ASSIGNMENT, permission_check: "main" });
     expect(plan.slots).toEqual({
       tier_fast: { ...EMPTY_TIER_SLOT, model: "flash-lite", provider: "Gemini" },
       tier_save: { ...EMPTY_TIER_SLOT, flex: true, flexStandardFallback: true },
@@ -192,7 +194,13 @@ describe("llmTierSchema", () => {
     expect(LLM_MODEL_TIERS.map((tier) => plan.slots[tier.id].provider)).toEqual(["ChatGPT", "ChatGPT", "ChatGPT"]);
     expect(plan.tierOf).toMatchObject({ agent_main: "tier_strong", memory: "tier_save", perception: "tier_fast" });
     // These used the main chat model and still do, although their default tiers now have a model.
-    expect(tierFeatures(plan, "main")).toEqual(["compact", "proactive", "stage_cues", "agent_quick"]);
+    expect(tierFeatures(plan, "main")).toEqual([
+      "compact",
+      "proactive",
+      "stage_cues",
+      "agent_quick",
+      "permission_check",
+    ]);
     expect(plan.kept).toEqual([]);
   });
 

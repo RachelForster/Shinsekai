@@ -792,15 +792,15 @@ export function createChatPreviewPlatform(ctx: BrowserPreviewContext): ChatPlatf
       await delay(null, 80);
       const chat = getChat();
       const templateSession = getTemplateSession();
-      const player = config.characters.find(
-        (item) =>
-          item.name === templateSession?.playerCharacter && templateSession?.selectedCharacters?.includes(item.name),
-      );
-      const character = config.characters.find(
-        (item) => templateSession?.selectedCharacters?.includes(item.name) && item.name !== player?.name,
-      );
-      const background = config.background_list.find((item) => item.name === templateSession?.background);
       const historyPath = templateSession?.historyPath || chat.historyPath || "./data/chat_history/preview";
+      // The stored session may be a new-chat draft that nobody started; the chat keeps its own settings.
+      const launched = conversations.get(historyPath)?.payload;
+      const cast = launched?.characters ?? templateSession?.selectedCharacters ?? [];
+      const playerName = launched ? launched.playerCharacter : templateSession?.playerCharacter;
+      const backgroundName = launched ? launched.backgroundName : templateSession?.background;
+      const player = config.characters.find((item) => item.name === playerName && cast.includes(item.name));
+      const character = config.characters.find((item) => cast.includes(item.name) && item.name !== player?.name);
+      const background = config.background_list.find((item) => item.name === backgroundName);
       const playerIndex = player?.sprites?.length
         ? Math.min(Math.max(0, player.portrait_sprite_index ?? 0), player.sprites.length - 1)
         : 0;
@@ -824,7 +824,7 @@ export function createChatPreviewPlatform(ctx: BrowserPreviewContext): ChatPlatf
         dialogText: "",
         historyPath,
         sprites:
-          templateSession?.showInitialSprite === false
+          (launched ?? templateSession)?.showInitialSprite === false
             ? []
             : character?.sprites[0]
               ? [

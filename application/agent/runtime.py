@@ -8,8 +8,10 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
+from application.agent.apply_approval_level import StepApprovals, approval_level_of
 from application.agent.permissions.check_host_tool_paths import AgentAppFolders
 from application.agent.execute_host_tool import AgentHostTool
+from application.agent.judge_permission import FastModelJudge
 from application.agent.management import AgentProfile, AgentService
 from application.agent.delegation.delegate_task import AgentDelegations
 from application.agent.execution.dispatch_task import dispatch_task
@@ -17,6 +19,7 @@ from application.agent.pi_configuration import (
     prepare_pi_agent,
     resolve_profile_models,
 )
+from application.agent.record_work_plan import work_plan_tool
 from application.agent.skills import BUNDLED_SKILL_REFS
 from application.agent.execution.task_profiles import (
     DEEP_NATIVE_TOOLS,
@@ -24,8 +27,12 @@ from application.agent.execution.task_profiles import (
     EXECUTOR_INPUT_TIMEOUT_MS,
     QUICK_PROFILE,
 )
+from application.remote.manage_paired_devices import remote_config_lock
+from config.models.system_settings import AgentApprovalLevel
 from core.agent.ipc import fault
 from sdk.agent import (
+    AGENT_REFUSAL_CONFIGURATION,
+    AGENT_REFUSAL_QUEUE_PAUSED,
     AgentBackendConfig,
     AgentClient,
     AgentDelegationRequest,
@@ -86,7 +93,7 @@ class AgentRuntime:
         self.app_folders = app_folders
         self._prepare = prepare
         self._service_factory = service_factory
-        self._tools = tools
+        self._tools = tools = (work_plan_tool(), *tools)
         names = tuple(tool.definition.name for tool in tools)
         self._profile = replace(ASSISTANT_PROFILE, tool_names=names)
         read_only = tuple(
@@ -101,6 +108,9 @@ class AgentRuntime:
         )
         if not all(profile.tool_gate for profile in self._profiles):
             raise ValueError("Every Agent profile must check built-in tools")
+        self._approvals = StepApprovals(
+            lambda: approval_level_of(self._system_config()), FastModelJudge(config_manager)
+        )
         self._lock = threading.RLock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -166,6 +176,7 @@ class AgentRuntime:
                         profiles=self._profiles,
                         tools=self._tools,
                         authorized_roots=self._authorized_roots,
+                        approvals=self._approvals,
                         app_folders=self.app_folders,
                     )
                 self._register_agent_store(self._service)
@@ -189,6 +200,7 @@ class AgentRuntime:
                         tools=self._tools,
                         worker_environment=setup.worker_environment,
                         authorized_roots=self._authorized_roots,
+                        approvals=self._approvals,
                         model_refs=self._model_refs(setup),
                         credentials_stale=getattr(setup, "credentials_stale", None),
                         app_folders=self.app_folders,
@@ -218,9 +230,26 @@ class AgentRuntime:
                         )
                     )
 
+    def _system_config(self):
+        return getattr(getattr(self.config_manager, "config", None), "system_config", None)
+
     def _authorized_roots(self) -> tuple[str, ...]:
-        system = getattr(getattr(self.config_manager, "config", None), "system_config", None)
-        return tuple(getattr(system, "agent_authorized_dirs", None) or ())
+        return tuple(getattr(self._system_config(), "agent_authorized_dirs", None) or ())
+
+    def set_approval_level(self, level: AgentApprovalLevel, *, confirmed: bool = False) -> None:
+        """Change the user's permission level; the next decision reads it.
+
+        ``full`` runs everything without asking, so it needs ``confirmed``: the
+        user's yes to the warning.
+        """
+        if level == "full" and not confirmed:
+            raise fault("INVALID_REQUEST", "Full access needs the user's confirmation")
+        with remote_config_lock():
+            config = self.config_manager.config
+            config.system_config = config.system_config.model_copy(
+                update={"agent_approval_level": level}
+            )
+            self.config_manager.save_system_config()
 
     @staticmethod
     def _model_refs(setup) -> dict[str, str]:
@@ -327,6 +356,7 @@ class AgentRuntime:
                 "modelRef": self._setup.model_ref if self._setup else None,
                 "configurationChanged": changed,
                 "queuePaused": bool(self._service and self._service.queue_paused),
+                "approvalLevel": approval_level_of(self._system_config()),
                 "error": self._error.to_wire() if self._error else None,
             }
 
@@ -379,10 +409,17 @@ class AgentRuntime:
         with self._lock:
             service = self._available_service(True)
             snapshot = self.snapshot()
-            if snapshot["configurationChanged"] or snapshot["queuePaused"]:
+            if snapshot["configurationChanged"]:
                 raise fault(
                     "SESSION_BUSY",
-                    "Apply the model configuration or resume the queue in the Agent panel first",
+                    "The model configuration changed; apply it in the Agent panel first",
+                    details={"reason": AGENT_REFUSAL_CONFIGURATION},
+                )
+            if snapshot["queuePaused"]:
+                raise fault(
+                    "SESSION_BUSY",
+                    "Queued tasks are paused; resume them in the Agent panel first",
+                    details={"reason": AGENT_REFUSAL_QUEUE_PAUSED},
                 )
             return service.delegate_task(
                 conversation_id,

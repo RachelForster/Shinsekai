@@ -12,6 +12,7 @@ import { createMcpPreviewPlatform, createPluginsPreviewPlatform } from "../slice
 import { clone, createBrowserPreviewContext, delay } from "../slices/previewContext";
 import { readVoicePlaybackSignal } from "../voicePlayback";
 import { wrapPlatformWithPreviewFallback } from "../slices/previewFallback";
+import { createDeletionGuard } from "../slices/characterDeletionGuard";
 import { resetSelfPersonaRecord } from "../slices/selfPersonaReset";
 import {
   createAvatarRuntimesPreviewPlatform,
@@ -65,6 +66,7 @@ import { fetchStandaloneTtsModels } from "./ai/ttsModels";
 import { StandaloneChatTurnDriver } from "./ai/standaloneChatTurn";
 import { createStandaloneCharacterVoiceReferences } from "./characterVoiceReferences";
 import { exportCharPackage, importCharPackage, refreshCharacterMouthManifestUrls } from "./packages/charPackageCodec";
+import { refreshStaleSessionSystem } from "./ai/sessionSystem";
 import { createStandaloneTemplateTranslator } from "./ai/standaloneTemplateLocales";
 import { generateStandaloneChatTheme } from "./ai/chatThemeGenerator";
 import { characterNameKey, generateStandaloneTemplateSummary } from "./ai/templateGenerator";
@@ -91,6 +93,7 @@ import {
   cascadeStandaloneCharacterRename,
   migrateStandaloneSelfPersonaDisplayName,
 } from "./storage/selfPersonaMigration";
+import { cascadeStandaloneCharacterDelete } from "./storage/characterDeleteCascade";
 import {
   generateSecureRandomToken,
   StandaloneSessionStore,
@@ -309,7 +312,11 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
   const tr = (key: Parameters<typeof translateRuntimeMessage>[0], values?: Record<string, string | number>) =>
     translateRuntimeMessage(key, values, ctx.config.system_config.ui_language);
 
-  const baseCharacters = createCharactersPreviewPlatform(ctx);
+  const deletionGuard = createDeletionGuard({
+    get: (key) => getKvConfig<unknown>(key),
+    set: (key, locked) => setKvConfig(key, locked),
+  });
+  const baseCharacters = createCharactersPreviewPlatform(ctx, deletionGuard);
   const baseRelation = createCharacterRelationPreviewPlatform(ctx);
   const baseBackgrounds = createBackgroundsPreviewPlatform(ctx);
   const baseEffects = createEffectsPreviewPlatform(ctx);
@@ -375,6 +382,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
   };
 
   const appConfigRecord = (): IdbBatchOp => {
+    for (const item of ctx.config.characters) item.id ||= crypto.randomUUID();
     ctx.config.adapter_catalog = buildStandaloneAdapterCatalog(target);
     return {
       record: { key: KV_APP_CONFIG, updatedAtMs: Date.now(), value: clone(ctx.config) },
@@ -503,7 +511,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         ctx.config.background_list = Array.isArray(savedConfig.background_list) ? savedConfig.background_list : [];
         ctx.config.effect_list = Array.isArray(savedConfig.effect_list) ? savedConfig.effect_list : [];
 
-        if (!ctx.config.characters.length) {
+        if (!ctx.config.characters.length && !Array.isArray(savedConfig.characters)) {
           const presets = await loadBundledPresets([]);
           ctx.config.characters = presets.characters;
           if (!ctx.config.background_list.length) {
@@ -543,7 +551,8 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
               });
             }
           }
-          if (replacedBackground || upgradedStarter || selfPersonaMigration.configChanged) {
+          const missingIds = ctx.config.characters.some((item) => !item.id);
+          if (replacedBackground || upgradedStarter || selfPersonaMigration.configChanged || missingIds) {
             await persistAppConfig();
           }
           if (migratedTemplateSessionChanged && savedTemplateSession) {
@@ -1521,14 +1530,38 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         }
         return saved;
       },
-      async delete(name) {
+      async delete(name, id) {
         await ensureInitialized();
-        await baseCharacters.delete(name);
+        const former = ctx.config.characters.find((c) => c.name === name);
+        // As it was before the delete, so the cascade can tell that its prompt described the character.
+        const templateSession = clone(ctx.getTemplateSession());
+        await baseCharacters.delete(name, id);
         await persistAppConfig();
+        // Saved conversations keep their own cast: take the character out of each of them too.
+        const cascaded = cascadeStandaloneCharacterDelete({
+          name,
+          characters: ctx.config.characters,
+          backgrounds: ctx.config.background_list,
+          systemConfig: ctx.config.system_config,
+          templateSession,
+          sessions: sessionStore.listSessions(),
+        });
+        if (templateSession && cascaded.templateSessionChanged) ctx.setTemplateSession(templateSession);
+        await persistTemplateSession();
+        for (const updatedSession of cascaded.updatedSessions) {
+          await sessionStore.updateSessionMeta(updatedSession.sessionId, {
+            characters: updatedSession.characters,
+            primaryCharacters: updatedSession.primaryCharacters,
+            payload: updatedSession.payload,
+          });
+        }
+        if (former && isSelfPersonaCharacter(former)) await removeSelfPersonaFiles(ctx.config.characters, former);
       },
       async resetSelfPersona() {
         await ensureInitialized();
         const former = clone(findSelfPersona(ctx.config.characters));
+        if (former?.id && (await deletionGuard(former.id, "status")).locked)
+          throw new Error(tr("character.lock.locked"));
         const character = await resetSelfPersonaRecord(ctx.config.characters, (next, originalName) =>
           this.save!(next, originalName),
         );
@@ -1889,6 +1922,14 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         const res = await baseTemplates.saveSession(normalizeStandaloneTemplateSession(session));
         await persistTemplateSession();
         return normalizeStandaloneTemplateSession(res);
+      },
+      async saveSetupDraft(session) {
+        await ensureInitialized();
+        const res = await baseTemplates.saveSetupDraft(
+          normalizeStandaloneTemplateSession(refreshStaleSessionSystem(session, ctx.config)),
+        );
+        await persistTemplateSession();
+        return res;
       },
     },
     chat: chatPlatform,

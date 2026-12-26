@@ -13,6 +13,11 @@ export function createAgentHttpPlatform(request: <T>(path: string, init?: Reques
     runtime: (signal) => request("/api/agent/runtime", { signal }),
     start: () => post("/runtime/start"),
     resumeQueue: () => post("/queue/resume"),
+    setApprovalLevel: (level, confirmed) => post("/approval-level", confirmed ? { level, confirmed } : { level }),
+    listSubscriptions: (signal) => request("/api/agent/subscriptions", { signal }),
+    refreshSubscriptions: (kind = "all") => post("/subscriptions/refresh", { kind }),
+    signInSubscription: (kind) => post("/subscriptions/sign-in", { kind }),
+    signOutSubscription: (kind) => post("/subscriptions/sign-out", { kind }),
     listBackends: () => request("/api/agent/backends"),
     listSessions: (cursor, signal) =>
       request(`/api/agent/sessions?limit=1000${cursor ? `&cursor=${id(cursor)}` : ""}`, { signal }),

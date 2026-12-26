@@ -97,6 +97,7 @@ Shinsekai/
       features/               # 25 个业务域页面与控制器 (chat-stage、api-settings 等)
       modules/
         character-visual/     # 独立隔离的多形态形象渲染模块 (static/l2d/mmd/vrm)
+        subscription-usage/   # 任务助手的套餐和用量：只负责显示，设置页、会话界面和独立窗口共用
       shared/                 # platform(http/standalone/p2p)、ui、theme、i18n、config、desktop、plugin
     src-tauri/
       src/                    # Tauri 2 Rust 壳 (runtime/、project_root/、p2p/、bridge、tray、updater)

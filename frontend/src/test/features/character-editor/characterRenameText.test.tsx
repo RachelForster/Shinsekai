@@ -37,6 +37,7 @@ vi.mock("../../../entities/config/repository", () => ({
 
 vi.mock("../../../entities/files/repository", () => ({
   fileUrl: (path: string) => `asset://${path}`,
+  openAssetFolder: vi.fn(),
   openExternal: vi.fn(),
 }));
 
@@ -45,6 +46,8 @@ vi.mock("../../../entities/chat/repository", () => ({
 }));
 
 vi.mock("../../../entities/character/repository", () => ({
+  characterDeletionGuard: async () => ({ ok: true, locked: false }),
+  listCharacterDeletionLocks: async (ids: readonly string[]) => Object.fromEntries(ids.map((id) => [id, false])),
   charactersQueryKey: ["characters"],
   autoGroupCharacterSprites: vi.fn(),
   awakenCharacterMemory: vi.fn(),
@@ -171,6 +174,7 @@ describe("characterRenameText helpers", () => {
 
 describe("CharacterEditorPage rename text confirmation dialog", () => {
   beforeEach(() => {
+    localStorage.removeItem("shinsekai.character-editor.last");
     vi.clearAllMocks();
     vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => undefined);
     vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => undefined);

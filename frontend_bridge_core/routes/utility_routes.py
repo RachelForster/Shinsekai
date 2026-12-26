@@ -13,6 +13,7 @@ from application.diagnostics.logs import (
     _log_snapshot,
 )
 from application.media.capture_screen import ScreenCaptureBounds, capture_desktop_screen
+from application.media.open_asset_folder import open_asset_folder
 from application.media.open_workflow_folder import open_t2i_workflow_folder
 from frontend_bridge_core.routes.file_transport import (
     media_thumbnail_batch_response,
@@ -40,8 +41,33 @@ def _browse_files(request: ApiRequest) -> JsonResponse:
     return JsonResponse(_browse_local_files(request.state, request.body))
 
 
+def _str_field(body: Mapping[str, Any], key: str) -> str:
+    value = body.get(key)
+    return value if isinstance(value, str) else ""
+
+
 def _open_t2i_workflows(request: ApiRequest) -> JsonResponse:
     return JsonResponse(open_t2i_workflow_folder(Path(request.state.project_root_dir)))
+
+
+def _open_asset_folder(request: ApiRequest) -> JsonResponse:
+    if not request.is_local_desktop or request.auth_plugin_id is not None:
+        raise AppError(
+            "local_app_required",
+            fallback_message="Opening local asset folders is only available on the local desktop.",
+            http_status=int(HTTPStatus.FORBIDDEN),
+        )
+    body = request.body if isinstance(request.body, Mapping) else {}
+    return JsonResponse(
+        open_asset_folder(
+            request.state,
+            Path(request.state.project_root_dir),
+            entity_type=_str_field(body, "entityType"),
+            name=_str_field(body, "name"),
+            category=_str_field(body, "category"),
+            entity_id=_str_field(body, "id"),
+        )
+    )
 
 
 def _media_thumbnails(request: ApiRequest) -> JsonResponse:
@@ -143,6 +169,12 @@ UTILITY_ROUTES = (
         handler=_open_t2i_workflows,
         body_kind=BodyKind.NONE,
         name="files.open_t2i_workflows",
+    ),
+    Route(
+        methods=frozenset({"POST"}),
+        pattern="/api/files/asset-folder/open",
+        handler=_open_asset_folder,
+        name="files.open_asset_folder",
     ),
     Route(
         methods=frozenset({"POST"}),

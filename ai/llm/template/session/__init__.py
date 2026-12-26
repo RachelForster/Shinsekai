@@ -8,6 +8,8 @@ this barrel module, to minimize merge conflicts across parallel PRs.
 from ai.llm.template.session.agent_reports import (
     AGENT_CONFIRM_PENDING_SPEC,
     AGENT_QUESTION_SPEC,
+    AGENT_REFUSED_OTHER_SPEC,
+    AGENT_REFUSED_SPECS,
     AGENT_REPORT_LONG_SPEC,
     AGENT_REPORT_SHORT_SPEC,
     AgentReportPromptContext,
@@ -94,6 +96,14 @@ from ai.llm.template.session.reminder import (
     build_reminder_system_section,
     build_reminder_user_section,
 )
+from ai.llm.template.session.role_skills import (
+    ALL_SKILLS_CONTEXT_MARKERS,
+    HANDLE_TASKS_SKILL,
+    ROLE_SKILLS,
+    SKILLS_CONTEXT_MARKER,
+    SKILLS_CONTEXT_SPEC,
+    SkillsContextPromptContext,
+)
 from ai.llm.template.session.stage_cues import (
     DirectorAnswerField,
     DirectorMaterial,
@@ -127,7 +137,15 @@ from ai.llm.template.session.voice_references import (
 __all__ = [
     "AGENT_CONFIRM_PENDING_SPEC",
     "AGENT_QUESTION_SPEC",
+    "AGENT_REFUSED_OTHER_SPEC",
+    "AGENT_REFUSED_SPECS",
     "AGENT_REPORT_LONG_SPEC",
+    "ALL_SKILLS_CONTEXT_MARKERS",
+    "HANDLE_TASKS_SKILL",
+    "ROLE_SKILLS",
+    "SKILLS_CONTEXT_MARKER",
+    "SKILLS_CONTEXT_SPEC",
+    "SkillsContextPromptContext",
     "AGENT_REPORT_SHORT_SPEC",
     "ALL_KNOWLEDGE_CONTEXT_MARKERS",
     "ALL_MEMORY_CONTEXT_MARKERS",

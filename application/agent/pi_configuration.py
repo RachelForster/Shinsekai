@@ -31,6 +31,7 @@ from config.providers.llm_features import (
     feature_follows_main,
     resolve_feature_llm_factory_kwargs,
 )
+from core.agent.external_agents import EXTERNAL_AGENTS, find_external_agent
 from core.agent.ipc import fault
 from core.agent.pi_runtime import PiRuntime, PiRuntimeManager, PI_VERSION
 from core.paths import project_root, resource_path
@@ -204,6 +205,31 @@ def resolve_pi_model(
     )
 
 
+EXECUTOR_PREFIX = "executor:"
+"""Model references keyed ``executor:<kind>``: what a delegated task may name."""
+
+
+def _external_binding(kind: str) -> PiModelBinding:
+    """An installed coding agent as a binding; it runs on the user's own sign-in, so no key.
+
+    The reference changes with the program's path. A program removed since keeps
+    an empty path, and its task then fails saying it is not installed.
+    """
+    executable = find_external_agent(kind)
+    model = {"executor": kind, "executable": str(executable) if executable else ""}
+    fingerprint = hashlib.sha256(
+        json.dumps(model, sort_keys=True, ensure_ascii=False).encode()
+    ).hexdigest()[:24]
+    return PiModelBinding(
+        f"external:{kind}:{fingerprint}", "external", model, "", "agent_main", "external:" + kind
+    )
+
+
+def installed_executors() -> tuple[str, ...]:
+    """Coding agents found on this computer, in the settings' order."""
+    return tuple(kind for kind in EXTERNAL_AGENTS if find_external_agent(kind) is not None)
+
+
 def resolve_profile_models(config_manager) -> dict[str, PiModelBinding]:
     """Resolve every Agent profile's model; profiles may share one binding.
 
@@ -223,10 +249,16 @@ def resolve_profile_models(config_manager) -> dict[str, PiModelBinding]:
                 extra={"event": "agent.model_slot.fallback", "feature": feature, "code": exc.error.code},
             )
             bindings[profile] = main
+    # A delegated task names its executor; the built-in one is also ``deep``.
+    bindings[EXECUTOR_PREFIX + "builtin"] = bindings["deep"]
+    for kind in installed_executors():
+        bindings[EXECUTOR_PREFIX + kind] = _external_binding(kind)
     return bindings
 
 
 def _refresh(config_manager, binding: PiModelBinding) -> PiModelBinding:
+    if binding.provider == "external":
+        return _external_binding(str(binding.model.get("executor") or ""))
     if binding.feature is not None:
         return resolve_pi_model(config_manager, feature=binding.feature)
     return resolve_pi_model(config_manager, provider=binding.provider)
@@ -272,6 +304,7 @@ def _default_policies() -> dict[str, list[Path]]:
         "agent:default": [base],
         "agent:quick": [base, resource_path("assets/agent/policy-quick.md")],
         "agent:deep": [base, resource_path("assets/agent/policy-deep.md")],
+        "agent:external": [resource_path("assets/agent/policy-external.md")],
     }
 
 

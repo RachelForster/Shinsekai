@@ -133,6 +133,8 @@ flowchart LR
 ```
 
 1. **采集与流式兼容（`ai/llm/usage_metering.py`）**：`MeteredStream` 同时兼容 OpenAI 迭代器与 Anthropic 上下文管理器，自动剥离 `include_usage` 产生的空 `choices` 尾包，统一归并 OpenAI / DeepSeek / Moonshot / OpenRouter（含 `usage.cost`）与 Anthropic（将 `cache_read`/`cache_creation` 折算入总 `input_tokens`）的 Token 与 `service_tier` 字段。
+   - 对话和识图调用 Gemini 官方 OpenAI 兼容接口时，若同一份用量数据包含完整的输入、输出和总数，按 [Google 的字段说明](https://discuss.ai.google.dev/t/gemini-3-6-flash-openai-compatible-token-limits-response-fields-and-auth-keys/183372/2) 将 `total_tokens - prompt_tokens - completion_tokens` 的正差额计入输出和思考量。缓存已包含在输入中，思考量已包含在计费输出中。第三方接口沿用各自返回的字段。
+   - 单次请求优先采用上游回报的档位。上游未回报时，按本次成功发送的档位计价。Flex 重试后改用标准档只影响本次费用，流式响应延后读取也保留自己的档位。失败重试不生成额外用量记录。
 2. **特性维度归因（`sdk/adapters/usage.py`）**：调用方通过 `with usage_feature("compact" | "proactive" | "memory" | ...):` 标记消耗来源；`RequestRunner` 以 `override=False` 兜底标记 `"chat"`，保证外层子系统标签不被覆盖。
 3. **跨进程持久化与计价（`core/storage/stores/usage_store.py` & `core/usage/`）**：`build_app_stores()` 绑定 `bind_usage_sink(usage.record)` 写入共享 `shinsekai.db`（兼容聊天子进程与 Bridge 进程并行写入）。计价严格按优先级：**上游实报费用 (`reported`) → 用户自定义价目 (`UserPriceBook`) → 每日后台刷新的 LiteLLM 公开价目表 (`table`, 含阶梯价与 Flex 折扣) → 无价目 (`none`)**；支持 9 种展示货币换算与 6 线程并发实时余额查询（`query_configured_balances`，自动识别中转站走通用 `relay` 账单接口）。
 
