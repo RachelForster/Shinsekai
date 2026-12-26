@@ -25,6 +25,8 @@ export const perceptionEnMessages: Record<PerceptionMessageKey, string> = {
   "chat.perception.scene.idle": "Idle / Static",
   "chat.perception.shareStarted": "Screen sharing started",
   "chat.perception.shareStopped": "Screen sharing stopped",
+  "chat.perception.notWatching":
+    "The character cannot see this: the vision service is not connected. If this stays for more than 15 seconds, stop sharing and share again.",
   "chat.perception.shareFailed": "Could not start screen sharing",
   "chat.perception.frameUploadFailed": "Frame upload failed. Retrying.",
   "chat.perception.blackFrame": "The shared screen is black. Check the selected window.",

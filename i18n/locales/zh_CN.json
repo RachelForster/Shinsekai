@@ -1,16 +1,10 @@
 {
   "main": {
-    "window_title": "新世界程序 - 设置",
-    "title_right": "新世界程序",
-    "text_edit": "<p><b>版权声明</b><br/>© 2026 不二咲爱笑。保留所有权利。</p><p><b>作者</b><br/>不二咲爱笑</p><p><b>鸣谢</b><br/>界面主题基于 Wanderson M. 的 PyDracula；感谢各开源库与社区贡献者。</p>",
     "system_name": "系统",
     "history_cleared": "历史记录已经清空",
     "welcome_html": "<p style='line-height: 135%; letter-spacing: 2px;'>欢迎来到新世界程序，开始聊天吧！这是个初始立绘和对话。输入消息，你的角色就会出现。</p>",
     "option_start": "开始",
     "notify_chat": "开始聊天吧……",
-    "update_title": "发现新版本",
-    "update_available": "当前版本: v{local}\n最新版本: v{remote}\n\n是否前往下载页更新？",
-    "update_available_detail": "你也可以在 插件 → 发现插件 → 软件更新 中随时检查更新。",
     "notify_submitted": "您的消息已提交，正在等待 LLM 处理...",
     "notify_reroll": "正在重新生成回复...",
     "notify_tool_calling": "正在调用工具：{name}",
@@ -21,28 +15,15 @@
     "arg_room_help": "B 站直播房间号（可选）",
     "print_load_template": "加载用户模板: {a}",
     "print_load_history": "加载历史记录: {path}",
-    "print_t2i_fail": "T2I 管理器初始化失败: {e}",
-    "print_tts_fail": "TTS 引擎初始化失败（将仅使用文本/预设立绘语音）: {e}",
-    "print_bili_import": "导入 Bilibili 服务失败: {e}",
     "print_bili_start": "启动 B 站直播弹幕，房间: {id}",
-    "print_submitted": "已提交: {message}",
     "print_restore_fail": "最后一条消息恢复失败: {e}",
-    "print_bg_fail": "更新背景与 BGM 失败: {e}",
-    "print_icon_fail": "设置窗口图标失败: {e}"
-  },
-  "lang": {
-    "group": "界面语言",
-    "hint": "立即生效。独立运行的桌面主窗口在下次启动时应用。"
+    "print_bg_fail": "更新背景与 BGM 失败: {e}"
   },
   "dialog": {
     "option_badge": "选项"
   },
   "desktop": {
-    "input_placeholder": "输入消息...",
     "sending": "发送成功喵，等待回复中……",
-    "send": "发送",
-    "reroll": "重试",
-    "reroll_tt": "重新生成本次回复",
     "mic_loading_model": "语音识别模型正在加载…",
     "cot_busy_prefix": "思维链",
     "thinking_busy_prefix": "思考",
@@ -51,6 +32,14 @@
     "llm_parse_empty": "LLM 未返回有效回复，请检查模型格式配置或重试",
     "llm_parse_remainder": "原始输出: {text}",
     "llm_parse_partial": "流解析中 {n} 段内容格式异常，部分对白可能缺失",
+    "notify_voice_language": "语音语言已更改：{lang}",
+    "voice_lang": {
+      "auto": "自动",
+      "en": "English",
+      "zh": "中文",
+      "ja": "日本語",
+      "yue": "粵語"
+    },
     "renpy_parse": {
       "unclosed_brackets": "「{target}」存在未闭合的方括号属性 `[...]`",
       "unclosed_quote": "「{target}」存在未闭合的引号字符串",
@@ -71,31 +60,11 @@
       "unrecognized_line": "无法识别的 Ren'Py DSL 行：{snippet}",
       "missing_character_name": "Ren'Py `{directive}` 指令缺少角色名",
       "invalid_character_name": "Ren'Py `{directive}` 指令中的角色名无效"
-    },
-    "menu": {
-      "history": "历史记录",
-      "clear_history": "清空历史记录",
-      "copy_history": "复制历史记录到剪贴板",
-      "voice_language": "语音语言",
-      "font_size": "字体大小",
-      "volume": "音量",
-      "theme_color": "主题色",
-      "pin_top": "窗口置顶",
-      "confirm_clear_title": "确认",
-      "confirm_clear_body": "确定要清空所有聊天记录吗？",
-      "notify_font_size": "字体大小已更改为 {size}px",
-      "notify_theme_color": "主题颜色已更改：{color}",
-      "notify_voice_language": "语音语言已更改：{lang}"
     }
   },
   "common": {
-    "yes": "是",
-    "no": "否",
-    "auto": "自动",
     "cancel": "取消",
-    "ai_working_title": "AI 处理中",
-    "ai_progress_write": "正在生成角色设定，请稍候…",
-    "ai_progress_translate": "正在翻译，请稍候…"
+    "ai_working_title": "AI 处理中"
   },
   "tool_confirmation": {
     "confirm": "⚠️ 确认执行 {tool}",
@@ -425,7 +394,6 @@
       "prefix_taken_other": "立绘目录名「{prefix}」已被角色「{owner}」占用！",
       "prefix_overlaps_other": "立绘目录名「{prefix}」和角色「{owner}」的目录「{other}」一个套着另一个，请换一个名称！",
       "prefix_holds_other": "目录「{prefix}」里还放着角色「{owner}」的目录「{other}」，请先给该角色换一个目录名！",
-      "self_rename_forbidden": "内置「自设」人物不可重命名！",
       "rename_to_self_forbidden": "不能将其他角色重命名为「自设」！",
       "builtin_rename_forbidden": "内置角色「{name}」不可重命名！",
       "duplicate_name": "名称「{name}」已与其他角色重复！",
@@ -468,7 +436,6 @@
       "voice_type_saved": "语音类型已保存",
       "voice_deleted": "已删除立绘 {index} 的语音",
       "refer_voice_wav_only": "参考语音必须是 WAV 格式",
-      "self_rename_validation": "内置「自设」人物不可重命名",
       "rename_to_self_validation": "不能将其他角色重命名为「自设」",
       "self_display_name_invalid": "自设显示名无效，请使用 24 个字符以内的名称",
       "deletion_locked": "角色已加锁，请先解锁。",

@@ -92,6 +92,7 @@ export interface MiniAvatarStageProps {
   userDisplayName: string;
   videoCallActive?: boolean;
   videoCallStarting?: boolean;
+  watchingNotice?: string;
 }
 
 export function MiniAvatarStage({
@@ -152,6 +153,7 @@ export function MiniAvatarStage({
   userDisplayName,
   videoCallActive = false,
   videoCallStarting = false,
+  watchingNotice,
 }: MiniAvatarStageProps) {
   const { t } = useI18n();
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
@@ -306,19 +308,18 @@ export function MiniAvatarStage({
     activePlayerPortrait?.characterName?.trim() ||
     speakerNameFallback(resolvedSpeaker.speakerName, dialogCharacterName, userDisplayName);
 
+  const bubbleState = { canAdvance, hasInteractiveOptions, isThinking, toolConfirmation };
   const bubbleContent = useMiniAvatarBubbleContent({
-    canAdvance,
+    ...bubbleState,
     dismissLine: dismissBubble,
-    hasInteractiveOptions,
     isSpeaking,
-    isThinking,
     lineAvailable: dialogVisible && Boolean(trimmedDialog),
     lineHidden: idleDismissed && !hoverBubblePreview,
     notificationText,
     notificationVisible,
     reaction: spriteReaction,
     sessionId,
-    toolConfirmationShown: Boolean(toolConfirmation),
+    watchingNotice,
   });
 
   return (
@@ -398,18 +399,15 @@ export function MiniAvatarStage({
         </div>
 
         <MiniAvatarSpeechBubble
+          {...bubbleState}
           {...bubbleContent}
           busyText={busyText}
-          canAdvance={canAdvance}
-          hasInteractiveOptions={hasInteractiveOptions}
-          isThinking={isThinking}
           locked={locked}
           onAdvance={onAdvance}
           onResolveToolConfirmation={onResolveToolConfirmation}
           onSelectOption={onSelectOption}
           options={options}
           speakerLabel={(bubbleContent.reactionText && spriteReaction?.characterName.trim()) || speakerLabel}
-          toolConfirmation={toolConfirmation}
           trimmedDialog={trimmedDialog}
           typing={typing}
         />

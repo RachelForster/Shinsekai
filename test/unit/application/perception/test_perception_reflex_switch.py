@@ -278,7 +278,7 @@ class _BubbleOnlyGatekeeper(PerceptionGatekeeper):
 
 
 @pytest.mark.parametrize("reflex_on", [False, True])
-def test_proactive_gate_bubble_only_stays_silent_when_off(reflex_on: bool) -> None:
+def test_proactive_gate_bubble_only_shows_no_summary_of_the_screen(reflex_on: bool) -> None:
     applied: Applied = []
     queued: list[str] = []
     coord = PerceptionCoordinator(
@@ -293,7 +293,7 @@ def test_proactive_gate_bubble_only_stays_silent_when_off(reflex_on: bool) -> No
     coord._maybe_trigger_proactive(coord.current_config())
 
     assert queued == []
-    assert applied == ([("Nanami", None, "（屏幕上弹出新邮件提醒…）")] if reflex_on else [])
+    assert applied == []
 
 
 class _HighlightProbe:
@@ -323,7 +323,7 @@ class _HighlightProbe:
 
 
 @pytest.mark.parametrize("reflex_on", [False, True])
-def test_highlight_reading_bubble_follows_the_switch_but_still_reaches_the_character(reflex_on: bool) -> None:
+def test_highlighted_text_reaches_the_character_without_a_bubble(reflex_on: bool) -> None:
     applied: Applied = []
     probe = _HighlightProbe()
     api = _api(reflex=reflex_on, perception_cursor_reading_enabled=True)
@@ -336,7 +336,7 @@ def test_highlight_reading_bubble_follows_the_switch_but_still_reaches_the_chara
     observation = coord.step_cursor_once(now_mono=101.5, now_wall=now_wall + 0.3)
 
     assert observation is not None and observation.source == "highlight"
-    assert applied == ([("Nanami", None, "（正在读：引力透镜弯曲星光的推导公式）")] if reflex_on else [])
+    assert applied == []
     context = coord.rp_input_cache.format_for_rp_context(consume=False, include_recent_events=True)
     assert "引力透镜弯曲星光的推导公式" in context
 

@@ -38,8 +38,10 @@ class PerceptionConfig:
 
     @property
     def use_local_ocr(self) -> bool:
-        if not self.ocr_enabled:
-            return False
+        return self.ocr_enabled and self.is_local_service
+
+    @property
+    def is_local_service(self) -> bool:
         try:
             return urlsplit(self.base_url).hostname in {"127.0.0.1", "localhost", "::1"}
         except ValueError:
