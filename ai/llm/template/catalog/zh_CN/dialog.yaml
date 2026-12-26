@@ -258,7 +258,7 @@ xml_r_cot: '思维链：正式舞台输出前先输出 1 个 <cot> 标签（对�
 xml_r_scene_transition: '切场效果（可选）：切换 <scene> 时可加 transition="..."，仅限以下值之一：fade（柔和淡入淡出）、fade_black（黑场渐变转场）、fade_white（白屏闪白转场）、slide_left（向左滑动切场）、slide_right（向右滑动切场）、zoom（推镜放大转场）、cut（瞬间硬切）。普通微调无需每轮滥用。'
 character_motion_values: 'shake（剧烈震动/冲击）、tremble（持续轻颤/发抖）、jump（惊跳起）、bounce（轻快弹跳）、nod（点头）、tilt（歪头倾身）、flash（受惊闪烁）、sink（情绪低落沉下）、lean_in（压近前倾）'
 xml_r_character_motion: '人物动效（可选）：角色受惊、颤抖、跳跃、点头、受击等强烈情绪或肢体瞬间，可在 <say> 上加 motion="..."，仅限以下值之一：shake（剧烈震动/冲击）、tremble（持续轻颤/发抖）、jump（惊跳起）、bounce（轻快弹跳）、nod（点头）、tilt（歪头倾身）、flash（受惊闪烁）、sink（情绪低落沉下）、lean_in（压近前倾）。普通平稳对话省略该属性。'
-xml_r_act: 'act 备注：动作、神情和语气写进当句 <say> 的 act 属性，十个字左右，例如 act="轻轻叹气"。这是只给导演看的备注，用户看不到；没有就不写。标签中间只写说出口的话，不要用括号写动作、神情或场景；话里本来就需要的括号（例如文件大小）照常写。说话角色自己的动作和神情只写进 act，不要另外用 <narr> 描写；<narr> 留给场景、时间的变化和环境，不要每条回复都用它开头。'
+xml_r_act: 'act 备注：动作、神情和语气写进当句 <say> 的 act 属性，十个字左右，例如 act="轻轻叹气"。这是只给导演看的备注，用户看不到；没有就不写。标签中间只写说出口的话，不要用括号写动作、神情或场景；话里本来就需要的括号（例如文件大小）照常写。'
 closing_xml_reminder: |
   必须严格使用上文规定的 XML/HTML 舞台标签回复：标签 <say> 才是角色说话（不要用 <speak> 等其他标签），禁止输出 JSON 或 Markdown 代码块。
 xml_closing_translate_mandatory: '每句包含台词的 <say> 末尾都必须附带 <tr>{target_voice_name}译文</tr>，绝对不可省略。'
