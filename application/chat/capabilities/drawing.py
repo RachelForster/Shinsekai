@@ -3,9 +3,11 @@
 When the chat has a text-to-image service (drawing allowed when it started and
 text-to-image set up), the role gets ``draw_picture``. A call puts a CG item for
 the current turn on the stage's dialog queue, so the picture goes the way a CG
-line always went (``CgMediaHandler``): the stage director writes the image prompt
-from the description, the picture is made in the background and shown on the
-stage, with the usual notices when it fails.
+line always went (``CgMediaHandler``) and is shown on the stage, with the usual
+notices when it fails. The handler and the tool's description go by the same
+decision (``session_director_enabled``): either the stage director writes the
+image prompt from the role's description and the picture is made in the
+background, or the role writes the prompt itself and the stage waits.
 """
 
 from __future__ import annotations
@@ -17,12 +19,16 @@ from application.chat.capabilities.contracts import (
     BaseSessionCapability,
     SessionRuntimeCapabilityContext,
 )
+from application.chat.dialog_media.stage_director import session_director_enabled
 from config.specs import get_t2i_provider_spec
 from core.messaging.dialog_tokens import CG
 from sdk.logging import get_logger
 from sdk.messages import LLMDialogMessage
 
 logger = get_logger(__name__)
+
+_BACKGROUND_NOTE = "The picture appears on the stage when it is ready."
+_WAITING_NOTE = "The picture is being made; what you say next is shown after it."
 
 
 def _sends_pictures_out(t2i_manager: Any) -> bool:
@@ -51,6 +57,7 @@ class DrawingSessionCapability(BaseSessionCapability):
         if t2i_manager is None or turns is None:
             register_drawing_tool(tools, None)
             return
+        by_director = session_director_enabled(app_runtime)
 
         def draw(description: str) -> dict[str, Any]:
             queue = getattr(app_runtime, "dialog_queue", None)
@@ -59,9 +66,10 @@ class DrawingSessionCapability(BaseSessionCapability):
                 return {"ok": False, "error": "Drawing is not available in this chat."}
             queue.put(LLMDialogMessage(name=CG, text=description, turn_id=getattr(turn, "id", None)))
             logger.info("Picture requested by the role", extra={"event": "drawing.requested"})
-            return {"ok": True, "status": "drawing", "note": "The picture appears on the stage when it is ready."}
+            note = _BACKGROUND_NOTE if by_director else _WAITING_NOTE
+            return {"ok": True, "status": "drawing", "note": note}
 
-        register_drawing_tool(tools, draw, cloud=_sends_pictures_out(t2i_manager))
+        register_drawing_tool(tools, draw, cloud=_sends_pictures_out(t2i_manager), by_director=by_director)
 
 
 __all__ = ["DrawingSessionCapability"]

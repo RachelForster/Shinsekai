@@ -6,6 +6,7 @@ from contextlib import nullcontext
 import json
 import queue
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -13,8 +14,12 @@ from ai.t2i.t2i_manager import T2IManager
 from ai.tools.drawing_tools import DRAWING_TOOL_NAME
 from ai.tools.tool_manager import ToolManager
 from application.chat.capabilities.drawing import DrawingSessionCapability
+from application.chat.dialog_media.director_mode import DirectorMode
+from application.chat.presentation.handlers.cg_media import CgMediaHandler
+from application.chat.presentation.handlers.presentation import CgUiHandler
 from application.chat.runtime.provider_factories import build_t2i_manager
 from application.runtime.check_tool_permission import check_chat_tool_permission
+from test.unit.application.chat.test_cg_media import _director, _Llm, _switch
 
 _IN_USE = object()
 CLOUD = {"send", "cost"}
@@ -187,3 +192,85 @@ def test_a_chat_started_without_text_to_image_gets_no_tool():
 
     assert manager is None
     assert tools.get_tool_effects(DRAWING_TOOL_NAME) is None
+
+
+PORTRAIT = (
+    "highres, masterpiece, 8k, bestscores, 1girl, nanami chiaki, (short pink hair:1.2), pink eyes, "
+    "hoodie, gentle smile, holding a game console, classroom, looking at the viewer"
+)
+SCENERY = "highres, masterpiece, 8k, bestscores, no person, pure scenery, harbour at night, fireworks"
+
+
+def _drawing_chat(runtime, *, director):
+    """The tool in a chat started with the director on or off; the switch was turned the other way since."""
+    runtime.director_mode = DirectorMode(enabled=director)
+    _switch(runtime, not director)
+    runtime.t2i_manager = MagicMock(provider="comfyui")
+    runtime.t2i_manager.t2i.return_value = "picture.png"
+    tools = ToolManager()
+    context = _context(tools)
+    context.app_runtime = runtime
+    DrawingSessionCapability().configure_session_runtime(context)
+    return tools
+
+
+def _description(tools):
+    (definition,) = [d for d in tools.get_definitions("default") if d["function"]["name"] == DRAWING_TOOL_NAME]
+    return definition["function"]["description"]
+
+
+def _draw(tools, text):
+    return json.loads(tools.execute(DRAWING_TOOL_NAME, json.dumps({"description": text})))
+
+
+def test_with_the_director_off_the_role_is_asked_for_the_finished_image_prompt(mock_app_runtime):
+    asked = _description(_drawing_chat(mock_app_runtime, director=False))
+
+    assert "Stable Diffusion prompt" in asked and "English" in asked
+    assert "`highres, masterpiece, 8k, bestscores`" in asked
+    assert "hair, eyes, clothes" in asked
+    assert "`no person, pure scenery`" in asked
+    assert "natural sentences" not in asked and "Write no keyword lists" not in asked
+
+
+def test_with_the_director_on_the_role_is_asked_for_a_description(mock_app_runtime):
+    asked = _description(_drawing_chat(mock_app_runtime, director=True))
+
+    assert "natural sentences" in asked and "Write no keyword lists" in asked
+    assert "Stable Diffusion" not in asked and "no person" not in asked
+
+
+@pytest.mark.parametrize(
+    ("prompt", "layer"), [(PORTRAIT, "post_cg"), (SCENERY, "post_background")], ids=["portrait", "scenery"]
+)
+def test_with_the_director_off_the_prompt_is_drawn_unchanged_on_its_layer(mock_app_runtime, prompt, layer):
+    tools = _drawing_chat(mock_app_runtime, director=False)
+    director = _director(_Llm('{"prompt": "never asked"}'))
+
+    result = _draw(tools, prompt.replace(", ", ",\n", 3))
+    CgMediaHandler(director).handle(mock_app_runtime.dialog_queue.get_nowait())
+
+    mock_app_runtime.t2i_manager.t2i.assert_called_once_with(prompt=prompt, prompt_processor=None)
+    director.factory.assert_not_called()
+    # The handler waited for the picture, and both the tool and its result say so.
+    shown = mock_app_runtime.presentation_queue.get_nowait()
+    assert "shown only once it is done" in _description(tools)
+    assert "shown after it" in result["note"]
+
+    CgUiHandler().handle(shown)
+    stage = mock_app_runtime.ui_update_manager
+    for name in ("post_cg", "post_background"):
+        assert getattr(stage, name).call_args_list == ([(("picture.png",),)] if name == layer else [])
+
+
+def test_with_the_director_on_the_description_is_rewritten_in_the_background(mock_app_runtime):
+    tools = _drawing_chat(mock_app_runtime, director=True)
+    handler = CgMediaHandler(_director(_Llm(json.dumps({"prompt": PORTRAIT}))))
+
+    result = _draw(tools, "I am sitting in the classroom with my game console.")
+    handler.handle(mock_app_runtime.dialog_queue.get_nowait())
+
+    assert handler.wait_idle(5)
+    mock_app_runtime.t2i_manager.t2i.assert_called_once_with(prompt=PORTRAIT, prompt_processor=None)
+    assert "just keep talking" in _description(tools)
+    assert "when it is ready" in result["note"]
