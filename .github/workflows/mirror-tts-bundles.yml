@@ -4,9 +4,11 @@
 #   - MODELSCOPE_TOKEN          (ModelScope SDK Access Token with write access to the target repo)
 #
 # Optional repository variables / secrets:
-#   - MODELSCOPE_TTS_REPO_ID    (default target repo, e.g. "duskar/gpt-sovits-7z-packages")
-#   - MODELSCOPE_TTS_REPO_TYPE  ("model" [default] or "dataset")
-#   - HF_TOKEN                  (optional Hugging Face token to avoid anonymous rate limits)
+#   - MODELSCOPE_PORTABLE_REPO_ID   (default target repo, e.g. "twillzxy/shinsekai-portable")
+#   - MODELSCOPE_PORTABLE_REPO_TYPE ("model" [default] or "dataset")
+#   - MODELSCOPE_TTS_REPO_ID        (optional override if hosting TTS bundles in a separate repo)
+#   - MODELSCOPE_TTS_REPO_TYPE      ("model" [default] or "dataset")
+#   - HF_TOKEN                      (optional Hugging Face token to avoid anonymous rate limits)
 
 name: Mirror TTS Bundles to ModelScope
 
@@ -14,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       modelscope_repo_id:
-        description: "Target ModelScope repo ID (defaults to vars.MODELSCOPE_TTS_REPO_ID or duskar/gpt-sovits-7z-packages)"
+        description: "Target ModelScope repo ID (defaults to vars.MODELSCOPE_PORTABLE_REPO_ID or twillzxy/shinsekai-portable)"
         required: false
         type: string
         default: ""
@@ -26,6 +28,11 @@ on:
         options:
           - model
           - dataset
+      remote_prefix:
+        description: "Subdirectory prefix inside the ModelScope repo (default: tts-bundles)"
+        required: false
+        type: string
+        default: "tts-bundles"
       bundle_kinds:
         description: "Comma-separated built-in bundle kinds to mirror (gptso, gptso50)"
         required: false
@@ -53,7 +60,7 @@ on:
         default: ""
 
 concurrency:
-  group: mirror-tts-bundles-${{ inputs.modelscope_repo_id || vars.MODELSCOPE_TTS_REPO_ID || 'duskar/gpt-sovits-7z-packages' }}
+  group: mirror-tts-bundles-${{ inputs.modelscope_repo_id || vars.MODELSCOPE_TTS_REPO_ID || vars.MODELSCOPE_PORTABLE_REPO_ID || 'twillzxy/shinsekai-portable' }}
   cancel-in-progress: false
 
 jobs:
@@ -84,9 +91,10 @@ jobs:
           PYTHONUTF8: "1"
           PYTHONIOENCODING: "utf-8"
           MODELSCOPE_TOKEN: ${{ secrets.MODELSCOPE_TOKEN }}
-          MODELSCOPE_TTS_REPO_ID: ${{ inputs.modelscope_repo_id || vars.MODELSCOPE_TTS_REPO_ID || 'duskar/gpt-sovits-7z-packages' }}
-          MODELSCOPE_TTS_REPO_TYPE: ${{ inputs.modelscope_repo_type || vars.MODELSCOPE_TTS_REPO_TYPE || 'model' }}
+          MODELSCOPE_TTS_REPO_ID: ${{ inputs.modelscope_repo_id || vars.MODELSCOPE_TTS_REPO_ID || vars.MODELSCOPE_PORTABLE_REPO_ID || 'twillzxy/shinsekai-portable' }}
+          MODELSCOPE_TTS_REPO_TYPE: ${{ inputs.modelscope_repo_type || vars.MODELSCOPE_TTS_REPO_TYPE || vars.MODELSCOPE_PORTABLE_REPO_TYPE || 'model' }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          INPUT_REMOTE_PREFIX: ${{ inputs.remote_prefix }}
           INPUT_BUNDLE_KINDS: ${{ inputs.bundle_kinds }}
           INPUT_FORCE_UPLOAD: ${{ inputs.force_upload }}
           INPUT_CUSTOM_SOURCE_URL: ${{ inputs.custom_source_url }}
@@ -107,6 +115,6 @@ jobs:
               cmd+=(--expected-sha256 "${INPUT_CUSTOM_SHA256}")
             fi
           else
-            cmd+=(--kinds "${INPUT_BUNDLE_KINDS}")
+            cmd+=(--remote-prefix "${INPUT_REMOTE_PREFIX}" --kinds "${INPUT_BUNDLE_KINDS}")
           fi
           "${cmd[@]}"

@@ -126,10 +126,12 @@ def _fetch_modelscope_inventory(config: UploadTargetConfig) -> dict[str, tuple[i
 def resolve_builtin_specs(
     kinds: Sequence[str],
     *,
+    remote_prefix: str = "tts-bundles",
     manifest_path: Path | None = None,
 ) -> list[MirrorBundleSpec]:
     """Resolve built-in TTS bundle mirror specs from tts_bundle_manifest.json."""
     manifest = load_tts_bundle_manifest(manifest_path)
+    clean_prefix = remote_prefix.strip().strip("/")
     specs: list[MirrorBundleSpec] = []
     for raw_kind in kinds:
         kind = raw_kind.strip()
@@ -141,11 +143,12 @@ def resolve_builtin_specs(
         entry = manifest.get(kind)
         if entry is None:
             raise ValueError(f"Bundle kind '{kind}' is missing from tts_bundle_manifest.json")
+        remote_path = f"{clean_prefix}/{entry.filename}" if clean_prefix else entry.filename
         specs.append(
             MirrorBundleSpec(
                 kind=kind,
                 source_url=UPSTREAM_BUNDLE_SOURCES[kind],
-                remote_path=entry.filename,
+                remote_path=remote_path,
                 expected_size=entry.size,
                 expected_sha256=entry.sha256.lower(),
             )
@@ -296,14 +299,21 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Mirror upstream TTS bundles to ModelScope.")
     parser.add_argument(
         "--modelscope-repo-id",
-        default=os.environ.get("MODELSCOPE_TTS_REPO_ID", ""),
-        help="Target ModelScope repository ID (e.g. owner/gpt-sovits-7z-packages).",
+        default=os.environ.get("MODELSCOPE_TTS_REPO_ID")
+        or os.environ.get("MODELSCOPE_PORTABLE_REPO_ID", ""),
+        help="Target ModelScope repository ID (e.g. twillzxy/shinsekai-portable).",
     )
     parser.add_argument(
         "--modelscope-repo-type",
-        default=os.environ.get("MODELSCOPE_TTS_REPO_TYPE", "model"),
+        default=os.environ.get("MODELSCOPE_TTS_REPO_TYPE")
+        or os.environ.get("MODELSCOPE_PORTABLE_REPO_TYPE", "model"),
         choices=sorted(VALID_REPO_TYPES),
         help="Target ModelScope repository type (model or dataset).",
+    )
+    parser.add_argument(
+        "--remote-prefix",
+        default=os.environ.get("MODELSCOPE_TTS_REMOTE_PREFIX", "tts-bundles"),
+        help="Subdirectory prefix inside the ModelScope repo for built-in bundles (default: tts-bundles).",
     )
     parser.add_argument(
         "--kinds",
@@ -362,7 +372,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         ]
     else:
         kinds = [item.strip() for item in args.kinds.split(",") if item.strip()]
-        specs = resolve_builtin_specs(kinds)
+        specs = resolve_builtin_specs(kinds, remote_prefix=args.remote_prefix)
 
     summary_env = os.environ.get("GITHUB_STEP_SUMMARY", "").strip()
     summary_path = Path(summary_env) if summary_env else None

@@ -26,7 +26,7 @@ def _target() -> UploadTargetConfig:
         provider="modelscope",
         enabled=True,
         token="ms-test-token",
-        repo_id="duskar/gpt-sovits-7z-packages",
+        repo_id="twillzxy/shinsekai-portable",
         repo_type="model",
     )
 
@@ -37,10 +37,13 @@ def test_resolve_builtin_specs_matches_manifest() -> None:
     assert [spec.kind for spec in specs] == ["gptso", "gptso50"]
     for spec in specs:
         entry = manifest[spec.kind]
-        assert spec.remote_path == entry.filename
+        assert spec.remote_path == f"tts-bundles/{entry.filename}"
         assert spec.expected_size == entry.size
         assert spec.expected_sha256 == entry.sha256.lower()
         assert spec.source_url == UPSTREAM_BUNDLE_SOURCES[spec.kind]
+
+    root_specs = resolve_builtin_specs(["gptso"], remote_prefix="")
+    assert root_specs[0].remote_path == manifest["gptso"].filename
 
 
 def test_resolve_builtin_specs_rejects_unknown_kind() -> None:
@@ -208,10 +211,11 @@ def test_mirror_workflow_yaml_contract() -> None:
     on_block = data.get("on") or data.get(True)
     assert "workflow_dispatch" in on_block
     inputs = on_block["workflow_dispatch"]["inputs"]
-    assert {"modelscope_repo_id", "bundle_kinds", "force_upload", "custom_source_url"} <= set(inputs)
+    assert {"modelscope_repo_id", "remote_prefix", "bundle_kinds", "force_upload", "custom_source_url"} <= set(inputs)
     job = data["jobs"]["mirror"]
     assert job["runs-on"] == "ubuntu-latest"
     steps = job["steps"]
     mirror_step = steps[-1]
     assert "scripts/portable/mirror_tts_bundles.py" in mirror_step["run"]
     assert mirror_step["env"]["MODELSCOPE_TOKEN"] == "${{ secrets.MODELSCOPE_TOKEN }}"
+    assert "MODELSCOPE_PORTABLE_REPO_ID" in mirror_step["env"]["MODELSCOPE_TTS_REPO_ID"]
