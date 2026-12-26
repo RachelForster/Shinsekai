@@ -7,6 +7,7 @@ import pytest
 
 from application.chat.host.events import LifecycleDispatchError, LifecycleEvents
 from sdk.chat_lifecycle import ChatProcessContext, ChatProcessEvent
+from sdk.exception.types import AppError
 
 
 def test_application_handlers_run_before_observers_and_outside_dispatch_lock():
@@ -38,6 +39,19 @@ def test_required_failure_is_reported_after_remaining_handlers_and_observers():
         events.emit(ChatProcessContext(ChatProcessEvent.FAILED))
     assert caught.value.errors == (error,)
     assert calls == ["cleanup", "observer"]
+
+
+def test_dispatch_error_lends_the_code_of_its_first_structured_failure():
+    plain = OSError("cleanup failed")
+    structured = AppError("mobile_port_open_failed", {"detail": ": port taken"}, "Port taken.")
+    later = AppError("mobile_lan_unavailable")
+
+    error = LifecycleDispatchError((plain, structured, later))
+
+    assert error.error_code == "mobile_port_open_failed"
+    assert error.error_params == {"detail": ": port taken"}
+    assert "cleanup failed; Port taken." in str(error)
+    assert not hasattr(LifecycleDispatchError((plain,)), "error_code")
 
 
 def test_observer_failure_is_isolated_and_unsubscribe_is_idempotent():

@@ -13,12 +13,20 @@ logger = logging.getLogger(__name__)
 
 
 class LifecycleDispatchError(RuntimeError):
+    """Handler failures as one error. The first structured one lends it its ``error_code`` for the frontend."""
+
     def __init__(self, errors: tuple[Exception, ...]) -> None:
         self.errors = errors
         super().__init__(
             "Application lifecycle handlers failed: "
             + "; ".join(str(error) for error in errors)
         )
+        for error in errors:
+            code = str(getattr(error, "error_code", "") or "").strip()
+            if code:
+                self.error_code = code
+                self.error_params = dict(getattr(error, "error_params", None) or {})
+                break
 
 
 class LifecycleEvents:

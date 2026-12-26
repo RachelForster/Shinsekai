@@ -2,6 +2,8 @@ import threading
 import time
 from types import SimpleNamespace
 
+from application.chat.host.events import LifecycleEvents
+from application.chat.host.session_lifecycle import ChatSessionLifecycle, SessionEffects
 from sdk.exception.types import AppError
 from application.runtime.state import (
     BridgeState,
@@ -25,7 +27,8 @@ from application.runtime.tasks import (
     register_task_cancel_callback,
     shutdown_background_tasks,
 )
-from frontend_bridge_core.i18n_helpers import bridge_task_fields, bridge_task_message
+from frontend_bridge_core.i18n_helpers import bridge_error, bridge_task_fields, bridge_task_message
+from frontend_bridge_core.transport.mobile_access import MobileAccessError
 
 
 def _state() -> BridgeState:
@@ -289,6 +292,33 @@ def test_background_task_records_structured_app_error_and_redacts_unstructured_e
     assert "top-secret-token" not in unstructured_snapshot["error"]
     assert "sk-abcd1234efgh5678" not in unstructured_snapshot["error"]
     assert "<redacted>" in unstructured_snapshot["error"]
+
+
+def test_chat_start_task_keeps_the_error_code_of_a_failed_phone_connection():
+    def configure_mobile(_state, **_options):
+        raise bridge_error(MobileAccessError, None, "mobile_port_open_failed", detail=": port taken")
+
+    owner = ChatSessionLifecycle(
+        SimpleNamespace(chat_session={"sessionId": "session-A"}, chat_stream=None),
+        LifecycleEvents(),
+        SessionEffects(
+            configure_mobile=configure_mobile,
+            stop_mobile=lambda _state: None,
+            remember_history=lambda _state, _path: True,
+            clear_story=lambda _state: None,
+        ),
+    )
+    owner.begin("session-A", mobile_enabled=True)
+    state = _state()
+    task = _create_task(state, kind="chat-start", title="Start")
+
+    _run_background_task(state, task["id"], owner.ready)
+
+    snapshot = _get_task(state, task["id"])
+    assert snapshot["status"] == "failed"
+    assert snapshot["errorCode"] == "mobile_port_open_failed"
+    assert snapshot["messageKey"] == "error.mobile_port_open_failed"
+    assert snapshot["messageParams"] == {"detail": ": port taken"}
 
 
 def test_background_task_completion_preserves_worker_structured_completion_message():
