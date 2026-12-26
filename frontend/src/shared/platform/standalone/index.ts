@@ -6,6 +6,7 @@ import { createAgentPreviewPlatform } from "../agentPreviewPlatform";
 import { createChatPreviewPlatform } from "../slices/chatPreviewPlatform";
 import { createNovelPreviewPlatform } from "../slices/novelPreviewPlatform";
 import { createKnowledgePreviewPlatform } from "../slices/knowledgePreviewPlatform";
+import { createImPreviewPlatform } from "../slices/imPreviewPlatform";
 import { createPerceptionPreviewPlatform } from "../slices/perceptionPreviewPlatform";
 import { createUsagePreviewPlatform } from "../slices/usagePreviewPlatform";
 import { createMcpPreviewPlatform, createPluginsPreviewPlatform } from "../slices/pluginPreviewPlatform";
@@ -1924,5 +1925,6 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
       },
     },
     chat: chatPlatform,
+    im: createImPreviewPlatform(ctx),
   });
 }

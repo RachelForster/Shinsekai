@@ -1,3 +1,4 @@
+import type React from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -51,13 +52,16 @@ vi.mock("../../../features/template-editor/PluginSessionSetupHost", () => ({
 }));
 vi.mock("../../../features/chat-workspace/ConversationLibrary", () => ({
   ConversationLibrary: ({
+    headerAccessory,
     onCreate,
     onEdit,
   }: {
+    headerAccessory?: React.ReactNode;
     onCreate: () => void;
     onEdit: (id: string, kind: string, behaviorId?: string) => void;
   }) => (
     <>
+      <div data-testid="library-header-accessory">{headerAccessory}</div>
       <button onClick={onCreate}>New chat</button>
       <button onClick={() => onEdit("old-story", "story")}>Edit story</button>
       <button onClick={() => onEdit("conv-ww", "normal", "werewolf")}>Edit werewolf</button>
@@ -72,6 +76,31 @@ vi.mock("../../../features/story-generator/StoryGeneratorPage", () => ({
 vi.mock("../../../features/story-generator/StoryConversationSettings", () => ({
   StoryConversationSettings: ({ conversationId }: { conversationId: string }) => (
     <div data-testid="story-settings">{conversationId}</div>
+  ),
+}));
+vi.mock("../../../features/instant-message", () => ({
+  InstantMessageView: ({
+    autoOpenCreate,
+    initialCreateTitle,
+    onCloseTab,
+    onConsumeAutoCreate,
+    workspaceSwitcher,
+  }: {
+    autoOpenCreate?: boolean;
+    initialCreateTitle?: string;
+    onCloseTab?: () => void;
+    onConsumeAutoCreate?: () => void;
+    workspaceSwitcher?: React.ReactNode;
+  }) => (
+    <div
+      data-auto-create={autoOpenCreate ? "true" : "false"}
+      data-create-title={initialCreateTitle ?? ""}
+      data-testid="instant-message-view"
+    >
+      <div data-testid="im-workspace-switcher">{workspaceSwitcher}</div>
+      {onConsumeAutoCreate ? <button onClick={onConsumeAutoCreate}>Consume auto create</button> : null}
+      {onCloseTab ? <button onClick={onCloseTab}>IM Close tab</button> : null}
+    </div>
   ),
 }));
 function renderPage(path = "/settings/templates") {
@@ -99,7 +128,9 @@ describe("chat workspace", () => {
   });
   it.each(["Normal chat", "Story chat"])("asks for title and type before configuring %s", async (kind) => {
     renderPage();
-    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: "Chat management views" })).toBeVisible();
+    expect(screen.getByRole("tab", { name: "Chats" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Instant Message" })).toHaveAttribute("aria-selected", "false");
     expect(screen.queryByTestId("normal-editor")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "New chat" }));
     const dialog = within(screen.getByRole("dialog"));
@@ -202,5 +233,39 @@ describe("chat workspace", () => {
     expect(customHost).toHaveAttribute("data-behavior-id", "werewolf");
     expect(customHost).toHaveTextContent("conv-ww");
     expect(screen.getByText("Werewolf Lobby")).toBeVisible();
+  });
+
+  it("switches between Chats and Instant Message tabs and returns cleanly", async () => {
+    renderPage();
+    expect(within(screen.getByTestId("library-header-accessory")).getByRole("tablist")).toBeVisible();
+    const imTab = screen.getByRole("tab", { name: "Instant Message" });
+    fireEvent.click(imTab);
+    expect(await screen.findByTestId("instant-message-view")).toBeVisible();
+    expect(within(screen.getByTestId("im-workspace-switcher")).getByRole("tablist")).toBeVisible();
+    expect(document.querySelector(".chat-workspace")).toHaveClass("chat-workspace--instant-message");
+    expect(screen.getByRole("tab", { name: "Instant Message" })).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Chats" }));
+    expect(screen.getByRole("tab", { name: "Chats" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByTestId("instant-message-view")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Instant Message" }));
+    expect(await screen.findByTestId("instant-message-view")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "IM Close tab" }));
+    expect(screen.getByRole("tab", { name: "Chats" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByTestId("instant-message-view")).not.toBeInTheDocument();
+  });
+
+  it("keeps IM isolated from New chat modal and supports deep-link quick-create in IM tab", async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.queryByRole("radio", { name: /Instant message/ })).not.toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+
+    renderPage("/settings/templates?tab=im&createIm=1&createTitle=Midnight%20Group");
+    const imView = await screen.findByTestId("instant-message-view");
+    expect(imView).toHaveAttribute("data-auto-create", "true");
+    expect(imView).toHaveAttribute("data-create-title", "Midnight Group");
   });
 });

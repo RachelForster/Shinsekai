@@ -1,11 +1,13 @@
-import { lazy, Suspense, useId, useState } from "react";
-import { ArrowLeft, BookOpen, Gamepad2, MessageCircle, ScrollText } from "lucide-react";
+import { lazy, Suspense, useCallback, useId, useState } from "react";
+import { ArrowLeft, BookOpen, Gamepad2, LayoutList, MessageCircle, ScrollText } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
+import type { ConversationSummary } from "../../shared/platform/types";
 import { useI18n } from "../../shared/i18n";
 import { Button } from "../../shared/ui/Button";
 import { Dialog } from "../../shared/ui/Dialog";
 import { TextInput } from "../../shared/ui/FormControls";
 import { SegmentedRadio } from "../../shared/ui/SegmentedRadio";
+import { SegmentedTabs } from "../../shared/ui/SegmentedTabs";
 import { ConversationLibrary } from "./ConversationLibrary";
 import { ConversationTypeBadge } from "./ConversationTypeBadge";
 import { useOptionalSessionBehaviors } from "./useOptionalSessionBehaviors";
@@ -14,6 +16,10 @@ import { useChatInitialization } from "../chat-startup/useChatInitialization";
 import { ChatInitializationDialog } from "../chat-startup/ChatInitializationDialog";
 import { useMobileAccessLaunch } from "../mobile-access/useMobileAccessLaunch";
 import "./ChatWorkspacePage.css";
+
+const InstantMessageView = lazy(() =>
+  import("../instant-message").then(({ InstantMessageView }) => ({ default: InstantMessageView })),
+);
 
 const NormalMode = lazy(() =>
   import("../template-editor/TemplateEditorPage").then(({ TemplateEditorPage }) => ({ default: TemplateEditorPage })),
@@ -56,9 +62,10 @@ export function ChatWorkspacePage() {
   const configuring =
     params.get("tab") === "new" || Boolean(conversationId) || (!params.has("tab") && params.has("mode"));
   const modeParam = params.get("mode");
-  const mode = modeParam === "story" ? "story" : modeParam === "novel" ? "novel" : "normal";
+  const mode: "normal" | "story" | "novel" =
+    modeParam === "story" ? "story" : modeParam === "novel" ? "novel" : "normal";
   const urlKind = params.get("kind");
-  const activeKind: "normal" | "story" | "novel" = conversationId
+  const activeKind: ConversationSummary["kind"] = conversationId
     ? urlKind === "story"
       ? "story"
       : urlKind === "novel"
@@ -70,20 +77,68 @@ export function ChatWorkspacePage() {
       ? sessionBehaviors.find((item) => item.behaviorId === behaviorParam)
       : undefined;
   const isNormalEditor = configuring && activeKind === "normal";
+  const workspaceTab: "recent" | "im" = params.get("tab") === "im" ? "im" : "recent";
+  const isInstantMessage = !configuring && workspaceTab === "im";
+  const autoOpenImCreate = workspaceTab === "im" && params.get("createIm") === "1";
+  const initialImCreateTitle = params.get("createTitle") || "";
+  const consumeAutoImCreate = useCallback(() => {
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete("createIm");
+        next.delete("createTitle");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [setParams]);
   const [creating, setCreating] = useState(false);
   const [createChoice, setCreateChoice] = useState<string>("normal");
   const [draftTitle, setDraftTitle] = useState("");
   const [title, setTitle] = useState("");
   const [draftKey, setDraftKey] = useState(0);
   const back = () => setParams({ tab: "recent" });
+  const openCreateDialog = () => {
+    setDraftTitle("");
+    setCreateChoice("normal");
+    setCreating(true);
+  };
+  const openEditConversation = (
+    id: string,
+    selectedKind: ConversationSummary["kind"] = "normal",
+    selectedBehaviorId = "",
+  ) =>
+    setParams({
+      tab: "new",
+      mode: selectedKind,
+      conversation: id,
+      kind: selectedKind,
+      ...(selectedBehaviorId ? { behavior: selectedBehaviorId } : {}),
+    });
   const selectedCreateBehavior = createChoice.startsWith(BEHAVIOR_CHOICE_PREFIX)
     ? sessionBehaviors.find((item) => item.behaviorId === createChoice.slice(BEHAVIOR_CHOICE_PREFIX.length))
     : undefined;
   const createHint = selectedCreateBehavior
     ? selectedCreateBehavior.description || t("launch.sessionBehaviorHint")
-    : t(`conversation.${(createChoice as "normal" | "story" | "novel") || "normal"}Hint`);
+    : t(`conversation.${(createChoice as ConversationSummary["kind"]) || "normal"}Hint`);
+  const renderWorkspaceTabs = () => (
+    <SegmentedTabs<"recent" | "im">
+      ariaLabel={t("im.tab.ariaLabel")}
+      className="chat-workspace__tabs"
+      idPrefix="chat-workspace-tab"
+      items={[
+        { icon: <LayoutList aria-hidden size={14} />, id: "recent", label: t("im.tab.chats") },
+        { icon: <MessageCircle aria-hidden size={14} />, id: "im", label: t("im.tab.instantMessage") },
+      ]}
+      onChange={(nextTab) => setParams(nextTab === "im" ? { tab: "im" } : { tab: "recent" })}
+      value={workspaceTab}
+    />
+  );
+  const isLibraryView = !configuring && workspaceTab === "recent";
   return (
-    <div className={`chat-workspace${isNormalEditor ? " chat-workspace--normal-editor" : ""}`}>
+    <div
+      className={`chat-workspace${isNormalEditor ? " chat-workspace--normal-editor" : ""}${isInstantMessage ? " chat-workspace--instant-message" : ""}${isLibraryView ? " chat-workspace--library" : ""}`}
+    >
       {configuring ? (
         <>
           <header className="conversation-setup__header">
@@ -150,23 +205,31 @@ export function ChatWorkspacePage() {
             )}
           </Suspense>
         </>
+      ) : workspaceTab === "im" ? (
+        <div
+          aria-labelledby="chat-workspace-tab-im"
+          className="chat-workspace__im-panel"
+          id="chat-workspace-tab-panel-im"
+          role="tabpanel"
+        >
+          <Suspense fallback={<p role="status">{t("common.loading")}</p>}>
+            <InstantMessageView
+              autoOpenCreate={autoOpenImCreate}
+              initialCreateTitle={initialImCreateTitle}
+              onCloseTab={back}
+              onConsumeAutoCreate={consumeAutoImCreate}
+              workspaceSwitcher={renderWorkspaceTabs()}
+            />
+          </Suspense>
+        </div>
       ) : (
-        <ConversationLibrary
-          onCreate={() => {
-            setDraftTitle("");
-            setCreateChoice("normal");
-            setCreating(true);
-          }}
-          onEdit={(id, selectedKind = "normal", selectedBehaviorId = "") =>
-            setParams({
-              tab: "new",
-              mode: selectedKind,
-              conversation: id,
-              kind: selectedKind,
-              ...(selectedBehaviorId ? { behavior: selectedBehaviorId } : {}),
-            })
-          }
-        />
+        <div aria-labelledby="chat-workspace-tab-recent" id="chat-workspace-tab-panel-recent" role="tabpanel">
+          <ConversationLibrary
+            headerAccessory={renderWorkspaceTabs()}
+            onCreate={openCreateDialog}
+            onEdit={openEditConversation}
+          />
+        </div>
       )}
       <ChatInitializationDialog
         error={initialization.initializationError}
@@ -218,7 +281,7 @@ export function ChatWorkspacePage() {
         </label>
         <fieldset className="conversation-create__types">
           <legend>{t("conversation.chooseType")}</legend>
-          <SegmentedRadio<"normal" | "story" | "novel">
+          <SegmentedRadio<ConversationSummary["kind"]>
             ariaLabel={t("conversation.chooseType")}
             name="conversation-kind"
             onChange={setCreateChoice}
@@ -240,7 +303,7 @@ export function ChatWorkspacePage() {
               },
             ]}
             value={
-              createChoice.startsWith(BEHAVIOR_CHOICE_PREFIX) ? null : (createChoice as "normal" | "story" | "novel")
+              createChoice.startsWith(BEHAVIOR_CHOICE_PREFIX) ? null : (createChoice as ConversationSummary["kind"])
             }
           />
           {sessionBehaviors.length > 0 ? (

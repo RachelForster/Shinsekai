@@ -74,6 +74,14 @@ export function MobileTopAppBar({ outletRef }: { outletRef: RefObject<HTMLElemen
           title: conversationId ? t("conversation.settings") : t("conversation.new"),
         };
       }
+      if (params.get("tab") === "im") {
+        return {
+          actionKind: "add",
+          conciseLabel: t("im.sidebar.newChat"),
+          primarySelector: "[data-im-mobile-primary]",
+          title: t("im.tab.instantMessage"),
+        };
+      }
       return {
         actionKind: "add",
         conciseLabel: t("conversation.new"),

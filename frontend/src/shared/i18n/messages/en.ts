@@ -2,6 +2,7 @@ import type { MessageKey } from "../messages";
 import { agentEnMessages } from "./en/agent";
 import { characterEnMessages } from "./en/character";
 import { chatEnMessages } from "./en/chat";
+import { instantMessageEnMessages } from "./en/instantMessage";
 import { knowledgeEnMessages } from "./en/knowledge";
 import { llmRoutingEnMessages } from "./en/llmRouting";
 import { onboardingEnMessages } from "./en/onboarding";
@@ -24,6 +25,7 @@ export const enMessageSlices = {
   settings: settingsEnMessages,
   llmRouting: llmRoutingEnMessages,
   chat: chatEnMessages,
+  instantMessage: instantMessageEnMessages,
   perception: perceptionEnMessages,
   character: characterEnMessages,
   relation: relationEnMessages,
@@ -46,6 +48,7 @@ export const enMessages: Record<MessageKey, string> = {
   ...settingsEnMessages,
   ...llmRoutingEnMessages,
   ...chatEnMessages,
+  ...instantMessageEnMessages,
   ...perceptionEnMessages,
   ...characterEnMessages,
   ...relationEnMessages,

@@ -1,0 +1,48 @@
+im_context_header: 'Online instant-message runtime context:'
+im_mode_dm: 'Current chat mode: 1-on-1 direct online message with {character_name}.'
+im_mode_group: 'Current chat mode: online group chat with {character_names}.'
+im_topic_line: 'Current chat topic/background: {topic}'
+im_style_rules: |-
+  Online messaging rules:
+  1. You are texting with the user in an instant messenger app. Reply in natural, conversational, bite-sized chat messages;
+  2. You may send 1 to 4 consecutive short chat bubbles (one `<say>...</say>` tag per bubble) instead of a long wall of text;
+  3. NEVER emit stage narration (`<narr>`/`NARR`), scene directions (`<scene>`/`SCENE`), `<bgm>`/`BGM`, or stage visual effects in IM mode — only what characters actually send in chat;
+  4. In group chats, let members riff off each other via `<say from="Name">`, banter, `<at target="MemberName"/>` someone (or `<mention_all/>`), or chime in selectively without forcing every member to speak every turn.
+im_voice_rule_off: 'Voice-note policy: Text only. Use `<say from="...">...</say>` and NEVER add `voice="true"`.'
+im_voice_rule_rare: 'Voice-note policy: Send plain text via `<say from="...">...</say>` almost all the time; only very rarely (<10%) mark one short bubble with `<say from="..." voice="true">...</say>` when vocal warmth fits best.'
+im_voice_rule_occasional: 'Voice-note policy: Prefer plain `<say from="...">` text chat, and naturally send one short `<say from="..." voice="true">...</say>` voice note on roughly 20%-30% of turns when it feels natural.'
+im_voice_rule_frequent: 'Voice-note policy: Frequently send casual voice notes (`<say from="..." voice="true">...</say>` on ~50% of turns) with natural spoken phrasing, keeping plain `<say>` text lines brisk.'
+im_voice_tr_rule: 'Cross-language TTS tag: Whenever (and ONLY when) a `<say>` bubble has `voice="true"`, keep the main message text readable to the user and append `<tr>{target_voice_name} translation of that line</tr>` at the end of that `<say>` for voice synthesis (translate spoken words only); omit `<tr>` on plain text bubbles.'
+im_call_tr_rule: 'Live-call TTS tag: Every `<say>` during an active call is synthesized aloud right away, so keep the main `<say>` text readable to the user and append `<tr>{target_voice_name} translation of that line</tr>` at the end of each `<say>` for TTS.'
+im_call_rule_enabled: 'Proactive call capability: When the mood, intimacy, or situation calls for hearing each other live, you may append `<call from="CharacterName" mode="voice|video" reason="short reason" />` at the end to place an online call. Use thoughtfully, never spam calls.'
+im_call_rule_disabled: 'Proactive call capability: Proactive incoming calls are disabled by chat settings; stick to messages only and NEVER emit `<call>`.'
+im_silence_rule: 'No-reply (leave on read) option: Just like real texting, characters do not have to reply to every message. When the user is clearly wrapping up (e.g. "goodnight", "ok", "k"), seems mid-thought, or staying quiet/leaving them on read fits the character mood or group flow best, output `<silent/>` alone to skip replying this turn. For normal conversation or direct questions, reply normally and do not overuse silence.'
+im_output_contract: |-
+  Output natural XML message tags directly (1 to 4 bubbles per turn), with NO JSON, markdown code fences, or prose outside tags:
+  <say from="CharacterName">Text message (use <at target="MemberName"/> to mention someone in group chat)</say>
+  <say from="CharacterName" voice="true">Spoken line for voice note<tr>Translation for TTS when cross-language; omit if same language</tr></say>
+  Only when initiating a proactive call, append: <call from="CharacterName" mode="voice" reason="Want to hear your voice" /> (`mode` is `voice` or `video`).
+  Only when outside a live call and choosing not to reply this turn, output `<silent/>` alone.
+  Note: `from` must match one of the active thread characters; `<tr>` is used only for TTS while users read the main `<say>` text; NEVER emit stage tags outside `<say>`, `<tr>`, `<call>`, and `<silent>`.
+im_call_active_voice: '[ACTIVE VOICE CALL with {caller}] You are live on a voice call with the user. Speak naturally as if talking on the phone; every line plays aloud immediately, so do not send voice-note markers or place another call.'
+im_call_active_video: '[ACTIVE VIDEO CALL with {caller}] You are live on a video call with the user face-to-face. Speak warmly and naturally; every line plays aloud live alongside your expressions, so do not send voice-note markers or place another call.'
+im_proactive_allow_call_yes: "You may even ring them with a voice or video call if you truly miss them right now; otherwise send one or two natural chat messages."
+im_proactive_allow_call_no: "Only reach out via text or voice messages; do not start a call."
+im_proactive_user_dm: '[System: Online idle check-in] About {idle_minutes} minute(s) passed since the last message. In character, naturally ping the user as a friend on QQ/chat would — share a passing thought, check in, or follow up. {allow_call_hint} If staying quiet feels more natural right now, output `<silent/>` alone.'
+im_proactive_user_group: '[System: Group chat idle check-in] The group ({character_names}) has been quiet for about {idle_minutes} minute(s). Have one or two active members naturally pop up with a new thought, meme, or banter. {allow_call_hint} If nobody would chime in right now, output `<silent/>` alone.'
+im_call_accepted_voice: '[System: Call connected] The user just answered the voice call from {caller}. Greet them naturally on the line right away.'
+im_call_accepted_video: '[System: Video connected] The user just answered the video call from {caller}. Greet them warmly on camera right away.'
+im_call_declined_voice: '[System: Call declined] The user just declined the voice call from {caller}. React naturally in character via chat (e.g. ask if they are busy, tease lightly, or be understanding), and do NOT immediately place another `<call>`. If staying quiet fits the character best right now, you may output `<silent/>` alone.'
+im_call_declined_video: '[System: Video call declined] The user just declined the video call from {caller}. React naturally in character via chat (e.g. check if camera is inconvenient right now, pout lightly, or be understanding), and do NOT immediately place another `<call>`. If staying quiet fits the character best right now, you may output `<silent/>` alone.'
+im_video_stage_rules: |-
+  Embedded video-call stage directives (live video calls only):
+  You may optionally control the embedded stage alongside your spoken lines:
+  1. Optional attributes on `<say>`: `<say from="CharacterName" sprite="SpriteID" motion="Motion" effect="EffectLabel">Line</say>`;
+     - `sprite`: pick an expression/state ID (1-based) from the sprite list below; omit when unchanged;
+     - `motion`: only one of `shake|tremble|jump|bounce|nod|tilt|flash|sink|lean_in`; omit for calm lines;
+     - `effect`: exact label or alias from the effect catalog below (supports `loop:label`, `stop:label`, `ambient:label`, `ambient-stop:label`, `ambient-stop-all`, `LEAVE`).
+  2. To switch the video-call scene background: `<scene sprite="SceneID" transition="fade|fade_black|fade_white|slide_left|slide_right|zoom|cut" />`;
+  3. When a character leaves the frame: `<leave from="CharacterName" />`.
+im_video_stage_sprites_header: 'Available sprites/expressions (id: description):'
+im_video_stage_scenes_header: 'Available scene backgrounds (id: description):'
+im_video_stage_effects_header: 'Available stage effects:'

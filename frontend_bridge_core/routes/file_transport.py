@@ -412,14 +412,10 @@ def dispatch_file_request(
         query = parse_qs(query_string)
         capability = str((query.get("cap") or [""])[0])
         history_file = _chat_history_download_file(handler.state, capability)
-        if send_body:
-            handler._send_local_file(history_file, attachment=True)
-        else:
-            handler._send_local_file(
-                history_file,
-                attachment=True,
-                send_body=False,
-            )
+        handler._send_local_file(history_file, attachment=True, send_body=send_body)
+        return True
+    from frontend_bridge_core.routes.im_routes import try_dispatch_im_voice
+    if try_dispatch_im_voice(handler, path, send_body=send_body):
         return True
     replay_audio = re.fullmatch(r"/api/chat/replay/([0-9a-f]{32})/audio/([0-9a-f]{64})/(\d+)", path)
     if replay_audio:

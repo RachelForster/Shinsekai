@@ -189,6 +189,7 @@
     padding: var(--mobile-space-3) var(--mobile-page-gutter) calc(90px + env(safe-area-inset-bottom, 0px));
     /* A page never pans sideways on a phone; wide tables scroll inside their own box. */
     overflow-x: hidden;
+    scrollbar-gutter: auto;
   }
 
   /* ── M3 Center-Aligned Sticky Top App Bar with Right Action ("保存" etc.) ── */

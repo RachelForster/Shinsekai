@@ -44,6 +44,7 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
     "アップロードファイルの一時保存に失敗しました。ディスク容量や権限を確認してください。",
   "error.files_stage_upload_invalid":
     "アップロードされたファイルが無効または見つかりません。もう一度選択してください。",
+  "error.ai_gateway.llm_empty_response": "モデルから空の応答が返されました。もう一度お試しください。",
   "error.llm_config_incomplete":
     "LLM 設定が不完全です。先に API 設定でプロバイダー・モデル・API キーを設定してください。",
   "error.local_app_required": "この機能を利用するにはローカルの Shinsekai デスクトップアプリへの接続が必要です。",
@@ -163,6 +164,18 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "plat.preview.chat.themeBuiltinEdit": "組み込みテーマは編集できません。",
   "plat.preview.chat.themeExists": "テーマは既に存在します：{id}",
   "plat.preview.chat.themeNotFound": "テーマが存在しません：{id}",
+  "plat.preview.im.keywordVoice": "ボイス|音声",
+  "plat.preview.im.keywordVoiceCall": "通話|音声通話",
+  "plat.preview.im.keywordVideoCall": "ビデオ通話|ビデオ",
+  "plat.preview.im.voiceSampleText": "メッセージ見たよ！文字より早いからボイスで送るね。",
+  "plat.preview.im.incomingVoiceCallText": "今ちょっと音声通話できるかな？",
+  "plat.preview.im.incomingVideoCallText": "ビデオ通話つないでみない？準備できたら出てね。",
+  "plat.preview.im.callReason": "ちょっと話したくなって",
+  "plat.preview.im.callGreetingVoice": "もしもし？声ちゃんと聞こえてる？",
+  "plat.preview.im.callGreetingVideo": "やっほー、映像ちゃんと見えてるかな？",
+  "plat.preview.im.proactivePing": "今忙しい？さっきの話、ふと思い出して連絡しちゃった。",
+  "plat.preview.im.groupFollowup": "それ分かる！私もそう思ってた。",
+  "plat.preview.im.replyText": "了解：{text}",
   "plat.preview.themeAi.cinemaName": "シネマ字幕ミニマル",
   "plat.preview.themeAi.cinemaSummary":
     "枠なしの暗幕オーバーレイとアイスブルーの差し色、中央揃え字幕レイアウトとピル型入力欄。",

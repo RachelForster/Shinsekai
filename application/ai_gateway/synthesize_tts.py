@@ -10,11 +10,16 @@ from types import SimpleNamespace
 from typing import Any
 import wave
 
+from application.ai_gateway.tts_runtime import (
+    _TTS_CACHE_LOCK,
+    get_or_create_tts_manager,
+    reset_gateway_tts_cache,
+    resolve_tts_runtime_config,
+    warmup_gateway_tts,
+)
 from application.chat.dialog_media.tts_plan import execute_tts_plan, plan_character_tts
 from application.runtime.provider_bindings import configure_builtin_runtime_adapters
 from config.models.common import is_self_persona_id, is_self_persona_name
-from config.providers.tts_cloud import cloud_tts_requires_api_key, is_cloud_tts_provider
-from core.storage.layout import StorageLayout
 from sdk.exception import AppError
 
 _MIME_BY_EXTENSION: dict[str, str] = {
@@ -25,9 +30,6 @@ _MIME_BY_EXTENSION: dict[str, str] = {
 }
 
 _MAX_TTS_TEXT_LENGTH = 4000
-_TTS_CACHE_LOCK = threading.Lock()
-_CACHED_SIGNATURE: tuple[str, str, str] | None = None
-_CACHED_MANAGER: Any = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,22 +42,6 @@ class GatewayTTSResult:
     duration_seconds: float | None
     provider: str
     character_name: str
-
-
-def reset_gateway_tts_cache() -> None:
-    """Release the cached gateway TTS manager instance (intended for unit tests)."""
-    global _CACHED_MANAGER, _CACHED_SIGNATURE
-    with _TTS_CACHE_LOCK:
-        old = _CACHED_MANAGER
-        _CACHED_MANAGER = None
-        _CACHED_SIGNATURE = None
-    if old is not None:
-        shutdown = getattr(old, "shutdown", None)
-        if callable(shutdown):
-            try:
-                shutdown(stop_server=False)
-            except Exception:
-                pass
 
 
 def _resolve_character(
@@ -223,53 +209,6 @@ def _transcode_paths_to_wav(paths: list[Path]) -> tuple[bytes, float | None]:
     return buf.getvalue(), duration
 
 
-def _get_or_create_tts_manager(
-    *,
-    provider: str,
-    url: str,
-    factory_kwargs: dict[str, Any],
-    audio_cache_dir: Path,
-    adapter_factory: Any,
-) -> Any:
-    global _CACHED_MANAGER, _CACHED_SIGNATURE
-    from ai.tts.tts_manager import TTSManager
-
-    signature = (provider, repr(sorted(factory_kwargs.items())), str(audio_cache_dir))
-    old_manager: Any = None
-    manager: Any = None
-    adapter: Any = None
-    try:
-        if _CACHED_MANAGER is None or _CACHED_SIGNATURE != signature:
-            old_manager = _CACHED_MANAGER
-            adapter = adapter_factory.create_adapter(
-                adapter_name=provider,
-                wait_until_ready=True,
-                **factory_kwargs,
-            )
-            adapter.wait_until_ready(timeout_seconds=30)
-            manager = TTSManager(
-                tts_server_url=url or "http://127.0.0.1:9880/",
-                audio_cache_dir=audio_cache_dir,
-                unique_cache_files=True,
-            )
-            manager.set_tts_adapter(adapter)
-            _CACHED_MANAGER = manager
-            _CACHED_SIGNATURE = signature
-        else:
-            manager = _CACHED_MANAGER
-            if manager.tts_adapter is not None:
-                manager.tts_adapter.wait_until_ready(timeout_seconds=30)
-    finally:
-        if old_manager is not None and old_manager is not _CACHED_MANAGER:
-            shutdown = getattr(old_manager, "shutdown", None)
-            if callable(shutdown):
-                try:
-                    shutdown(stop_server=False)
-                except Exception:
-                    pass
-    return manager
-
-
 def synthesize_gateway_tts(
     *,
     config: Any,
@@ -326,15 +265,9 @@ def synthesize_gateway_tts(
                 http_status=400,
             )
 
-    getter = getattr(config, "get_gpt_sovits_config", None)
-    url, work_path, raw_provider = getter() if callable(getter) else ("", "", "")
-    provider = str(raw_provider or "").strip()
-    if not provider or provider.casefold() == "none":
-        raise AppError(
-            "ai_gateway.tts_not_configured",
-            fallback_message="No TTS provider is configured.",
-            http_status=503,
-        )
+    provider, url, factory_kwargs, layout, audio_cache_dir, is_remote = resolve_tts_runtime_config(
+        config, project_root=project_root
+    )
 
     factory = adapter_factory
     if factory is None:
@@ -343,38 +276,12 @@ def synthesize_gateway_tts(
 
         factory = TTSAdapterFactory
 
-    api_config = getattr(getattr(config, "config", None), "api_config", None)
     system_config = getattr(getattr(config, "config", None), "system_config", None)
-    merger = getattr(config, "merged_tts_factory_kwargs", None)
-    base_kwargs = {"gpt_sovits_work_path": work_path, "tts_server_url": url}
-    factory_kwargs = merger(provider, base_kwargs) if callable(merger) else base_kwargs
-    if cloud_tts_requires_api_key(
-        api_config,
-        provider,
-        base_url=str(factory_kwargs.get("base_url") or ""),
-    ) and not str(factory_kwargs.get("api_key") or "").strip():
-        raise AppError(
-            "ai_gateway.tts_api_key_required",
-            params={"provider": provider},
-            fallback_message=f"Cloud TTS provider {provider!r} requires an API key.",
-            http_status=503,
-        )
-
-    layout = (
-        StorageLayout(project_root)
-        if project_root is not None and str(project_root).strip()
-        else StorageLayout.from_env()
-    )
-    layout.runtime_dir.mkdir(parents=True, exist_ok=True)
-    audio_cache_dir = layout.cache_dir / "audio_gateway"
-    audio_cache_dir.mkdir(parents=True, exist_ok=True)
-
     character, resolved_char_name = _resolve_character(
         config,
         character_id=character_id,
         character_name=character_name,
     )
-    is_remote = is_cloud_tts_provider(provider)
     plan = plan_character_tts(
         character=character,
         character_name=resolved_char_name,
@@ -407,7 +314,7 @@ def synthesize_gateway_tts(
     with _TTS_CACHE_LOCK:
         lock_ctx = file_lock if file_lock is not None else threading.Lock()
         with lock_ctx:
-            manager = _get_or_create_tts_manager(
+            manager = get_or_create_tts_manager(
                 provider=provider,
                 url=url,
                 factory_kwargs=factory_kwargs,
@@ -483,4 +390,5 @@ __all__ = [
     "GatewayTTSResult",
     "reset_gateway_tts_cache",
     "synthesize_gateway_tts",
+    "warmup_gateway_tts",
 ]

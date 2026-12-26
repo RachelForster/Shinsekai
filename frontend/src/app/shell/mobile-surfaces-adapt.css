@@ -14,13 +14,32 @@
 
   .app-shell .page__header > :first-child:has(.page__title),
   .app-shell .page__title,
-  .app-shell .conversation-library__header,
+  .app-shell .conversation-library__header:not(:has(.chat-workspace__tabs)),
   .app-shell .conversation-setup__header,
   .app-shell .conversation-setup__title,
   .app-shell .logs-header__copy,
   .app-shell .chat-theme-management-page__heading,
   .app-shell .chat-theme-customizer-page__heading {
     display: none;
+  }
+
+  .app-shell .conversation-library__header:has(.chat-workspace__tabs) {
+    margin-bottom: var(--mobile-space-3);
+  }
+
+  .app-shell .conversation-library__header:has(.chat-workspace__tabs) h1,
+  .app-shell .conversation-library__header:has(.chat-workspace__tabs) .conversation-library__toolbar {
+    display: none;
+  }
+
+  .app-shell .conversation-library__header:has(.chat-workspace__tabs) .conversation-library__title-group,
+  .app-shell .conversation-library__header:has(.chat-workspace__tabs) .chat-workspace__tabs {
+    width: 100%;
+  }
+
+  .app-shell .conversation-library__header:has(.chat-workspace__tabs) .segmented-tabs__tab {
+    flex: 1 1 0;
+    min-height: 36px;
   }
 
   .app-shell .page__header .button--primary,

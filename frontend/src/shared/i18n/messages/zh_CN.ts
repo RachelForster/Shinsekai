@@ -1,6 +1,7 @@
 import { agentZhCNMessages } from "./zh_CN/agent";
 import { characterZhCNMessages } from "./zh_CN/character";
 import { chatZhCNMessages } from "./zh_CN/chat";
+import { instantMessageZhCNMessages } from "./zh_CN/instantMessage";
 import { knowledgeZhCNMessages } from "./zh_CN/knowledge";
 import { llmRoutingZhCNMessages } from "./zh_CN/llmRouting";
 import { onboardingZhCNMessages } from "./zh_CN/onboarding";
@@ -23,6 +24,7 @@ export const zhCNMessageSlices = {
   settings: settingsZhCNMessages,
   llmRouting: llmRoutingZhCNMessages,
   chat: chatZhCNMessages,
+  instantMessage: instantMessageZhCNMessages,
   perception: perceptionZhCNMessages,
   character: characterZhCNMessages,
   relation: relationZhCNMessages,
@@ -57,6 +59,7 @@ export const zhCNMessages = {
   ...settingsZhCNMessages,
   ...llmRoutingZhCNMessages,
   ...chatZhCNMessages,
+  ...instantMessageZhCNMessages,
   ...perceptionZhCNMessages,
   ...characterZhCNMessages,
   ...relationZhCNMessages,

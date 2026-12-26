@@ -2,6 +2,8 @@
 
 from core.storage.stores.character_store import CharacterCatalogPort, SqliteCharacterCatalog
 from core.storage.stores.conversation_store import ConversationRecord, SqliteConversationStore
+from core.storage.stores.im_models import ImCompactCheckpoint, ImMessage, ImThread
+from core.storage.stores.im_store import SqliteImStore
 from core.storage.stores.knowledge_binding_store import SqliteKnowledgeBindingStore
 from core.storage.stores.media_stores import (
     BackgroundCatalogPort,
@@ -18,10 +20,14 @@ __all__ = [
     "CharacterCatalogPort",
     "ConversationRecord",
     "EffectCatalogPort",
+    "ImCompactCheckpoint",
+    "ImMessage",
+    "ImThread",
     "SqliteBackgroundCatalog",
     "SqliteCharacterCatalog",
     "SqliteConversationStore",
     "SqliteEffectCatalog",
+    "SqliteImStore",
     "SqliteKnowledgeBindingStore",
     "SqliteUsageStore",
     "UnifiedReminderStore",

@@ -142,6 +142,72 @@ describe("AppShell", () => {
     });
   });
 
+  it("applies full-bleed outlet class on instant message tab but not chats or new chat setup", async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    function TemplatesRouteSwitcher() {
+      const navigate = useNavigate();
+      return (
+        <div>
+          <button onClick={() => navigate("/settings/templates")} type="button">
+            Go chats
+          </button>
+          <button onClick={() => navigate("/settings/templates?tab=im")} type="button">
+            Go im
+          </button>
+          <button onClick={() => navigate("/settings/templates?tab=new&mode=normal")} type="button">
+            Go setup
+          </button>
+          <button onClick={() => navigate("/settings/templates?tab=im&conversation=conv-1")} type="button">
+            Go im conv
+          </button>
+        </div>
+      );
+    }
+
+    render(
+      <QueryClientProvider client={client}>
+        <I18nProvider language="en">
+          <MemoryRouter
+            future={{ v7_relativeSplatPath: true, v7_startTransition: true }}
+            initialEntries={["/settings/templates?tab=im"]}
+          >
+            <Routes>
+              <Route element={<AppShell />} path="/settings">
+                <Route element={<TemplatesRouteSwitcher />} path="templates" />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+
+    const main = screen.getByRole("main");
+    expect(main).toHaveClass("content-outlet", "content-outlet--fullbleed");
+
+    fireEvent.click(screen.getByRole("button", { name: "Go chats" }));
+    await waitFor(() => {
+      expect(main).not.toHaveClass("content-outlet--fullbleed");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Go setup" }));
+    await waitFor(() => {
+      expect(main).not.toHaveClass("content-outlet--fullbleed");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Go im conv" }));
+    await waitFor(() => {
+      expect(main).not.toHaveClass("content-outlet--fullbleed");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Go im" }));
+    await waitFor(() => {
+      expect(main).toHaveClass("content-outlet", "content-outlet--fullbleed");
+    });
+  });
+
   it.each([
     ["/settings/plugins", "Plugins", "Plugins"],
     ["/settings/onboarding", "Guide", null],
