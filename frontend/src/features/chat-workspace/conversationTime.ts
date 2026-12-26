@@ -28,7 +28,7 @@ export function formatConversationTime(updatedAt: number, language: string, now:
   const date = new Date(timestamp);
   const daysAgo = Math.round((startOfDay(now) - startOfDay(date)) / MILLISECONDS_PER_DAY);
   if (daysAgo === 0) {
-    return new Intl.DateTimeFormat(locale, { hour: "2-digit", hour12: false, minute: "2-digit" }).format(date);
+    return new Intl.DateTimeFormat(locale, { hour: "2-digit", hourCycle: "h23", minute: "2-digit" }).format(date);
   }
   if (daysAgo === 1) {
     return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-1, "day");

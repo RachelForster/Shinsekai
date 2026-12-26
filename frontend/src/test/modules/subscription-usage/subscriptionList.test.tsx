@@ -144,6 +144,7 @@ describe("limit texts", () => {
   it("names the reset by its distance", () => {
     const reset = (resetsAt: number) => resetText(limit({ resetsAt }), now, t, "zh-CN");
     expect(reset(at(2026, 11, 20, 18))).toContain(t("subscription.reset.today", { time: "18:00" }));
+    expect(reset(at(2026, 11, 21, 0))).toContain(t("subscription.reset.tomorrow", { time: "00:00" }));
     expect(reset(at(2026, 11, 21, 3))).toContain(t("subscription.reset.tomorrow", { time: "03:00" }));
     expect(reset(at(2026, 11, 23, 17))).toContain("周三 17:00");
     expect(reset(at(2026, 11, 27, 16))).toContain("12/27 16:00");

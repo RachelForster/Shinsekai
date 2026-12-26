@@ -44,7 +44,7 @@ interface UseBackgroundCatalogMutationsOptions {
   deletedBackgroundKeysRef: MutableRefObject<Set<string>>;
   discardAutoSaveRef: MutableRefObject<(targetKey?: string) => Promise<void>>;
   isCreatingRef: MutableRefObject<boolean>;
-  /** Whether something was typed in the form for a new group, which also shows while there are no groups. */
+  /** Whether something was typed in the form for a new group. */
   newFormRef: MutableRefObject<{ hasText: boolean }>;
   /** Goes up each time another group or a new form is opened. */
   openCountRef: MutableRefObject<number>;
@@ -300,10 +300,7 @@ export function useBackgroundCatalogMutations({
       }
       queryClient.invalidateQueries({ queryKey: backgroundsQueryKey });
       const lastImported = imported[imported.length - 1];
-      if (newFormRef.current.hasText) {
-        isCreatingRef.current = true;
-        setIsCreating(true);
-      } else if (lastImported && !keepSelection?.()) {
+      if (lastImported && !newFormRef.current.hasText && !keepSelection?.()) {
         openCountRef.current += 1;
         activeBackgroundKeyRef.current = "";
         isCreatingRef.current = false;

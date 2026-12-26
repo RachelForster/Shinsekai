@@ -116,8 +116,13 @@ interface ModelJob {
 const importModel: ModelJob = {
   changes: live2d("new"),
   request: "importCharacterModel",
-  start() {
-    fireEvent.change(screen.getByRole("textbox", { name: "Model entry" }), { target: { value: "D:/new.model3.json" } });
+  async start() {
+    // The editor clears its fields once more when it has taken over the character.
+    await waitFor(() => {
+      const entry = screen.getByRole("textbox", { name: "Model entry" });
+      fireEvent.change(entry, { target: { value: "D:/new.model3.json" } });
+      expect(screen.getByRole("button", { name: "Import model" })).toBeEnabled();
+    });
     press("Import model");
   },
   title: "an imported model",

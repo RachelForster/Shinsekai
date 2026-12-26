@@ -89,7 +89,11 @@ export function startEffectServer(repository: EffectRepositoryMocks, schemes: Ef
     deleteAudio: serve(repository.deleteEffectAudio, remove("audio")),
     deleteImage: serve(repository.deleteEffectImage, remove("image")),
     import: serve(repository.importEffects, (paths: string[]) => {
-      const imported = paths.map((path) => ({ ...structuredClone(schemes[0]), id: `id-${path}`, name: path }));
+      const imported = paths.map((path) => ({
+        ...structuredClone(schemes[0] ?? effectScheme(path, [], [])),
+        id: `id-${path}`,
+        name: path,
+      }));
       stored = [...stored, ...imported];
       return imported;
     }),

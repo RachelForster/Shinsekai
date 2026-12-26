@@ -108,3 +108,15 @@ it("opens an imported scheme when nothing was typed in a new form", async () => 
   await waitFor(() => expect(result.current.page.currentEffectName).toBe("Fog"));
   expect(result.current.page.isCreating).toBe(false);
 });
+
+it("leaves a form alone that shows because there are no schemes, when something was typed in it", async () => {
+  server = startEffectServer(repository, []);
+  const pack = server.hold.import();
+  const { result } = await openEffects();
+  act(() => result.current.page.importEffects(["Fog"]));
+  act(() => result.current.page.updateField("name", "typed"));
+  await act(async () => pack.answer());
+  await waitFor(() => expect(result.current.page.data.map((item) => item.name)).toEqual(["Fog"]));
+  expect(result.current.page.isCreating).toBe(true);
+  expect(result.current.page.draft.name).toBe("typed");
+});

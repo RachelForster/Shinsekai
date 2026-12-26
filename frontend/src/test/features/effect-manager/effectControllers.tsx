@@ -14,7 +14,7 @@ const createClient = () =>
   new QueryClient({ defaultOptions: { mutations: { retry: false }, queries: { retry: false } } });
 
 /** Everything the page and its sections can do, without the screen: phone and desktop use the same controllers. */
-export async function openEffects(first: string, client = createClient()) {
+export async function openEffects(first?: string, client = createClient()) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
       <ToastProvider>
@@ -38,8 +38,10 @@ export async function openEffects(first: string, client = createClient()) {
     act(() => result.current.page.selectEffect(name));
     await waitFor(() => expect(result.current.page.draft.name).toBe(name));
   };
-  await waitFor(() => expect(result.current.page.data.length).toBeGreaterThan(0));
-  await open(first);
+  await waitFor(() => expect(result.current.page.isLoading).toBe(false));
+  if (first) {
+    await open(first);
+  }
   return { client, leave: unmount, open, result };
 }
 

@@ -84,7 +84,7 @@ export function useBackgroundPageController(): BackgroundPageContext {
   }, [draft, draftMatchesSelection, existingPrefixes, inCreateMode, selected, spritePrefixTouched]);
   const newFormRef = useRef({ hasText: false });
   newFormRef.current.hasText =
-    inCreateMode && Boolean(draft.name.trim() || draft.bg_tags || draft.bgm_tags || spritePrefixTouched);
+    isCreating && Boolean(draft.name.trim() || draft.bg_tags || draft.bgm_tags || spritePrefixTouched);
   const isSavedBackground = Boolean(
     !isCreating && (selected || (currentBackgroundName && data.some((bg) => bg.name === currentBackgroundName))),
   );
@@ -226,6 +226,10 @@ export function useBackgroundPageController(): BackgroundPageContext {
 
   const updateField = useCallback(
     <K extends keyof Background>(name: K, value: Background[K]) => {
+      if (inCreateMode) {
+        // The form that shows because there are no groups would make way for the first one that comes, with its text.
+        setIsCreating(true);
+      }
       if (name === "sprite_prefix") {
         setSpritePrefixTouched(true);
         setSpritePrefixError("");
@@ -239,7 +243,7 @@ export function useBackgroundPageController(): BackgroundPageContext {
       });
       setDraftSourceName(currentBackgroundName);
     },
-    [currentBackgroundName, currentDraft, draftMatchesSelection],
+    [currentBackgroundName, currentDraft, draftMatchesSelection, inCreateMode],
   );
 
   const patchActiveDraft = useCallback(
@@ -249,10 +253,6 @@ export function useBackgroundPageController(): BackgroundPageContext {
     },
     [currentBackgroundName, currentDraft, draftMatchesSelection],
   );
-
-  const patchDraft = useCallback((updater: (current: Background) => Background) => {
-    setDraft(updater);
-  }, []);
 
   const isDraftSynced = Boolean(selected && syncedBackgroundKey === selectedBackgroundKey && draftMatchesSelection);
   const nameDirty = Boolean(!inCreateMode && isDraftSynced && currentDraft.name !== selected!.name);
@@ -474,7 +474,7 @@ export function useBackgroundPageController(): BackgroundPageContext {
     nameDirty,
     nameNow,
     patchActiveDraft,
-    patchDraft,
+    patchDraft: setDraft,
     pendingBackgroundDelete,
     queryError: backgroundsQuery.error,
     refetchBackgrounds,

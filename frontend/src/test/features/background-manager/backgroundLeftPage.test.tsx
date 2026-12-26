@@ -217,6 +217,7 @@ describe("an import", () => {
     const { result } = await openBackgrounds();
     act(() => result.current.page.importBackgrounds(["Fog"]));
     act(() => result.current.page.updateField("name", "typed"));
+    expect(result.current.page.isCreating).toBe(true);
     await act(async () => pack.answer());
     await waitFor(() => expect(result.current.page.data.map((item) => item.name)).toEqual(["Fog"]));
     expect(result.current.page.inCreateMode).toBe(true);

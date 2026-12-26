@@ -92,6 +92,7 @@ describe("a finished model job", () => {
       job.release();
     });
     await waitFor(() => expect(repository.saveCharacter).toHaveBeenCalledTimes(1));
+    expect(repository.saveCharacter.mock.calls[0][0]).toMatchObject({ avatar_type: "l2d", avatars });
     await waitForAutosave();
     const row = server.list().find((item) => item.id === "id-mika")!;
     expect(row).toMatchObject({ avatar_type: "l2d", avatars });
@@ -103,6 +104,16 @@ describe("a finished model job", () => {
           : { sprite_prefix: "sora" },
     );
   });
+});
+
+it("keeps a format that was picked by hand right before a new name was confirmed", async () => {
+  server.change("Mika", { avatar_type: "l2d" });
+  const page = await renderCharacterPage();
+  act(() => page.ctx.updateField("avatar_type", "static"));
+  act(() => page.ctx.updateField("name", "Sora"));
+  act(() => page.ctx.confirmIdentityField("name"));
+  await waitFor(() => expect(server.list().map((item) => item.name)).toContain("Sora"));
+  expect(server.row("Sora").avatar_type).toBe("static");
 });
 
 it("saves the voice line of a second sprite that is typed before the first one is saved", async () => {

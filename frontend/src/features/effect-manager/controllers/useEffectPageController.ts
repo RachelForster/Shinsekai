@@ -66,7 +66,7 @@ export function useEffectPageController(): EffectPageContext {
 
   // What an import must not take away.
   const newFormRef = useRef({ hasText: false });
-  newFormRef.current.hasText = inCreateMode && Boolean(draft.name.trim() || draft.prompt_text?.trim());
+  newFormRef.current.hasText = isCreating && Boolean(draft.name.trim() || draft.prompt_text?.trim());
 
   useEffect(() => {
     if (!selected) {
@@ -196,12 +196,19 @@ export function useEffectPageController(): EffectPageContext {
     setSyncedEffectKey,
   });
 
-  const updateField = useCallback(<K extends keyof Effect>(name: K, value: Effect[K]) => {
-    setDraft((current) => ({ ...current, [name]: value }));
-    if (name === "name" && String(value).trim()) {
-      setNameError("");
-    }
-  }, []);
+  const updateField = useCallback(
+    <K extends keyof Effect>(name: K, value: Effect[K]) => {
+      if (inCreateMode) {
+        // The form that shows because there are no schemes would make way for the first one that comes, with its text.
+        setIsCreating(true);
+      }
+      setDraft((current) => ({ ...current, [name]: value }));
+      if (name === "name" && String(value).trim()) {
+        setNameError("");
+      }
+    },
+    [inCreateMode],
+  );
 
   const patchDraft = useCallback((updater: (current: Effect) => Effect) => {
     setDraft(updater);

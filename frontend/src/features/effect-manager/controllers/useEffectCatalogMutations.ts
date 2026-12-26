@@ -31,7 +31,7 @@ interface UseEffectCatalogMutationsOptions {
   deletedEffectKeysRef: MutableRefObject<Set<string>>;
   discardAutoSaveRef: MutableRefObject<(targetKey?: string) => Promise<void>>;
   isCreatingRef: MutableRefObject<boolean>;
-  /** Whether something was typed in the form for a new scheme, which also shows while there are no schemes. */
+  /** Whether something was typed in the form for a new scheme. */
   newFormRef: MutableRefObject<{ hasText: boolean }>;
   /** Goes up each time another scheme or a new form is opened. */
   openCountRef: MutableRefObject<number>;
@@ -231,10 +231,7 @@ export function useEffectCatalogMutations({
       queryClient.setQueryData<Effect[]>(effectsQueryKey, (current = []) => [...current, ...imported]);
       queryClient.invalidateQueries({ queryKey: effectsQueryKey });
       const lastImported = imported[imported.length - 1];
-      if (newFormRef.current.hasText) {
-        isCreatingRef.current = true;
-        setIsCreating(true);
-      } else if (lastImported && !keepSelection?.()) {
+      if (lastImported && !newFormRef.current.hasText && !keepSelection?.()) {
         const nextKey = lastImported.id || `name:${lastImported.name}`;
         openCountRef.current += 1;
         isCreatingRef.current = false;

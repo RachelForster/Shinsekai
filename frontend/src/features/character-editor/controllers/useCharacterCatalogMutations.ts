@@ -140,6 +140,7 @@ export function useCharacterCatalogMutations({
       sourceKey: string;
       syncedText?: { previousBrief: string; previousSetting: string };
     }) => {
+      const formerRow = findCatalogCharacter(queryClient, sourceKey);
       if (batchDeleteInFlightRef.current) {
         await batchDeleteInFlightRef.current.catch(() => undefined);
       }
@@ -155,8 +156,11 @@ export function useCharacterCatalogMutations({
         await whenSavesEnd(sourceKey, endRename);
         // The save that was still running may have changed the row since the name was confirmed.
         const row = findCatalogCharacter(queryClient, sourceKey);
+        // An imported model brings its own format, unless another one was picked by hand before the name was confirmed.
+        const isFormatPicked = character.avatar_type !== formerRow?.avatar_type;
+        const typedCharacter = row && !isFormatPicked ? { ...character, avatar_type: row.avatar_type } : character;
         const committed = row
-          ? buildCommittedCharacterPayload(character, character.pronunciation_map, row, character)
+          ? buildCommittedCharacterPayload(typedCharacter, character.pronunciation_map, row, character)
           : character;
         // The fields still show the text from before the new name was put into it.
         const typed = syncedText
