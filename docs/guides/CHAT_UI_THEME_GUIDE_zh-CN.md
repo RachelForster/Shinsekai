@@ -476,6 +476,18 @@ global, fonts, dialog, options, input, toolbar, send, name, typewriter
 | `cps` | `1–200` | 每秒显示字符数；省略时为 40。 |
 | `sound` | string | 主题内打字音效相对路径。 |
 
+### 8.10 `panel`
+
+从舞台打开的所有窗口共用这一块：更多菜单、聊天设置、历史记录、界面设置、Token 面板、任务卡、状态卡、插件菜单、章节抽屉和手机上的整页菜单。不写 `panel` 时用默认的毛玻璃样式；写了 `background` 后，这些窗口就不再借用工具栏的底色。
+
+| 字段 | 说明 |
+| --- | --- |
+| `background`、`borderColor`、`borderRadius`、`boxShadow`、`color` | 窗口的底、边、圆角、阴影和文字。 |
+| `accentColor` | 小标题、已打开的开关、滑条和选中项。 |
+| `headerBackground`、`headerColor` | 标题栏的底色和文字。 |
+| `titleFontFamily` | 标题字体。 |
+| `controlBackground`、`controlRadius` | 窗口里的行、按钮、输入框的底色和圆角；圆角也用在顶部工具栏的按钮上。 |
+
 ## 9. 数值范围总表
 
 越界数字会被收敛到允许范围，而不是让主题任意撑破布局。

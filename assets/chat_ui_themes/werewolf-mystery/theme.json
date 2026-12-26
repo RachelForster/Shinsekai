@@ -8,7 +8,7 @@
     "ja": "人狼の謎"
   },
   "author": "Bumin",
-  "version": "2.2.2",
+  "version": "2.2.3",
   "preview": "preview.png",
   "description": {
     "zh_CN": "悬疑视觉小说风格的主题：一条通栏的深色半透明台词带横过画面，名字条从左边伸进来、向右淡出；对白框和输入栏连成一体，输入栏下面是一排居中的“图标＋文字”按钮，白字带冷蓝色的光。选项是右侧的深色扁条。没有花纹、流星这类装饰动画，画面干净，适合推理、悬疑和夜晚的场景。",
@@ -108,7 +108,9 @@
       "fieldBackground": "rgba(255, 255, 255, 0.07)",
       "fieldBorderRadius": "2px",
       "sendPlacement": "inside",
-      "layout": "default"
+      "layout": "default",
+      "fieldStyle": "line",
+      "lineColor": "rgba(255, 255, 255, 0.42)"
     },
     "toolbar": {
       "background": "rgba(9, 15, 13, 0)",
@@ -131,12 +133,33 @@
       "cps": 36
     },
     "panel": {
-      "background": "rgba(11, 18, 16, 0.96)",
-      "borderColor": "rgba(255, 255, 255, 0.16)",
+      "background": "rgba(9, 13, 12, 0.95)",
+      "borderColor": "rgba(255, 255, 255, 0.34)",
+      "borderRadius": "0px",
       "boxShadow": "0 16px 40px rgba(0, 0, 0, 0.60)",
-      "color": "#F2FAFF"
+      "color": "#F2FAFF",
+      "accentColor": "#8FD0FF",
+      "headerBackground": "linear-gradient(90deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.03) 100%)",
+      "headerColor": "#FFFFFF",
+      "controlBackground": "rgba(255, 255, 255, 0.05)",
+      "controlRadius": "0px"
+    },
+    "topTools": {
+      "background": "rgba(9, 13, 12, 0.82)",
+      "borderColor": "rgba(255, 255, 255, 0.34)",
+      "borderRadius": "0px",
+      "boxShadow": "none",
+      "color": "#FFFFFF",
+      "labelColor": "#8FD0FF",
+      "buttonBackground": "rgba(255, 255, 255, 0)",
+      "buttonColor": "#FFFFFF"
     },
     "status": {
+      "background": "rgba(9, 13, 12, 0.86)",
+      "borderColor": "rgba(255, 255, 255, 0.34)",
+      "borderRadius": "0px",
+      "boxShadow": "none",
+      "color": "#F2FAFF",
       "accentColor": "#8FD0FF",
       "errorColor": "#FF8A8A"
     }

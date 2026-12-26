@@ -1,18 +1,28 @@
 """Validation for a chat_ui theme's own decoration: pictures laid over the dialog, a picture for the
 click-to-continue cursor, the speaker's face at the dialog's lower left, a line along the top of the
-input bar, how the toolbar's caption row looks, and the ``panel`` block that skins popovers, dialogs
-and phone pages."""
+input bar, how the toolbar's caption row looks, and the ``panel`` block that skins every window the
+stage opens: popovers, dialogs, phone pages, the usage panel, task cards and stat cards."""
 
 from __future__ import annotations
 
 from typing import Any, Callable, Dict, List
 
 DIALOG_ASSET_FIELDS = ("overlayImage", "overlayImage2", "ctcImage")
+# Title bar, accent and inner controls of a panel (frontend: resolveLayout.ts, PANEL_FIELDS).
+PANEL_CSS_FIELDS = (
+    "accentColor",
+    "headerBackground",
+    "headerColor",
+    "titleFontFamily",
+    "controlBackground",
+    "controlRadius",
+)
 DECOR_EXTRA_PROPS: Dict[str, frozenset[str]] = {
     "dialog": frozenset({*DIALOG_ASSET_FIELDS, "overlayOpacity", "speakerPortrait"}),
     "input": frozenset({"topLine", "fieldStyle", "lineColor"}),
     "toolbar": frozenset({"captionAlign", "captionSizePx", "captionGlow"}),
     "status": frozenset({"ribbonEmblem"}),
+    "panel": frozenset(PANEL_CSS_FIELDS),
 }
 CAPTION_SIZE_BOUNDS = (11, 20)
 INPUT_FIELD_STYLES = ("box", "line", "soft", "script")
@@ -68,6 +78,9 @@ def validate_decor_extras(
             errors.append("tokens.status.ribbonEmblem 必须是主题目录内相对路径")
     elif name == "toolbar":
         _validate_toolbar_captions(out, block, errors, copy_css)
+    elif name == "panel":
+        for field in PANEL_CSS_FIELDS:
+            copy_css(out, block, field, errors, f"tokens.panel.{field}")
 
 
 def _validate_toolbar_captions(out: Dict[str, Any], block: Dict[str, Any], errors: List[str], copy_css: CopyCss) -> None:

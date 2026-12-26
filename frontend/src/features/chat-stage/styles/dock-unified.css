@@ -107,8 +107,9 @@
 
 .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]):has(.dialog-layer) .input-layer {
   border-top-color: transparent;
-  /* The same glass as the dialog above, and no highlight along the top edge. */
-  box-shadow: 0 12px 38px var(--stage-shadow-heavy);
+  /* The same glass as the dialog above, and no highlight of our own along the top edge: only the
+   * theme's shadow, or the stage's when the theme sets none. */
+  box-shadow: var(--chat-input-box-shadow, var(--stage-input-shadow, 0 12px 38px var(--stage-shadow-heavy)));
   backdrop-filter: var(--chat-dialog-backdrop-filter, blur(14px) saturate(1.05));
 }
 
