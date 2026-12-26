@@ -8,9 +8,11 @@ import {
   type TemplateEditorPageProps,
 } from "../templateContext";
 import { buildDefaultTemplateScenario } from "../templateFlow";
+import { useOrdinarySetup } from "./useOrdinarySetup";
 import { useTemplateGenerationController } from "./useTemplateGenerationController";
 import { useTemplateLaunchController } from "./useTemplateLaunchController";
 import { useTemplateSessionState } from "./useTemplateSessionState";
+import { useTemplateSetupAutosave } from "./useTemplateSetupAutosave";
 import { applySetupPatchToState, useTemplateSetupDefaults } from "./useTemplateSetupDefaults";
 
 export type { TemplateEditorContext, TemplateEditorPageProps } from "../templateContext";
@@ -19,13 +21,15 @@ export function useTemplateEditorController(props: TemplateEditorPageProps): Tem
   const { conversationId, createOnly = false, initialBehaviorId, initializationService } = props;
   const { t } = useI18n();
   const state = useTemplateSessionState({ conversationId, createOnly, initialBehaviorId });
-  useTemplateSetupDefaults({ conversationId, createOnly, state });
+  const ordinarySetup = useOrdinarySetup({ conversationId, createOnly, state });
+  useTemplateSetupDefaults({ beforeDefaults: ordinarySetup.remember, conversationId, createOnly, state });
   const stateRef = useRef(state);
   stateRef.current = state;
   const applySetupDraftPatch = useCallback((patch: SetupDraftPatch) => {
     applySetupPatchToState(stateRef.current, patch, { markDraftActive: true });
   }, []);
   const generation = useTemplateGenerationController(state);
+  useTemplateSetupAutosave({ conversationId, createOnly, generation, state });
   const launch = useTemplateLaunchController({
     generation,
     initializationService,
@@ -179,7 +183,7 @@ export function useTemplateEditorController(props: TemplateEditorPageProps): Tem
     savePresetsPending: generation.savePresetsMutation.isPending,
     saveTemplate: () => launch.saveMutation.mutate(),
     scenarioStatusKey,
-    selectBehaviorId: state.selectBehaviorId,
+    selectBehaviorId: (nextId) => ordinarySetup.selectBehaviorId(nextId, generation.generateMutation.isPending),
     selectedBackground: state.selectedBackground,
     selectedCharacterRecords: state.selectedCharacterRecords,
     selectedCharacters: state.selectedCharacters,

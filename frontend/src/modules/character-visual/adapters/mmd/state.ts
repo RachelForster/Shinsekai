@@ -1,4 +1,5 @@
 import { defaultCamera, parseCamera, type ModelCamera } from "../../modelCamera";
+import type { MouthVisemeKey } from "../../mouthVisemes";
 export { defaultCamera };
 export type MmdCameraState = ModelCamera;
 
@@ -82,14 +83,6 @@ export function validateControls(state: MmdState, controls: MmdControls) {
     if (name && !known.has(name)) throw new Error(`Unknown MMD mouth/blink morph: ${name}`);
 }
 
-/** Close over 100 ms, hold briefly, and reopen over 150 ms. */
-export function blinkClosure(elapsedMs: number): number {
-  if (elapsedMs < 0) return 0;
-  if (elapsedMs < 100) return elapsedMs / 100;
-  if (elapsedMs < 150) return 1;
-  return Math.max(0, 1 - (elapsedMs - 150) / 150);
-}
-
 /** PMX category is an MMD convention; names are only a fallback for custom exports. */
 export function detectBindings(morphs: MmdMorphControl[]): Pick<MmdState, "mouthMorph" | "blinkMorph"> {
   const find = (names: string[], category: number) =>
@@ -102,4 +95,34 @@ export function detectBindings(morphs: MmdMorphControl[]): Pick<MmdState, "mouth
     mouthMorph: find(["あ", "口開", "mouth open", "a", "aa"], 3),
     blinkMorph: find(["まばたき", "瞬き", "blink", "eye close"], 2),
   };
+}
+
+/** Match standard Japanese/English 5-vowel PMX morphs without aliasing two vowels onto one morph. */
+export function detectVisemeBindings(morphs: MmdMorphControl[]): Partial<Record<MouthVisemeKey, string>> {
+  const used = new Set<string>();
+  const pick = (names: string[], fallbackCategory?: number) => {
+    const matched =
+      morphs.find(
+        (item) =>
+          !used.has(item.name) &&
+          names.some((name) => item.name.toLowerCase() === name || item.englishName.toLowerCase() === name),
+      )?.name ??
+      (fallbackCategory !== undefined
+        ? morphs.find((item) => !used.has(item.name) && item.category === fallbackCategory)?.name
+        : undefined);
+    if (matched) used.add(matched);
+    return matched;
+  };
+  const bindings: Partial<Record<MouthVisemeKey, string>> = {};
+  const entries: Array<[MouthVisemeKey, string | undefined]> = [
+    ["aa", pick(["あ", "口開", "mouth open", "a", "aa"], 3)],
+    ["ih", pick(["い", "i", "ih"])],
+    ["ou", pick(["う", "u", "ou"])],
+    ["ee", pick(["え", "e", "ee"])],
+    ["oh", pick(["お", "o", "oh"])],
+  ];
+  for (const [key, morphName] of entries) {
+    if (morphName) bindings[key] = morphName;
+  }
+  return bindings;
 }

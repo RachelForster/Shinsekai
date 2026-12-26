@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from pathlib import Path
-import shutil
 from typing import Any
 from uuid import uuid4
 
@@ -179,7 +178,10 @@ def save_character_patch(
             existing_self = find_self_persona(target.list_all())
             if existing_self is not None and not is_self_persona_name(existing_self.name):
                 raise CharacterProfileError(tr("crud.char.rename_to_self_forbidden"))
-            existing = target.ensure_self_persona()
+            # A new character under the persona's name is the one way a deleted persona
+            # comes back; a save that still carries its id or old name is refused instead.
+            restore = getattr(target, "restore_self_persona", None)
+            existing = restore() if callable(restore) else target.ensure_self_persona()
         else:
             existing = resolve_mutable_character(target, raw_name)
 
@@ -361,20 +363,24 @@ def delete_character_and_assets(
     upload_dir: str | Path,
     voice_dir: str | Path,
     model_dir: str | Path,
+    confirmed_id: str = "",
 ) -> tuple[str, list[str]]:
     """Delete a character record and remove its managed asset directories."""
     current_names = [c.name for c in target.list_all()]
     if not name or name == "新角色":
         return err_tr("crud.char.select_to_delete"), current_names
-    if is_self_persona_name(name):
+    if is_self_persona_name(name) and confirmed_id != SELF_PERSONA_ID:
         return err_tr("crud.char.self_delete_forbidden"), current_names
 
     character = target.get_by_name(name)
     if character is None:
         return err_tr("crud.char.not_found", name=name), current_names
+    if confirmed_id and confirmed_id != character.id:
+        raise CharacterProfileError(tr("crud.char.not_found", name=name))
     if is_self_persona(character):
-        return err_tr("crud.char.self_delete_forbidden"), current_names
-    if getattr(character, "undeletable", False):
+        if confirmed_id != SELF_PERSONA_ID:
+            return err_tr("crud.char.self_delete_forbidden"), current_names
+    elif getattr(character, "undeletable", False):
         return err_tr("crud.char.builtin_delete_forbidden", name=character.name), current_names
 
     if not target.delete_character_record(character):
@@ -385,10 +391,9 @@ def delete_character_and_assets(
     if not sprite_prefix:
         return tr("crud.char.deleted_unloaded"), new_names
 
-    for base_dir in (upload_dir, voice_dir, model_dir):
-        char_dir = Path(base_dir) / sprite_prefix
-        if char_dir.exists():
-            shutil.rmtree(char_dir)
+    from config.character_ops.self_persona_reset import _remove_asset_dirs
+
+    _remove_asset_dirs(sprite_prefix, target.list_all(), (upload_dir, voice_dir, model_dir))
     return tr("crud.char.deleted", name=name), new_names
 
 

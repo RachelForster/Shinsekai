@@ -13,6 +13,10 @@
   padding-right: calc(var(--chat-toolbar-tab-inset, 0px) / var(--chat-toolbar-runtime-scale, 1));
 }
 
+.chat-stage[data-desktop-dock="true"] .dialog-toolbar-layer[data-placement="dialog-top"] .dialog-stage-controls {
+  justify-content: flex-end;
+}
+
 .chat-stage[data-phone-layout="true"] .dialog-toolbar-layer[data-placement="dialog-top"] {
   min-height: 0 !important;
   padding-right: var(--chat-toolbar-tab-inset, 0px) !important;

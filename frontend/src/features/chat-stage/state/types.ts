@@ -195,6 +195,8 @@ export interface ChatStageViewModel {
   transportState: ChatTransportState;
   userDisplayName: string;
   voiceLanguage?: string;
+  /** Stays up while frames are shared but nobody can watch them. */
+  watchingNotice?: string;
 }
 
 export type ChatStageAction =

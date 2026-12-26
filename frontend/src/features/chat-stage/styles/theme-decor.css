@@ -160,6 +160,10 @@
     backdrop-filter: none;
   }
 
+  .chat-stage[data-desktop-dock="true"] .dialog-toolbar-layer[data-placement="dialog-top"] .dialog-stage-controls {
+    justify-content: center;
+  }
+
   /* The rail keeps its own width (useDialogControlsDensity measures it); the layer centres it. */
   .chat-stage[data-desktop-dock="true"]
     .dialog-toolbar-layer[data-placement="dialog-top"]
@@ -247,6 +251,10 @@
 @container style(--chat-toolbar-caption-align: end) {
   .chat-stage[data-desktop-dock="true"] .dialog-toolbar-layer[data-placement="dialog-top"] {
     justify-content: flex-end !important;
+  }
+
+  .chat-stage[data-desktop-dock="true"] .dialog-toolbar-layer[data-placement="dialog-top"] .dialog-stage-controls {
+    justify-content: flex-end;
   }
 
   .chat-stage[data-desktop-dock="true"]

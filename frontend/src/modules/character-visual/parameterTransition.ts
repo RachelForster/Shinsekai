@@ -6,6 +6,10 @@ export class ParameterTransition {
 
   constructor(private readonly durationMs = 300) {}
 
+  get active(): boolean {
+    return this.from !== undefined;
+  }
+
   start(animate: boolean, now: number) {
     this.from = animate ? this.displayed?.slice() : undefined;
     this.startedAt = now;

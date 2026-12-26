@@ -78,7 +78,7 @@ def test_decisions_reactions_and_readings_are_logged_without_their_text(
     coord._apply_reflex = lambda _name, _sprite, bark: applied.append(bark)
     share(coord)
 
-    # A legitimate selection inside the shared window is read and bubbled, but not logged.
+    # A legitimate selection inside the shared window is read, but not logged.
     observed = drag_select(coord, probe, (100, 400), (400, 404), at=100.0)
     assert observed is not None and observed.text == SELECTION
 
@@ -103,7 +103,7 @@ def test_decisions_reactions_and_readings_are_logged_without_their_text(
         coord.stop()
 
     assert client.decisions and SUBTITLE in client.ocr_results
-    assert any("SELECTED-9921" in bark for bark in applied)  # the bubble shows the start of it
+    assert not any("SELECTED-9921" in bark for bark in applied)
     assert any(record.getMessage().startswith("Perception decision") for record in caplog.records)
     _assert_redacted(caplog, SUBTITLE, SELECTION, DIGEST, BARK, "SELECTED-9921", "BARK-5501")
 

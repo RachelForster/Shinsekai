@@ -311,7 +311,7 @@ def test_s5_freshness_triggers_on_demand_capture_and_focus_recent_only() -> None
 
 
 def test_s6_live_bubble_pause_speak_and_strict_ttl_drop() -> None:
-    """Verify S6 emits silent bubble while playing, speaks on pause, and drops stale events."""
+    """Verify S6 stays silent while playing, speaks on pause, and drops stale events."""
     clock = [500.0]
     reflex_barks: list[str] = []
     proactive_turns: list[str] = []
@@ -341,8 +341,7 @@ def test_s6_live_bubble_pause_speak_and_strict_ttl_drop() -> None:
     )
     coordinator._maybe_trigger_proactive(coordinator.current_config())
     assert proactive_turns == []
-    assert len(reflex_barks) == 1
-    assert "神秘信封" in reflex_barks[0]
+    assert reflex_barks == []
 
     coordinator.ingest({"screenShareActive": True, "source": "screen_share", "screenPlaybackAudio": "stopped"})
     assert len(proactive_turns) == 1

@@ -514,7 +514,7 @@ test.describe.serial("live React functionality smoke", () => {
     await fieldControl(page, "背景", "select").selectOption({ label: "透明场景" });
     await fieldControl(page, "角色", "select").selectOption({ index: 0 });
     await fieldControl(page, "历史", "input").fill(path.join(projectRoot, "data/chat_history/smoke-history.json"));
-    const useCg = fieldControl(page, "启用 ComfyUI", 'input[type="checkbox"]');
+    const useCg = fieldControl(page, "允许画图", 'input[type="checkbox"]');
     await useCg.check();
     await expect(useCg).toBeChecked();
     await useCg.uncheck();
