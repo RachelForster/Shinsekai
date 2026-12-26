@@ -10,6 +10,7 @@ import {
   readBlobBytes,
   textDecoder,
   textEncoder,
+  triggerBlobDownload,
   vfsRelativePathUnder,
 } from "./charPackageAssets";
 import { stringifyCharacterYaml } from "./characterYamlCodec";
@@ -169,26 +170,8 @@ export async function exportCharPackage(
   const safeFileBase = character.name.replace(/[\\/:*?"<>|]+/g, "_").trim() || "character";
   const filename = `${safeFileBase}.char`;
 
-  if (options?.triggerDownload !== false && typeof document !== "undefined") {
-    try {
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = filename;
-      anchor.style.display = "none";
-      document.body.appendChild(anchor);
-      anchor.click();
-      document.body.removeChild(anchor);
-      window.setTimeout(() => {
-        try {
-          URL.revokeObjectURL(url);
-        } catch {
-          // Ignore revoke failure
-        }
-      }, 2000);
-    } catch {
-      // Non-DOM or blocked download fallback handled by caller
-    }
+  if (options?.triggerDownload !== false) {
+    triggerBlobDownload(blob, filename);
   }
 
   return { filename, blob };

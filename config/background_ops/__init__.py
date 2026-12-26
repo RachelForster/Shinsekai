@@ -6,6 +6,10 @@ from config.background_ops.bgms import (
     save_background_bgm_tags_op,
     upload_background_bgms,
 )
+from config.background_ops.prefix_relocation import (
+    plan_background_prefix_relocation,
+    rewrite_background_prefix_paths,
+)
 from config.background_ops.profile import (
     delete_background_and_assets,
     save_background_patch,
@@ -33,6 +37,8 @@ __all__ = [
     "delete_background_and_assets",
     "delete_single_background_bgm",
     "delete_single_background_sprite",
+    "plan_background_prefix_relocation",
+    "rewrite_background_prefix_paths",
     "save_background_bgm_tags_op",
     "save_background_image_tags_op",
     "save_background_patch",

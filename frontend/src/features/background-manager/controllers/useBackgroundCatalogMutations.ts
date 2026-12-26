@@ -10,6 +10,7 @@ import {
 } from "../../../entities/background/repository";
 import type { Background } from "../../../entities/config/types";
 import { useI18n } from "../../../shared/i18n";
+import { formatPlatformError } from "../../../shared/platform/errors";
 import { runBatchSequence, useToast } from "../../../shared/ui";
 import { upsertCatalogBackground } from "../backgroundUtils";
 
@@ -19,6 +20,7 @@ interface UseBackgroundCatalogMutationsOptions {
   data: Background[];
   deletedBackgroundKeysRef: MutableRefObject<Set<string>>;
   discardAutoSaveRef: MutableRefObject<(targetKey?: string) => Promise<void>>;
+  flushAutoSaveRef: MutableRefObject<() => Promise<void>>;
   isCreatingRef: MutableRefObject<boolean>;
   queryClient: QueryClient;
   restoreAutoSaveRef: MutableRefObject<(targetKey?: string) => void>;
@@ -38,6 +40,7 @@ export function useBackgroundCatalogMutations({
   data,
   deletedBackgroundKeysRef,
   discardAutoSaveRef,
+  flushAutoSaveRef,
   isCreatingRef,
   queryClient,
   restoreAutoSaveRef,
@@ -63,7 +66,7 @@ export function useBackgroundCatalogMutations({
     onError(error) {
       showToast({
         kind: "error",
-        message: error instanceof Error ? error.message : t("background.error.saveFallback"),
+        message: formatPlatformError(error, t) || t("background.error.saveFallback"),
         title: t("common.saveFailed"),
       });
     },
@@ -136,7 +139,7 @@ export function useBackgroundCatalogMutations({
     onError(error) {
       showToast({
         kind: "error",
-        message: error instanceof Error ? error.message : t("background.error.saveFallback"),
+        message: formatPlatformError(error, t) || t("background.error.saveFallback"),
         title: t("common.saveFailed"),
       });
     },
@@ -227,21 +230,24 @@ export function useBackgroundCatalogMutations({
     onError(error) {
       showToast({
         kind: "error",
-        message: error instanceof Error ? error.message : t("background.error.importFallback"),
+        message: formatPlatformError(error, t) || t("background.error.importFallback"),
         title: t("common.importFailed"),
       });
     },
   });
 
   const exportMutation = useMutation({
-    mutationFn: exportBackground,
+    mutationFn: async (name: string) => {
+      await flushAutoSaveRef.current();
+      return exportBackground(name);
+    },
     onSuccess(path) {
       showToast({ kind: "success", message: path, title: t("background.toast.exportComplete") });
     },
     onError(error) {
       showToast({
         kind: "error",
-        message: error instanceof Error ? error.message : t("background.error.exportFallback"),
+        message: formatPlatformError(error, t) || t("background.error.exportFallback"),
         title: t("common.exportFailed"),
       });
     },
@@ -323,6 +329,18 @@ export function useBackgroundCatalogMutations({
       if (targets.length === 0) {
         return;
       }
+      if (targets.some((target) => (target.id || `name:${target.name}`) === activeBackgroundKeyRef.current)) {
+        try {
+          await flushAutoSaveRef.current();
+        } catch (error) {
+          showToast({
+            kind: "error",
+            message: formatPlatformError(error, t) || t("background.error.saveFallback"),
+            title: t("common.exportFailed"),
+          });
+          return;
+        }
+      }
       const { failed, succeeded } = await runBatchSequence(targets, (target) => exportBackground(target.name));
       if (failed.length === 0) {
         showToast({ kind: "success", title: t("common.batchExportComplete", { count: succeeded.length }) });
@@ -330,7 +348,7 @@ export function useBackgroundCatalogMutations({
         const firstError = failed[0]?.error;
         showToast({
           kind: "error",
-          message: firstError instanceof Error ? firstError.message : t("background.error.exportFallback"),
+          message: formatPlatformError(firstError, t) || t("background.error.exportFallback"),
           title: t("common.exportFailed"),
         });
       } else {
@@ -341,7 +359,7 @@ export function useBackgroundCatalogMutations({
         });
       }
     },
-    [showToast, t],
+    [activeBackgroundKeyRef, flushAutoSaveRef, showToast, t],
   );
 
   return {

@@ -110,6 +110,7 @@ export function BackgroundPageHeader({ ctx, navItems, onOpenBatchManage }: Backg
           <AsyncButton
             className="button--header-icon"
             data-tooltip={t("common.export")}
+            disabled={ctx.exportDisabled}
             icon={<FolderOutput aria-hidden className="button__icon" />}
             loading={ctx.exportPending}
             onClick={ctx.exportCurrentBackground}

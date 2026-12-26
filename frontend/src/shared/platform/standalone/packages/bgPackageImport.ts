@@ -1,11 +1,13 @@
 import type { Sprite } from "../../slices/characterTypes";
 import type { Background } from "../../slices/workspaceTypes";
-import { guessMimeTypeFromPath, putVfsBlob } from "../storage/vfsBlobRegistry";
+import { deleteVfsPath, guessMimeTypeFromPath, putVfsBlob } from "../storage/vfsBlobRegistry";
 import {
   baseName,
+  extractArchiveRelativePath,
   findEntryByBasenameUnderPrefix,
   findEntryBytes,
   joinPosix,
+  normalizeSafePackageRelPath,
   resolveNameConflict,
   resolvePrefixConflict,
   textDecoder,
@@ -14,10 +16,99 @@ import {
 import { parseYaml } from "./characterYamlCodec";
 import { unzipEntries } from "./zipCodec";
 
-export async function importBgPackage(
+function allocateBgId(rawId: unknown, usedIds: Set<string>): string | undefined {
+  const cleaned = typeof rawId === "string" ? rawId.trim() : "";
+  if (cleaned && !usedIds.has(cleaned)) {
+    usedIds.add(cleaned);
+    return cleaned;
+  }
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    const generated = crypto.randomUUID().replace(/-/g, "");
+    usedIds.add(generated);
+    return generated;
+  }
+  return undefined;
+}
+
+function resolveBgArchiveEntry(
+  entries: Map<string, Uint8Array>,
+  category: "sprites" | "bgm",
+  originalPrefix: string,
+  rawPath: string,
+): { path: string; bytes: Uint8Array; relPath: string } | undefined {
+  const safeRel = normalizeSafePackageRelPath(rawPath);
+  const fallbackBase = baseName(rawPath);
+  const candidates: string[] = [];
+  if (safeRel) {
+    candidates.push(joinPosix(category, originalPrefix, safeRel));
+  }
+  if (fallbackBase) {
+    candidates.push(joinPosix(category, originalPrefix, fallbackBase));
+  }
+  if (safeRel) {
+    candidates.push(safeRel);
+  }
+
+  const found =
+    findEntryBytes(entries, candidates) ??
+    (fallbackBase ? findEntryByBasenameUnderPrefix(entries, category, fallbackBase) : undefined);
+  if (!found) {
+    return undefined;
+  }
+
+  const relPath =
+    extractArchiveRelativePath(found.path, joinPosix(category, originalPrefix)) ??
+    extractArchiveRelativePath(found.path, category) ??
+    normalizeSafePackageRelPath(found.path) ??
+    safeRel ??
+    normalizeSafePackageRelPath(fallbackBase);
+
+  if (!relPath) {
+    return undefined;
+  }
+  return { ...found, relPath };
+}
+
+export interface StagedBgMediaAsset {
+  path: string;
+  bytes: Uint8Array;
+  mimeType: string;
+}
+
+export interface StagedBgPackageImport {
+  backgrounds: Background[];
+  assets: StagedBgMediaAsset[];
+}
+
+export async function rollbackStagedBgAssets(paths: readonly string[]): Promise<void> {
+  await Promise.allSettled(paths.map((path) => deleteVfsPath(path)));
+}
+
+export async function commitStagedBgAssets(assets: readonly StagedBgMediaAsset[]): Promise<string[]> {
+  const writtenPaths: string[] = [];
+  const seenPaths = new Set<string>();
+  try {
+    for (const asset of assets) {
+      if (!seenPaths.has(asset.path)) {
+        seenPaths.add(asset.path);
+        writtenPaths.push(asset.path);
+      }
+      await putVfsBlob(asset.path, asset.bytes, {
+        mimeType: asset.mimeType,
+        persist: true,
+      });
+    }
+    return writtenPaths;
+  } catch (err) {
+    await rollbackStagedBgAssets(writtenPaths);
+    throw err;
+  }
+}
+
+export async function stageBgPackageImport(
   source: File | Blob | ArrayBuffer | Uint8Array,
   existingBackgrounds: Background[],
-): Promise<Background[]> {
+): Promise<StagedBgPackageImport> {
   const bytes = await toBytes(source);
   const entries = await unzipEntries(bytes);
 
@@ -35,7 +126,9 @@ export async function importBgPackage(
 
   const existingNames = new Set<string>(existingBackgrounds.map((b) => b.name));
   const existingPrefixes = new Set<string>(existingBackgrounds.map((b) => b.sprite_prefix));
+  const usedIds = new Set<string>(existingBackgrounds.map((b) => b.id).filter((id): id is string => Boolean(id)));
   const imported: Background[] = [];
+  const assetsByPath = new Map<string, StagedBgMediaAsset>();
 
   for (const rawItem of rawList) {
     const raw = rawItem as Record<string, unknown>;
@@ -56,25 +149,24 @@ export async function importBgPackage(
       let vfsSpritePath = "";
 
       if (origPath) {
-        const spriteName = baseName(origPath);
-        const found =
-          findEntryBytes(entries, [
-            joinPosix("sprites", originalPrefix, spriteName),
-            joinPosix("sprites", originalPrefix, origPath),
-            origPath,
-          ]) ?? findEntryByBasenameUnderPrefix(entries, "sprites", spriteName);
-
+        const found = resolveBgArchiveEntry(entries, "sprites", originalPrefix, origPath);
         if (found) {
-          vfsSpritePath = `vfs://backgrounds/${newPrefix}/${spriteName}`;
-          await putVfsBlob(vfsSpritePath, found.bytes, {
-            mimeType: guessMimeTypeFromPath(spriteName),
-            persist: true,
+          vfsSpritePath = `vfs://backgrounds/${newPrefix}/${found.relPath}`;
+          assetsByPath.set(vfsSpritePath, {
+            path: vfsSpritePath,
+            bytes: found.bytes,
+            mimeType: guessMimeTypeFromPath(found.relPath),
           });
         }
       }
 
       if (vfsSpritePath) {
-        nextSprites.push({ path: vfsSpritePath });
+        nextSprites.push({
+          path: vfsSpritePath,
+          ...(sObj.portrait_crop && typeof sObj.portrait_crop === "object"
+            ? { portrait_crop: sObj.portrait_crop as Sprite["portrait_crop"] }
+            : {}),
+        });
       }
     }
 
@@ -83,23 +175,21 @@ export async function importBgPackage(
     for (const bItem of bgmRaw) {
       const origBgm = String(bItem ?? "").trim();
       if (!origBgm) continue;
-      const bgmName = baseName(origBgm);
-      const found =
-        findEntryBytes(entries, [joinPosix("bgm", originalPrefix, bgmName), origBgm]) ??
-        findEntryByBasenameUnderPrefix(entries, "bgm", bgmName);
-
+      const found = resolveBgArchiveEntry(entries, "bgm", originalPrefix, origBgm);
       if (found) {
-        const vfsBgmPath = `vfs://bgm/${newPrefix}/${bgmName}`;
-        await putVfsBlob(vfsBgmPath, found.bytes, {
-          mimeType: guessMimeTypeFromPath(bgmName, "audio/mpeg"),
-          persist: true,
+        const vfsBgmPath = `vfs://bgm/${newPrefix}/${found.relPath}`;
+        assetsByPath.set(vfsBgmPath, {
+          path: vfsBgmPath,
+          bytes: found.bytes,
+          mimeType: guessMimeTypeFromPath(found.relPath, "audio/mpeg"),
         });
         nextBgmList.push(vfsBgmPath);
       }
     }
 
+    const id = allocateBgId(raw.id, usedIds);
     imported.push({
-      id: typeof raw.id === "string" && raw.id.trim() ? raw.id.trim() : undefined,
+      ...(id ? { id } : {}),
       name: newName,
       sprite_prefix: newPrefix,
       sprites: nextSprites,
@@ -109,5 +199,17 @@ export async function importBgPackage(
     });
   }
 
-  return imported;
+  return {
+    backgrounds: imported,
+    assets: [...assetsByPath.values()],
+  };
+}
+
+export async function importBgPackage(
+  source: File | Blob | ArrayBuffer | Uint8Array,
+  existingBackgrounds: Background[],
+): Promise<Background[]> {
+  const staged = await stageBgPackageImport(source, existingBackgrounds);
+  await commitStagedBgAssets(staged.assets);
+  return staged.backgrounds;
 }

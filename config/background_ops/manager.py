@@ -71,7 +71,9 @@ class BackgroundManager:
         target_id: Optional[str] = None,
     ) -> tuple[Background, str | None, bool]:
         """Validate and apply a partial or full background patch."""
-        return save_background_patch(self._target(), patch, original_name=original_name, target_id=target_id)
+        return save_background_patch(
+            self._target(), patch, original_name=original_name, target_id=target_id, upload_dir=BACKGROUND_UPLOAD_DIR, bgm_dir=BGM_UPLOAD_DIR,
+        )
 
     def add_background(
         self,

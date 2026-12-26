@@ -349,6 +349,16 @@ describe("standalone PR #435 review fixes", () => {
       ambient_audio_list: [],
       ambient_layers: [],
     });
+    const bgZipBytes = await zipEntries({
+      "background.yaml": new TextEncoder().encode(
+        '- name: "Imported Hall"\n  sprite_prefix: imported_hall\n  sprites:\n    - path: hall.png\n  bg_tags: "Scene 1: Grand Hall"\n  bgm_list: []\n  bgm_tags: ""\n',
+      ),
+      "sprites/imported_hall/hall.png": PNG_BYTES,
+    });
+    await putVfsBlob("vfs://uploads/imported_hall.bg", bgZipBytes, {
+      mimeType: "application/zip",
+      persist: true,
+    });
     await p1.backgrounds.import(["vfs://uploads/imported_hall.bg"]);
     await p1.templates.saveSession({
       ...(await p1.templates.getSession())!,
@@ -357,7 +367,12 @@ describe("standalone PR #435 review fixes", () => {
 
     const p2 = createStandalonePlatform({ target: "web" });
     expect((await p2.effects.list()).some((e) => e.name === "星尘雨")).toBe(true);
-    expect((await p2.backgrounds.list()).some((b) => b.name === "Imported Background 1")).toBe(true);
+    const reloadedBgs = await p2.backgrounds.list();
+    const importedHall = reloadedBgs.find((b) => b.name === "Imported Hall");
+    expect(importedHall).toBeDefined();
+    expect(importedHall?.sprites).toHaveLength(1);
+    expect(importedHall?.sprites[0]?.path).toBe("vfs://backgrounds/imported_hall/hall.png");
+    expect(getVfsBlob(importedHall!.sprites[0].path)).toBeDefined();
     expect((await p2.templates.getSession())?.scenario).toBe("持久化的模板场景");
   });
 

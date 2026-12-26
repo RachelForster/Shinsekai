@@ -8,6 +8,13 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "error.asset_folder_invalid_request": "無効な素材フォルダのリクエストです。",
   "error.asset_folder_open_failed": "素材フォルダを開けませんでした：{error}",
   "error.asset_folder_prefix_missing": "「{name}」には有効な保存先プレフィックスが設定されていません。",
+  "error.bg_export_asset_invalid": "背景「{name}」の {index} 番目のリソースパスが無効です：{path}",
+  "error.bg_export_asset_out_of_bounds":
+    "背景「{name}」の {index} 番目のリソースパスが許可範囲外のためエクスポートを拒否しました：{path}",
+  "error.bg_export_bgm_missing": "背景「{name}」の {index} 曲目の BGM ソースファイルが見つかりません：{path}",
+  "error.bg_export_copy_failed": "背景「{name}」の {index} 番目のリソースファイルのコピーに失敗しました：{path}",
+  "error.bg_export_image_missing": "背景「{name}」の {index} 枚目の画像ソースファイルが見つかりません：{path}",
+  "error.bg_export_invalid_prefix": "背景「{name}」のリソースディレクトリ名が無効です：{prefix}",
   "error.character_card_charx_invalid": "CHARX キャラクターカードアーカイブが無効です：{filename}。",
   "error.character_card_charx_missing_card": "CHARX アーカイブ内に card.json がありません：{filename}。",
   "error.character_card_invalid_payload": "キャラクターカードのメタデータ形式が無効です：{filename}。",
@@ -257,6 +264,9 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "plat.preview.tools.removingBg": "立ち絵の背景を一括除去中。",
   "plat.preview.tools.rmbgDone": "処理成功: 3、失敗: 0、出力先： {dir}",
   "plat.standalone.attachmentFallback": "添付",
+  "plat.standalone.bgImportSelectorOnly":
+    "ファイル選択ダイアログからローカルの .bg 背景パッケージをインポートしてください。",
+  "plat.standalone.bgPackageFileMissing": "背景パッケージファイルが見つかりません: {path}",
   "plat.standalone.branchLabel": "分岐 {index}",
   "plat.standalone.charBriefFallback": "{name}のカスタム設定。",
   "plat.standalone.charImportSelectorOnly":

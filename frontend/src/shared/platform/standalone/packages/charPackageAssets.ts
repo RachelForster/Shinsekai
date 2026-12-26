@@ -413,3 +413,28 @@ export async function readAssetBytes(pathOrUrl: string): Promise<Uint8Array | nu
   }
   return null;
 }
+
+export function triggerBlobDownload(blob: Blob, filename: string): void {
+  if (typeof document === "undefined") {
+    return;
+  }
+  try {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.style.display = "none";
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    window.setTimeout(() => {
+      try {
+        URL.revokeObjectURL(url);
+      } catch {
+        // Ignore revoke failure
+      }
+    }, 2000);
+  } catch {
+    // Non-DOM or blocked download fallback handled by caller
+  }
+}

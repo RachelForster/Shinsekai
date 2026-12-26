@@ -1,4 +1,4 @@
-"""Background profile creation, patch updates, and deletion with asset cleanup."""
+"""Background profile creation, patch updates, prefix relocation, and deletion with asset cleanup."""
 
 from __future__ import annotations
 
@@ -7,6 +7,10 @@ from pathlib import Path
 import shutil
 from typing import Any, Optional
 
+from config.background_ops.prefix_relocation import (
+    plan_background_prefix_relocation,
+    rewrite_background_prefix_paths,
+)
 from config.background_ops.target import (
     BackgroundPersistenceTarget,
     BackgroundProfileError,
@@ -14,6 +18,13 @@ from config.background_ops.target import (
     _sprite_path,
     _unlink_unshared_files,
     _with_background_lock,
+)
+from config.character_ops.prefix_relocation import (
+    PrefixRelocationError,
+    PrefixRelocationJournalPort,
+    PrefixRelocationLease,
+    execute_planned_relocation,
+    rollback_prefix_directory_renames,
 )
 from config.models import Background
 from i18n import err_tr, tr
@@ -54,6 +65,10 @@ def save_background_patch(
     *,
     original_name: Optional[str] = None,
     target_id: Optional[str] = None,
+    upload_dir: str | Path | None = None,
+    bgm_dir: str | Path | None = None,
+    project_root: Path | None = None,
+    relocation_journal: PrefixRelocationJournalPort | None = None,
 ) -> tuple[Background, str | None, bool]:
     """Create or update a background group via model-merge without per-field parameters."""
     raw_name = str(patch.get("name") or "").strip()
@@ -98,9 +113,80 @@ def save_background_patch(
         merged["id"] = existing.id
         merged["name"] = raw_name
         merged["sprite_prefix"] = next_prefix
+
+        shared_old_prefix = bool(
+            existing_prefix
+            and _other_backgrounds_sharing_prefix(
+                target,
+                existing_prefix,
+                exclude_id=getattr(existing, "id", None),
+                exclude_name=existing.name,
+            )
+        )
+        should_relocate = bool(
+            existing_prefix
+            and next_prefix
+            and existing_prefix != next_prefix
+            and not shared_old_prefix
+            and any(root is not None for root in (upload_dir, bgm_dir))
+        )
+        if should_relocate:
+            rewrite_background_prefix_paths(
+                merged,
+                existing_prefix,
+                next_prefix,
+                upload_dir=upload_dir,
+                bgm_dir=bgm_dir,
+                project_root=project_root,
+            )
+
         validated = Background.model_validate(merged)
         renamed_from = existing.name if existing.name != validated.name else None
-        target.save_background(validated)
+
+        lease: PrefixRelocationLease | None = None
+        completed_renames = []
+        if should_relocate:
+            plan = plan_background_prefix_relocation(
+                existing_prefix,
+                next_prefix,
+                background_id=validated.id,
+                upload_dir=upload_dir,
+                bgm_dir=bgm_dir,
+            )
+            if plan.entries and relocation_journal is not None:
+                lease = relocation_journal.begin(plan)
+            try:
+                completed_renames = (
+                    execute_planned_relocation(plan) if plan.entries else []
+                )
+            except PrefixRelocationError as exc:
+                if lease is not None:
+                    if exc.rollback_complete:
+                        lease.finish()
+                    else:
+                        lease.preserve()
+                raise BackgroundProfileError(str(exc)) from exc
+            except BaseException:
+                if lease is not None:
+                    lease.preserve()
+                raise
+
+        try:
+            target.save_background(validated)
+        except Exception:
+            rolled_back = rollback_prefix_directory_renames(completed_renames)
+            if lease is not None:
+                if rolled_back:
+                    lease.finish()
+                else:
+                    lease.preserve()
+            raise
+        except BaseException:
+            if lease is not None:
+                lease.preserve()
+            raise
+        if lease is not None:
+            lease.finish()
         return validated, renamed_from, False
 
     merged = {
