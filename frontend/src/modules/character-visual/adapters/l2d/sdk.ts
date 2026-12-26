@@ -3,6 +3,14 @@ import { loadCore } from "./core";
 /** Shinsekai's narrow runtime boundary, not a copy of the licensed SDK declarations. */
 export interface SdkMotion {
   release(): void;
+  setEffectIds(eyes: SdkParameterIds, lips: SdkParameterIds): void;
+}
+
+export type SdkParameterId = ReturnType<SdkModel["getParameterId"]>;
+/** The read-only collection operations used by CubismMotion 5-r.4. */
+export interface SdkParameterIds {
+  getSize(): number;
+  at(index: number): SdkParameterId;
 }
 
 export interface SdkMatrix {

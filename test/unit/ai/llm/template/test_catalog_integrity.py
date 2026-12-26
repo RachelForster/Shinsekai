@@ -103,6 +103,7 @@ def test_legacy_template_gen_and_qt_namespaces_pruned_from_ui_locales(
     bundle = json.loads(legacy_path.read_text(encoding="utf-8"))
     pruned_namespaces = {
         "template_gen",
+        "lang",
         "nav",
         "plugins",
         "api",
