@@ -150,6 +150,8 @@ export interface TemplateLaunchSession extends PlayerCharacterOptions {
   selectedCharacters: string[];
   system: string;
   systemManuallyEdited?: boolean;
+  /** Set when the options were saved before the system prompt caught up with them. */
+  systemStale?: boolean;
   templateFileDropdown: string;
   useCg: boolean;
   useChoice: boolean;
@@ -224,6 +226,8 @@ export interface TemplatesPlatform {
   save: (template: TemplateSummary) => Promise<TemplateSummary>;
   savePresets: (library: UserPromptPresetLibrary) => Promise<UserPromptPresetLibrary>;
   saveSession: (session: TemplateLaunchSession) => Promise<TemplateLaunchSession>;
+  /** Remembers the setup page's options without recording a launch. */
+  saveSetupDraft: (session: TemplateLaunchSession) => Promise<TemplateLaunchSession>;
 }
 
 export interface ToolsPlatform {

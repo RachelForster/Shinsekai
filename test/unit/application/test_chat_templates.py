@@ -311,8 +311,10 @@ def test_save_template_session_persists_only_resolved_characters_and_their_defau
     services_package = ModuleType("ui.settings_ui.services")
     services_package.__path__ = []
     storage_module = ModuleType("application.chat.history.session_store")
-    storage_module.save_template_session = lambda _path, data: saved.update(data)
+    storage_module.save_template_session = lambda _path, data, as_setup_draft=False: saved.update(data)
     storage_module.load_template_session = lambda _path: dict(saved)
+    storage_module.load_template_setup_draft = lambda _path: None
+    storage_module.save_template_setup_draft = lambda _path, _data: None
     monkeypatch.setitem(sys.modules, "ui.settings_ui", settings_package)
     monkeypatch.setitem(sys.modules, "ui.settings_ui.services", services_package)
     monkeypatch.setitem(sys.modules, "application.chat.history.session_store", storage_module)
@@ -435,6 +437,8 @@ def test_character_rename_updates_persisted_template_selection(monkeypatch):
     storage_module = ModuleType("application.chat.history.session_store")
     storage_module.load_template_session = lambda _path: dict(stored)
     storage_module.save_template_session = lambda _path, data: stored.update(data)
+    storage_module.load_template_setup_draft = lambda _path: None
+    storage_module.save_template_setup_draft = lambda _path, _data: None
     monkeypatch.setitem(sys.modules, "application.chat.history.session_store", storage_module)
     state = SimpleNamespace(
         config_manager=SimpleNamespace(
@@ -461,6 +465,8 @@ def test_loading_template_session_removes_historical_stale_names(monkeypatch):
     storage_module = ModuleType("application.chat.history.session_store")
     storage_module.load_template_session = lambda _path: dict(stored)
     storage_module.save_template_session = lambda _path, data: stored.update(data)
+    storage_module.load_template_setup_draft = lambda _path: None
+    storage_module.save_template_setup_draft = lambda _path, _data: None
     monkeypatch.setitem(sys.modules, "application.chat.history.session_store", storage_module)
     state = SimpleNamespace(
         config_manager=SimpleNamespace(
@@ -496,6 +502,8 @@ def test_loading_template_session_canonicalizes_primary_character_names(monkeypa
     storage_module = ModuleType("application.chat.history.session_store")
     storage_module.load_template_session = lambda _path: dict(stored)
     storage_module.save_template_session = lambda _path, data: stored.update(data)
+    storage_module.load_template_setup_draft = lambda _path: None
+    storage_module.save_template_setup_draft = lambda _path, _data: None
     monkeypatch.setitem(sys.modules, "application.chat.history.session_store", storage_module)
     state = SimpleNamespace(
         config_manager=SimpleNamespace(
@@ -629,7 +637,9 @@ def test_template_summary_and_session_round_trip_user_prompt_presets(tmp_path, m
     stored = {}
     storage_module = ModuleType("application.chat.history.session_store")
     storage_module.load_template_session = lambda _path: dict(stored)
-    storage_module.save_template_session = lambda _path, data: stored.update(data)
+    storage_module.save_template_session = lambda _path, data, as_setup_draft=False: stored.update(data)
+    storage_module.load_template_setup_draft = lambda _path: None
+    storage_module.save_template_setup_draft = lambda _path, _data: None
     monkeypatch.setitem(sys.modules, "application.chat.history.session_store", storage_module)
 
     restored_session = _save_template_session_payload(

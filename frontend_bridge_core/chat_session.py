@@ -22,6 +22,7 @@ from application.chat.host.launch_history import (
     plan_chat_history_launch,
     read_history_behavior_id,
     resolve_chat_history_path,
+    resume_template_memory_mode,
     resume_template_outfit_preferences,
 )
 from application.chat.host.mobile_access import configure_mobile_access
@@ -682,7 +683,7 @@ def _resume_last_chat_locked(
             or "ja"
         ),
         "workflowPath": str(session.get("workflowPath") or ""),
-        "memoryMode": str(session.get("memoryMode") or "").strip(),
+        "memoryMode": resume_template_memory_mode(session, history_path),
         **resume_template_outfit_preferences(session, history_path),
     }
     release_unbound_story_session(state, session_base["historyPath"])

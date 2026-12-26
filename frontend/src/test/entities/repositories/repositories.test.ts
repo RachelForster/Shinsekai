@@ -83,6 +83,7 @@ describe("entity repositories", () => {
         save: vi.fn().mockResolvedValue(template),
         savePresets: vi.fn().mockResolvedValue({ groups: [], presets: [] }),
         saveSession: vi.fn().mockResolvedValue({ characterNames: ["Nanami"], templateId: "default" }),
+        saveSetupDraft: vi.fn().mockResolvedValue({ characterNames: ["Nanami"], templateId: "default" }),
       },
     };
     const { config, files, template: templates } = await loadRepositories(platform);

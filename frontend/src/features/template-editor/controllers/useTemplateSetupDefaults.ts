@@ -135,11 +135,13 @@ export function setupDefaultsToPatch(defaults: PluginSetupDefaults): SetupDraftP
 }
 
 export function useTemplateSetupDefaults(options: {
+  /** Runs while the page still holds the options from before the plugin mode's own. */
+  beforeDefaults?: () => void;
   conversationId?: string;
   createOnly: boolean;
   state: TemplateSessionState;
 }) {
-  const { conversationId, createOnly, state } = options;
+  const { beforeDefaults, conversationId, createOnly, state } = options;
   const appliedBehaviorRef = useRef("");
   const skippedInitialRestoreRef = useRef(false);
   const stateRef = useRef(state);
@@ -173,6 +175,7 @@ export function useTemplateSetupDefaults(options: {
       return;
     }
     appliedBehaviorRef.current = behaviorId;
+    beforeDefaults?.();
     const current = stateRef.current;
     const patch = setupDefaultsToPatch(setup.defaults);
     if (Object.keys(patch).length > 0) {
@@ -186,6 +189,7 @@ export function useTemplateSetupDefaults(options: {
     }
   }, [
     activeBehavior,
+    beforeDefaults,
     behaviorId,
     conversationId,
     createOnly,
