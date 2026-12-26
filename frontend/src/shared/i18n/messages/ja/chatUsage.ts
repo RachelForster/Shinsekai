@@ -34,6 +34,7 @@ export const chatUsageJaMessages = {
   "chat.usage.feature.memory": "記憶",
   "chat.usage.feature.proactive": "自発発話",
   "chat.usage.feature.perception": "画面認識",
+  "chat.usage.feature.stage_cues": "音声タグと動き",
   "chat.usage.feature.speech": "音声",
   "chat.usage.feature.other": "その他",
   "chat.usage.source.reported": "プロバイダーが返した実際の料金",
@@ -100,4 +101,7 @@ export const chatUsageJaMessages = {
   "chat.usage.balance.open": "公式サイトで確認",
   "chat.usage.balance.linkCopied":
     "このバージョンのアプリでは外部ページを開けません。リンクをコピーしたので、ブラウザに貼り付けてください：",
+  "chat.usage.price.saveFailed": "単価を保存できませんでした。もう一度お試しください。",
+  "chat.usage.showAll": "すべて表示（{count} 件）",
+  "chat.usage.showLess": "折りたたむ",
 } as const satisfies Record<string, string>;

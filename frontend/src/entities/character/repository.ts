@@ -66,8 +66,8 @@ export function importCharacters(items: File[] | string[]) {
   return getPlatform().characters.import(items);
 }
 
-export function exportCharacter(name: string) {
-  return getPlatform().characters.export(name);
+export function exportCharacter(...args: Parameters<ShinsekaiPlatform["characters"]["export"]>) {
+  return getPlatform().characters.export(...args);
 }
 
 export function importCharacterModel(input: Parameters<ShinsekaiPlatform["characters"]["importModel"]>[0]) {

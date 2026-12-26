@@ -1,0 +1,72 @@
+/*
+ * Dusk: the third colour scheme. The sky after sunset: indigo surfaces and a lavender accent, or the colour the
+ * user picked (theme/appTheme.ts). For everything else it is a dark scheme (`data-color-scheme="dark"`), so only
+ * the surfaces, texts and accent roles that carry a colour of their own are set here.
+ */
+/* The picker's little picture of dusk is painted with these whatever scheme, and so whatever accent, is on. */
+:root,
+.appearance-picker__picture[data-scheme="dusk"] {
+  --dusk-canvas: color-mix(in oklab, var(--theme-accent) 4%, oklch(0.262 0.056 280));
+  --dusk-card: color-mix(in oklab, var(--theme-accent) 4%, oklch(0.322 0.064 280));
+  --dusk-line: rgb(208 206 255 / 0.13);
+  --dusk-text: #f3f1fd;
+  --dusk-glow: #f3edff;
+  --dusk-accent: color-mix(in oklab, var(--theme-accent) 62%, var(--dusk-glow));
+}
+
+/* The compact density sets the phone's tokens a second time, further in (app/shell/mobile-shell-adapt.css). */
+:root[data-color-palette="dusk"],
+:root[data-color-palette="dusk"] [data-density="compact"] {
+  --m3-bg-canvas: var(--dusk-canvas);
+  --m3-sidebar-bg: color-mix(in oklab, var(--theme-accent) 4%, oklch(0.284 0.058 280));
+  --m3-card-bg: var(--dusk-card);
+  --m3-card-border: var(--dusk-line);
+  --m3-card-border-hover: rgb(208 206 255 / 0.22);
+  --m3-card-shadow: 0 1px 2px rgb(14 12 42 / 0.16), 0 8px 22px -4px rgb(14 12 42 / 0.26);
+  --m3-card-shadow-hover: 0 2px 6px rgb(14 12 42 / 0.2), 0 14px 32px -6px rgb(14 12 42 / 0.34);
+
+  --m3-inner-bg: color-mix(in oklab, var(--theme-accent) 5%, oklch(0.366 0.068 280));
+  --m3-inner-border: rgb(208 206 255 / 0.15);
+  --m3-inner-button-bg: color-mix(in oklab, var(--theme-accent) 6%, oklch(0.42 0.072 280));
+  --m3-field-bg: color-mix(in oklab, var(--theme-accent) 4%, oklch(0.284 0.06 280));
+  --m3-field-border: rgb(208 206 255 / 0.22);
+  --m3-field-focus-bg: color-mix(in oklab, var(--theme-accent) 4%, oklch(0.3 0.062 280));
+
+  --m3-surface-container-low: var(--m3-card-bg);
+  --m3-surface-container: color-mix(in oklab, var(--theme-accent) 4%, oklch(0.34 0.065 280));
+  --m3-surface-container-high: color-mix(in oklab, var(--theme-accent) 5%, oklch(0.378 0.068 280));
+  --m3-surface-container-highest: color-mix(in oklab, var(--theme-accent) 6%, oklch(0.412 0.07 280));
+
+  --m3-primary: var(--dusk-accent);
+  --m3-primary-hover: color-mix(in oklab, var(--theme-accent) 72%, var(--dusk-glow));
+  --m3-on-primary: color-mix(in oklab, var(--theme-accent) 12%, oklch(0.24 0.07 285));
+  --m3-filled: var(--dusk-accent);
+  --m3-on-filled: var(--m3-on-primary);
+  --m3-primary-container: color-mix(in oklab, var(--theme-accent) 28%, oklch(0.36 0.07 280));
+  --m3-primary-container-hover: color-mix(in oklab, var(--theme-accent) 36%, oklch(0.38 0.07 280));
+  --m3-primary-container-border: color-mix(in oklab, var(--theme-accent) 48%, rgb(208 206 255 / 0.2));
+  --m3-primary-container-border-hover: color-mix(in oklab, var(--theme-accent) 60%, rgb(208 206 255 / 0.24));
+  --m3-secondary-container: color-mix(in oklab, var(--theme-accent) 24%, oklch(0.36 0.07 280));
+  --m3-on-secondary-container: color-mix(in oklab, var(--theme-accent) 22%, #ffffff);
+  --m3-switch-checked-bg: color-mix(in oklab, var(--theme-accent) 62%, oklch(0.42 0.08 280));
+  --m3-switch-checked-border: color-mix(in oklab, var(--theme-accent) 70%, rgb(208 206 255 / 0.2));
+  --m3-switch-checked-thumb: color-mix(in oklab, var(--theme-accent) 6%, #ffffff);
+
+  --color-text-primary: var(--dusk-text);
+  --color-text-secondary: #d3cfeb;
+  --color-text-muted: #b5b0d6;
+  --color-text-subtle: #a5a0ca;
+  --color-accent-secondary: color-mix(in oklab, var(--theme-accent) 76%, var(--dusk-glow));
+  --color-border-subtle: rgb(208 206 255 / 0.09);
+  --color-surface-hover: rgb(208 206 255 / 0.07);
+
+  --color-chat-surface: color-mix(in oklab, var(--dusk-card) 92%, transparent);
+  --color-chat-toolbar: color-mix(in oklab, var(--dusk-canvas) 86%, transparent);
+  --color-tooltip-bg: oklch(0.225 0.054 280 / 0.97);
+  --color-tooltip-text: var(--dusk-text);
+  --color-tooltip-border: rgb(208 206 255 / 0.18);
+  --color-backdrop: rgb(13 11 38 / 0.6);
+  --color-scrim: rgb(13 11 38 / 0.38);
+  --color-shadow: rgb(13 11 38 / 0.36);
+  --color-shadow-heavy: rgb(13 11 38 / 0.46);
+}

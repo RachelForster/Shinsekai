@@ -21,9 +21,12 @@ export const TextInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLIn
   return <input className={["input", className].filter(Boolean).join(" ")} ref={ref} {...props} />;
 });
 
-export function TextArea({ className = "", ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={["textarea", className].filter(Boolean).join(" ")} {...props} />;
-}
+export const TextArea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function TextArea(
+  { className = "", ...props },
+  ref,
+) {
+  return <textarea className={["textarea", className].filter(Boolean).join(" ")} ref={ref} {...props} />;
+});
 
 export function Select({ className = "", children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (

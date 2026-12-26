@@ -141,6 +141,10 @@ export function resolveDecorTokens(style: ChatStageStyle, tokens: ChatThemeToken
         style[variable] = value.trim();
       }
     }
+    // The colour styles/panel-skin.css falls back to, for the phone's cards, which stand on the panel's background.
+    if (style["--chat-panel-background"] && !style["--chat-panel-color"]) {
+      style["--chat-panel-default-color"] = "#f7f1f0";
+    }
   }
 }
 

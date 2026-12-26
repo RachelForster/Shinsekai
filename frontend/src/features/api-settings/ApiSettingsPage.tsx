@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { RotateCcw, Save } from "lucide-react";
 
+import { useIsPhoneViewport } from "../../shared/hooks/useIsPhoneViewport";
 import { useI18n } from "../../shared/i18n";
 import { RUNTIME_MODE_CHANGE_EVENT } from "../../shared/platform/runtimeTarget";
 import { usePluginPageSectionDescriptors } from "../../shared/plugin/PluginPageSections";
@@ -13,6 +14,7 @@ import {
   QueryErrorState,
   useVisibleSectionNavItems,
 } from "../../shared/ui";
+import { ApiUsageButton } from "../api-usage/ApiUsageDialog";
 import { ChatInitializationDialog } from "../chat-startup/ChatInitializationDialog";
 import { API_SETTINGS_SECTIONS } from "./apiSections";
 import type { ApiSettingsPageContext } from "./apiSettingsContext";
@@ -26,6 +28,7 @@ interface ApiSettingsReadyViewProps {
 
 function ApiSettingsReadyView({ ctx, initialization }: ApiSettingsReadyViewProps) {
   const { t } = useI18n();
+  const isPhone = useIsPhoneViewport();
   const [runtimeModeRevision, setRuntimeModeRevision] = useState(0);
 
   useEffect(() => {
@@ -56,6 +59,7 @@ function ApiSettingsReadyView({ ctx, initialization }: ApiSettingsReadyViewProps
         </div>
         <div className="page__actions">
           <PluginSlot context={{ page: "api" }} maxInline={2} slot="api-header-actions" />
+          {isPhone ? null : <ApiUsageButton />}
           <AsyncButton
             disabled={ctx.resumeDisabled}
             icon={<RotateCcw aria-hidden className="button__icon" />}

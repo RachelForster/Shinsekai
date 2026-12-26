@@ -32,6 +32,7 @@ export const chatUsageZhCNMessages = {
   "chat.usage.feature.memory": "记忆",
   "chat.usage.feature.proactive": "主动发言",
   "chat.usage.feature.perception": "屏幕感知",
+  "chat.usage.feature.stage_cues": "配音标记与动作",
   "chat.usage.feature.speech": "语音",
   "chat.usage.feature.other": "其他",
   "chat.usage.source.reported": "服务商返回的实际花费",
@@ -97,4 +98,7 @@ export const chatUsageZhCNMessages = {
   "chat.usage.close": "关闭",
   "chat.usage.balance.open": "去官网查看",
   "chat.usage.balance.linkCopied": "这个版本的 App 不能直接打开外部网页，链接已复制，请粘贴到浏览器里打开：",
+  "chat.usage.price.saveFailed": "单价保存失败，请重试。",
+  "chat.usage.showAll": "全部 {count} 项",
+  "chat.usage.showLess": "收起",
 } as const satisfies Record<string, string>;

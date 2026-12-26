@@ -90,7 +90,7 @@
   .app-shell .page__actions > .button,
   .app-shell .logs-header__actions > .button {
     flex: 1 1 auto;
-    min-height: 40px;
+    min-height: 44px;
     padding-inline: 16px;
   }
 
@@ -128,7 +128,7 @@
   .app-shell .effect-page__primary-actions .button {
     flex: 1 1 calc(50% - 4px);
     min-width: max-content;
-    min-height: 40px;
+    min-height: 44px;
     padding-inline: 16px;
   }
 
@@ -221,7 +221,7 @@
 
   .app-shell .section__actions .button,
   .app-shell .api-page__llm-test-button {
-    min-height: 40px;
+    min-height: 44px;
     padding-inline: 16px;
     flex: 0 1 auto;
   }
@@ -362,7 +362,7 @@
 
   .app-shell .switch,
   .dialog .switch {
-    min-height: 40px;
+    min-height: 44px;
     gap: var(--mobile-space-3);
     -webkit-tap-highlight-color: transparent;
   }
@@ -420,7 +420,7 @@
   /* ── M3 Segmented Tabs, Filter Chips & Entity List ── */
 
   .app-shell .segmented-tabs--pills .segmented-tabs__tab {
-    min-height: 38px;
+    min-height: 44px;
     padding: 0 16px;
     border-radius: var(--m3-shape-full);
   }

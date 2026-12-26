@@ -34,6 +34,7 @@ export const chatUsageEnMessages = {
   "chat.usage.feature.memory": "Memory",
   "chat.usage.feature.proactive": "Proactive",
   "chat.usage.feature.perception": "Screen perception",
+  "chat.usage.feature.stage_cues": "Voice cues and motion",
   "chat.usage.feature.speech": "Speech",
   "chat.usage.feature.other": "Other",
   "chat.usage.source.reported": "Actual charge reported by the provider",
@@ -101,4 +102,7 @@ export const chatUsageEnMessages = {
   "chat.usage.balance.open": "Open billing page",
   "chat.usage.balance.linkCopied":
     "This app version cannot open web pages directly. The link was copied; paste it into a browser:",
+  "chat.usage.price.saveFailed": "Could not save the price. Try again.",
+  "chat.usage.showAll": "Show all {count}",
+  "chat.usage.showLess": "Show less",
 } as const satisfies Record<string, string>;

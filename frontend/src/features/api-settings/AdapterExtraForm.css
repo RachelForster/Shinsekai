@@ -1,0 +1,22 @@
+.api-extra-advanced {
+  margin-top: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.api-extra-advanced__summary {
+  color: var(--color-text-muted);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.api-extra-advanced__summary:hover {
+  color: var(--color-text-primary);
+}
+
+.api-extra-advanced .api-extra-advanced__grid {
+  margin-top: var(--space-2);
+  padding-top: 0;
+  border-top: 0;
+}

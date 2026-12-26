@@ -33,6 +33,10 @@ export function createAgentHttpPlatform(request: <T>(path: string, init?: Reques
     submitTask: (sessionId, input) => post(`/sessions/${id(sessionId)}/tasks`, input),
     listChatTasks: (signal) => request("/api/agent/chat/tasks", { signal }),
     replayChatTask: (taskId) => post(`/chat/tasks/${id(taskId)}/replay`),
+    talkToCharacter: (input) => post("/character-talk", input),
+    tellTalkResult: (taskId) => post("/character-talk/result", { taskId }),
+    leaveTalk: () => post("/character-talk/leave"),
+    listTalkTasks: (signal) => request("/api/agent/character-talk/tasks", { signal }),
     getTask: (taskId) => request(`/api/agent/tasks/${id(taskId)}`),
     readEvents: (taskId, afterSeq, signal) =>
       request(`/api/agent/tasks/${id(taskId)}/events?afterSeq=${afterSeq}&limit=1000`, { signal }),

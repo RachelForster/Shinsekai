@@ -1,3 +1,5 @@
+import { characterMobileZhCNMessages } from "./characterMobile";
+
 export const characterZhCNMessages = {
   "character.lock.lock": "加锁，防止误删",
   "character.lock.unlock": "已加锁，点击解锁",
@@ -147,6 +149,8 @@ export const characterZhCNMessages = {
   "character.avatar.state": "模型状态",
   "character.avatar.newState": "新建状态",
   "character.avatar.generateDefaultPresets": "自动生成基础预设",
+  "character.avatar.defaultPresetsAdded": "已新增 {count} 个基础预设",
+  "character.avatar.defaultPresetsComplete": "基础预设已经齐全",
   "character.avatar.noDefaultPresetsFound": "未检测到可自动生成的预设，请点击「新建状态」手动创建。",
   "character.sdk.setup": "安装 SDK",
   "character.sdk.title": "安装 {format} SDK",
@@ -367,6 +371,7 @@ export const characterZhCNMessages = {
   "character.cardImport.openSpriteWorkshop": "打开 AI 立绘工坊扩展表情",
   "character.cardImport.dismiss": "暂不处理",
   "character.batch.title": "批量管理角色",
+  "character.batch.cardSummary": "立绘 {sprites} 张 · 参考语音 {voices} 条",
   "character.batch.description": "勾选需要导出或删除的角色，也可按行加锁防误删。已加锁角色支持导出，删除时会自动跳过。",
   "character.batch.searchPlaceholder": "搜索角色名或目录前缀…",
   "character.batch.colName": "角色",
@@ -383,6 +388,7 @@ export const characterZhCNMessages = {
   "character.batch.lockLoadFailedNote": "未能读取角色锁定状态，为防误删已暂停批量删除；点击锁按钮重试。",
   "character.batch.deleteConfirmTitle": "批量删除 {count} 个角色",
   "character.batch.deleteConfirmBody": "确认删除以下 {count} 个角色？此操作不可撤销：{names}",
+  ...characterMobileZhCNMessages,
 } satisfies Record<string, string>;
 
 export type CharacterMessageKey = keyof typeof characterZhCNMessages;

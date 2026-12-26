@@ -19,6 +19,7 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "error.chat_already_running": "Chat process is already running.",
   "error.chat_closing": "Chat session is closing. Please try again in a moment.",
   "error.chat_history_missing": "No chat history (*.json) found. Start a conversation first.",
+  "error.character_talk_failed": "No answer came back: {reason}",
   "error.chat_message_empty": "Message content cannot be empty.",
   "error.chat_no_history_file": "No linked chat history file.",
   "error.chat_not_ready": "Launch failed: real-time chat session is not ready yet. Please retry shortly.",
@@ -95,6 +96,9 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "plat.http.taskCancelled": "Task was cancelled.",
   "plat.http.taskEmptyResult": "Task completed without returning a result.",
   "plat.http.taskFailed": "Task failed.",
+  "plat.preview.talk.reply": "This is a preview, so I only repeat what you say: {text}",
+  "plat.preview.talk.handedOver": "Let me have a look. The result will show up here.",
+  "plat.preview.talk.result": "Done. This is a preview, so nothing was really checked.",
   "plat.preview.agent.reply":
     "This is a browser preview of assistant chat. Connect to the Shinsekai app to chat with your configured model.",
   "plat.preview.bg.defaultTag": "indoors, soft lighting, quiet atmosphere",

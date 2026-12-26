@@ -1,14 +1,17 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createRef } from "react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation, useSearchParams } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { resolveMobileRouteChrome } from "../../../app/shell/mobileRouteChrome";
+import { MobileSettingsHub } from "../../../app/shell/MobileSettingsHub";
 import { MobileTopAppBar } from "../../../app/shell/MobileTopAppBar";
-import { SidebarNav } from "../../../app/shell/SidebarNav";
+import { ApiUsageButton } from "../../../features/api-usage/ApiUsageDialog";
 import { UsageCostPanel } from "../../../features/chat-stage/components/UsageCostPanel";
 import { startOfToday } from "../../../features/chat-stage/components/usageCostFormat";
 import { useIsPhoneViewport } from "../../../shared/hooks/useIsPhoneViewport";
-import { I18nProvider } from "../../../shared/i18n";
+import { I18nProvider, useI18n } from "../../../shared/i18n";
 import { getPlatform } from "../../../shared/platform/platform";
 import * as runtimeTarget from "../../../shared/platform/runtimeTarget";
 import { createUsagePreviewPlatform } from "../../../shared/platform/slices/usagePreviewPlatform";
@@ -16,16 +19,43 @@ import { createUsagePreviewPlatform } from "../../../shared/platform/slices/usag
 vi.mock("../../../app/shell/useAppUpdateInfo", () => ({ useAppUpdateInfo: () => ({}) }));
 vi.mock("../../../shared/hooks/useIsPhoneViewport", () => ({ useIsPhoneViewport: vi.fn() }));
 
+/** The button of the AI service page, or on a phone the Settings screen: the two places that open the usage dialog. */
 function renderShell(phone = false, path = "/settings/api") {
   vi.mocked(useIsPhoneViewport).mockReturnValue(phone);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <I18nProvider language="zh_CN">
+        <MemoryRouter
+          future={{ v7_relativeSplatPath: true, v7_startTransition: true }}
+          initialEntries={[phone ? "/settings/more" : path]}
+        >
+          {phone ? <MobileSettingsHub /> : <ApiUsageButton />}
+        </MemoryRouter>
+      </I18nProvider>
+    </QueryClientProvider>,
+  );
+}
+
+function PhoneTitleBar() {
+  const { t } = useI18n();
+  const location = useLocation();
+  const [params] = useSearchParams();
+  return (
+    <MobileTopAppBar
+      chrome={resolveMobileRouteChrome(location.pathname, params, t)}
+      outletRef={createRef<HTMLElement>()}
+      routeKey={`${location.pathname}${location.search}`}
+    />
+  );
+}
+
+function renderPhoneTitleBar(path: string) {
+  vi.mocked(useIsPhoneViewport).mockReturnValue(true);
   return render(
     <I18nProvider language="zh_CN">
       <MemoryRouter future={{ v7_relativeSplatPath: true, v7_startTransition: true }} initialEntries={[path]}>
-        {phone ? (
-          <MobileTopAppBar outletRef={createRef<HTMLElement>()} />
-        ) : (
-          <SidebarNav assistantOpen={false} onAssistantToggle={vi.fn()} />
-        )}
+        <PhoneTitleBar />
       </MemoryRouter>
     </I18nProvider>,
   );
@@ -109,12 +139,15 @@ describe("API usage outside chat", () => {
     const save = vi
       .spyOn(getPlatform().usage, "setPrefilledBalance")
       .mockResolvedValue({ prefilled: [{ ...initial, amount: 100, spent: 0, remaining: 100, setAt: 2 }] });
-    renderShell(true, "/settings/system");
-    fireEvent.click(screen.getByText("总用量"));
+    renderShell(true);
+    fireEvent.click(screen.getByRole("button", { name: "用量" }));
     const cumulative = await screen.findByText("累计花费");
     expect(cumulative.parentElement).toHaveTextContent("28.45");
-    fireEvent.change(screen.getByLabelText("金额"), { target: { value: "100" } });
-    fireEvent.click(screen.getByRole("button", { name: "手填余额" }));
+    const card = within(cumulative.closest("li") as HTMLElement);
+    fireEvent.click(card.getByRole("button", { name: "手填余额" }));
+    expect(card.getByRole("combobox", { name: "币种" })).toHaveValue("USD");
+    fireEvent.change(card.getByLabelText("金额"), { target: { value: "100" } });
+    fireEvent.click(card.getByRole("button", { name: "保存" }));
     await waitFor(() => expect(screen.getByText("预估剩余").parentElement).toHaveTextContent("100"));
     expect(save).toHaveBeenCalledWith("Gemini", 100, "USD");
     expect(screen.getByText("累计花费").parentElement).toHaveTextContent("28.45");
@@ -136,32 +169,42 @@ describe("API usage outside chat", () => {
     expect(balances).not.toHaveBeenCalled();
   });
 
-  it.each(["/settings/system", "/settings/templates?tab=recent"])(
-    "opens the global account ledger from the mobile header at %s",
-    async (path) => {
-      const preview = createUsagePreviewPlatform();
-      const summary = vi.spyOn(getPlatform().usage, "summary").mockImplementation(preview.summary);
-      vi.spyOn(getPlatform().usage, "balances").mockImplementation(preview.balances);
-      renderShell(true, path);
-      fireEvent.click(screen.getByText("总用量"));
-      const dialog = within(await screen.findByRole("dialog"));
-      await dialog.findByRole("table");
-      expect(dialog.getByRole("combobox", { name: "统计对象" })).toHaveValue("");
-      expect(summary).toHaveBeenLastCalledWith({ since: startOfToday() });
+  it("opens the global account ledger from the phone's Settings screen", async () => {
+    const preview = createUsagePreviewPlatform();
+    const summary = vi.spyOn(getPlatform().usage, "summary").mockImplementation(preview.summary);
+    vi.spyOn(getPlatform().usage, "balances").mockImplementation(preview.balances);
+    renderShell(true);
+    fireEvent.click(screen.getByRole("button", { name: "用量" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(await dialog.findByRole("heading", { name: "接口明细" })).toBeVisible();
+    // Cards instead of the wide layout's table.
+    expect(dialog.queryByRole("table")).toBeNull();
+    expect(dialog.getByRole("combobox", { name: "统计对象" })).toHaveValue("");
+    expect(summary).toHaveBeenLastCalledWith({ since: startOfToday() });
+  });
+
+  it.each(["/settings/system", "/settings/templates?tab=recent", "/settings/api"])(
+    "keeps the phone title bar free of a usage shortcut at %s",
+    (path) => {
+      renderPhoneTitleBar(path);
+      expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
+      expect(screen.queryByText("总用量")).toBeNull();
+      expect(screen.queryByRole("button", { name: "API 用量" })).toBeNull();
     },
   );
 
   it("preserves the back action when configuring a conversation", () => {
-    renderShell(true, "/settings/templates?tab=new");
+    renderPhoneTitleBar("/settings/templates?tab=new");
+    expect(document.querySelector(".m3-top-app-bar__back")).toBeInTheDocument();
     expect(screen.queryByText("总用量")).toBeNull();
   });
 
-  it("opens the same dialog from the phone API page and shows an empty interval", async () => {
+  it("opens the same dialog from the phone Settings screen and shows an empty interval", async () => {
     const sample = await createUsagePreviewPlatform().summary();
     vi.spyOn(getPlatform().usage, "summary").mockResolvedValue({ ...sample, rows: [] });
     vi.spyOn(getPlatform().usage, "balances").mockResolvedValue({ balances: [], prefilled: [] });
     renderShell(true);
-    fireEvent.click(screen.getByRole("button", { name: "API 用量" }));
+    fireEvent.click(screen.getByRole("button", { name: "用量" }));
     expect(await screen.findByText(/还没有用量记录/)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "关闭" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -187,7 +230,7 @@ describe("API usage outside chat", () => {
     const summary = vi.spyOn(getPlatform().usage, "summary");
     vi.spyOn(runtimeTarget, "isStandaloneRuntimeActive").mockReturnValue(true);
     renderShell(true);
-    fireEvent.click(screen.getByRole("button", { name: "API 用量" }));
+    fireEvent.click(screen.getByRole("button", { name: "用量" }));
     expect(await screen.findByText(/独立模式暂不提供/)).toBeVisible();
     expect(summary).not.toHaveBeenCalled();
   });

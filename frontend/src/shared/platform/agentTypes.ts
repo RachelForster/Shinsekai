@@ -235,6 +235,14 @@ export interface AgentPlatform {
   listChatTasks: (signal?: AbortSignal) => Promise<AgentChatTaskList>;
   /** The user asks the running chat's character to tell this finished task's result again. */
   replayChatTask: (taskId: string) => Promise<{ accepted: boolean }>;
+  /** One line to the small window's character; `fresh` starts a new conversation. Empty when it only handed over. */
+  talkToCharacter: (input: { name: string; text: string; typed: string; fresh: boolean }) => Promise<{ reply: string }>;
+  /** The character tells how this finished job of the small window went, once. */
+  tellTalkResult: (taskId: string) => Promise<{ reply: string }>;
+  /** Ends the small window's conversation: an answer on its way is dropped and its jobs stop. */
+  leaveTalk: () => Promise<unknown>;
+  /** `listChatTasks` for the small window's conversation. */
+  listTalkTasks: (signal?: AbortSignal) => Promise<AgentChatTaskList>;
   readEvents: (taskId: string, afterSeq: number, signal?: AbortSignal) => Promise<AgentEventPage>;
   cancelTask: (taskId: string) => Promise<{ task: AgentTask; accepted: boolean }>;
   respondInput: (taskId: string, input: { inputRequestId: string; value: unknown }) => Promise<AgentTask>;

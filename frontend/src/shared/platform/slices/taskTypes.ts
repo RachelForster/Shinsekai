@@ -160,6 +160,11 @@ export interface ScreenCaptureRequest {
   };
 }
 
+/** Passed when a file is one of several being exported: nothing is opened for it unless `openFolder` is set. */
+export interface PackageExportOptions {
+  openFolder: boolean;
+}
+
 export type AssetFolderOpenRequest =
   | { category: "sprites" | "voice_refs"; entityType: "character"; id?: string; name: string }
   | { category: "images" | "bgm"; entityType: "background"; id?: string; name: string }
