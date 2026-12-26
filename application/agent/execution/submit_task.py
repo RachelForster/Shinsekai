@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from core.agent.ipc import fault
+from core.agent.project import bind_project, verify_project
+from core.agent.external_agents import PLAN_TOOL, PROVIDER_DEFAULT
 from sdk.agent import (
     AgentCancellationReceipt,
     AgentLimits,
@@ -34,14 +36,38 @@ class AgentTaskSubmission(AgentTaskRecords):
             if request.backend_id != self.backend_config.backend_id:
                 raise fault("BACKEND_UNAVAILABLE", "Requested backend is not active")
             profile = self.profiles[request.profile_id]
+            project = identity = None
+            if request.project_dir is not None:
+                if not profile.tool_gate or request.profile_id not in ("quick", "deep"):
+                    raise fault("CAPABILITY_UNSUPPORTED", "A gated task profile is required for projects")
+                project, identity = bind_project(request.project_dir, self.authorized_roots())
+            snapshot = profile.to_record()
+            binding = None
+            external = request.executor_id not in (None, "builtin")
+            if external:
+                if not self.executor_registry or request.profile_id != "deep" or not profile.tool_gate:
+                    raise fault("CAPABILITY_UNSUPPORTED", "A gated external task profile is required")
+                if request.model_ref != PROVIDER_DEFAULT:
+                    raise fault("INVALID_REQUEST", "The external program manages its own model")
+                binding = self.executor_registry.bind(request.executor_id)
+                snapshot["toolNames"] = [name for name in profile.tool_names if name == PLAN_TOOL]
+            elif self.executor_registry and request.model_ref != self.model_refs.get(request.profile_id):
+                raise fault("SESSION_BACKEND_MISMATCH", "Unknown built-in model binding")
+            choice = self.executor_registry.defaults(request.executor_id or "builtin") if self.executor_registry else None
             session = AgentSession(
                 session_id=_id("as"),
+                executor_model=choice.model or None if choice else None,
+                reasoning_effort=choice.effort or None if choice else None,
                 backend_id=request.backend_id,
                 backend_version=self.backend_config.backend_version,
                 profile_id=request.profile_id,
                 model_ref=request.model_ref,
-                system_policy_ref=profile.system_policy_ref,
-                skill_refs=profile.skill_refs,
+                project_dir=project,
+                project_identity=identity,
+                executor_id=request.executor_id or ("builtin" if self.executor_registry else None),
+                executor_ref=binding.reference if binding else None,
+                system_policy_ref="agent:external" if external else profile.system_policy_ref,
+                skill_refs=() if external else profile.skill_refs,
                 owner=client.origin,
                 created_at=_now(),
             )
@@ -51,11 +77,27 @@ class AgentTaskSubmission(AgentTaskRecords):
                 {
                     **session.to_wire(),
                     "closed": False,
-                    "profile": profile.to_record(),
+                    "profile": snapshot,
                     "workerBoot": None,
                 },
             )
             return session
+
+    def _check_continuation(self, client, request, session, tasks) -> None:
+        """Only the owning chat may append to the most recent settled attempt."""
+        source = self._authorize_task(request.continue_from, client)
+        if (client.origin.kind != "roleplay" or source.lifetime != "origin-bound"
+                or source.session_id != session.session_id or source.escalated_to):
+            raise fault("AUTH_REQUIRED", "The previous task is not bound to this chat session")
+        same = [item for item in tasks if item.session_id == session.session_id]
+        if any(not item.status.is_terminal for item in same):
+            raise fault("SESSION_BUSY", "The previous task is still active")
+        if not same or same[-1].task_id != source.task_id:
+            raise fault("SESSION_BACKEND_MISMATCH", "Continue from the most recent task in this session")
+        if source.status != "succeeded" or any(
+            effect.state == "unknown" for effect in (source.result.effects if source.result else ())
+        ):
+            raise fault("SESSION_RESUME_UNAVAILABLE", "Review the previous outcome before starting new work")
 
     def submit_task(self, client, request: AgentTaskRequest) -> AgentTaskReceipt:
         # Deep snapshot before hashing and enqueueing arbitrary JSON context.
@@ -105,7 +147,14 @@ class AgentTaskSubmission(AgentTaskRecords):
                     "AUTH_REQUIRED",
                     "Roleplay origin is invalid or attempted to detach its task",
                 )
-            queued = [task for task in self._tasks() if task.status == "queued"]
+            if session.project_dir or session.project_identity:
+                verify_project(session, self.authorized_roots())
+            tasks = self._tasks()
+            if request.continue_from:
+                self._check_continuation(client, request, session, tasks)
+            queued = [task for task in tasks if task.status == "queued"]
+            if self.executor_registry:
+                self.executor_registry.resolve(session)
             if (
                 len(queued) >= self.max_queued
                 or sum(

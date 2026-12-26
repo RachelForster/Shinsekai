@@ -14,6 +14,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Iterable
 
+from core.agent.external_agents import PLAN_TOOL
 from sdk.agent import (
     EXTERNAL_STEP_TOOL,
     AgentHostToolCall,
@@ -25,7 +26,6 @@ from sdk.agent import (
 )
 
 GATE_TOOLS = ("read", "grep", "find", "ls", "edit", "write", "bash", "powershell")
-PLAN_TOOL = "shinsekai.plan"
 PLAN_STATUSES = ("pending", "in_progress", "completed")
 MAX_PLAN_STEPS = 12
 UNAVAILABLE = "This tool is not available to the task"
@@ -50,7 +50,10 @@ class GateBridge:
     def deny(self, call_id: str, reason: str) -> AgentNativeToolVerdict:
         return AgentNativeToolVerdict(call_id=call_id, allow=False, reason=reason)
 
-    async def check(self, call_id: str, tool: str, arguments: dict) -> AgentNativeToolVerdict:
+    async def check(
+        self, call_id: str, tool: str, arguments: dict, *,
+        operation_id: str | None = None, more_checks: bool = False,
+    ) -> AgentNativeToolVerdict:
         """The gate's verdict; allowed calls must be settled once they finish."""
         if tool not in GATE_TOOLS or tool not in self.native:
             return self.deny(call_id, UNAVAILABLE)
@@ -59,13 +62,36 @@ class GateBridge:
             return self.deny(call_id, "The host cannot check this tool call")
         try:
             verdict = await self.host.check_native_tool(
-                AgentNativeToolCheck(call_id=call_id, tool_name=tool, arguments=arguments)
+                AgentNativeToolCheck(
+                    call_id=call_id, tool_name=tool, arguments=arguments,
+                    operation_id=operation_id or None, more_checks=more_checks,
+                )
             )
         except AgentRequestError as exc:
             return self.deny(call_id, exc.error.message or "The tool call was not allowed")
         if verdict.allow:
             self.open[call_id] = tool
         return verdict
+
+    async def check_batch(self, operation_id: str, checks: list[tuple[str, str, dict]]):
+        """Check every part, allowing execution only after the last one.
+
+        The program supplies one item ID. Each file still needs an independent
+        check ID and settlement. Without an item ID, only group this one batch.
+        """
+        operation_id = operation_id or self.call_id()
+        approved = []
+        for index, (call_id, tool, arguments) in enumerate(checks):
+            verdict = await self.check(
+                call_id, tool, arguments, operation_id=operation_id,
+                more_checks=index + 1 < len(checks),
+            )
+            if not verdict.allow:
+                for previous, *_ in approved:
+                    await self.settle(previous, is_error=True)
+                return [], verdict.reason or UNAVAILABLE
+            approved.append((call_id, tool, arguments, verdict))
+        return approved, None
 
     async def confirm(self, agent: str, tool: str, target: str = "") -> bool:
         """A step the program's own settings want confirmed: the permission level decides.

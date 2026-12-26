@@ -13,6 +13,7 @@ import {
   type PageSectionProps,
 } from "../../../shared/ui";
 import type { SystemSettingsPageContext } from "../systemSettingsContext";
+import { AgentExecutorSettings } from "../AgentExecutorSettings";
 
 /** Where the assistant may work, and how much it may do without asking. */
 export function SystemAgentFoldersSection({ ctx, id }: PageSectionProps<SystemSettingsPageContext>) {
@@ -80,6 +81,7 @@ export function SystemAgentFoldersSection({ ctx, id }: PageSectionProps<SystemSe
       </div>
       <h3 className="section__title agent-folders-settings__level">{t("agent.level.title")}</h3>
       <PermissionLevel />
+      <AgentExecutorSettings />
     </section>
   );
 }

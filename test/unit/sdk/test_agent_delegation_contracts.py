@@ -86,8 +86,14 @@ def test_delegation_request_takes_effort_and_host_context_only():
     assert AgentDelegationRequest(task="x").effort == "heavy"
 
 
+def test_delegation_executor_is_an_open_identifier_for_the_host_to_check():
+    request = AgentDelegationRequest(task="x", executor="a-later-agent")
+    assert AgentDelegationRequest.model_validate(request.to_wire()).executor == "a-later-agent"
+
+
 @pytest.mark.parametrize("override", [
     {"effort": "unlimited"},
+    {"executor": " "},
     {"context": [{"kind": "text", "source": "mock:plan", "text": "{}"}]},
     {"context": [{"kind": "text", "source": "host:handoff", "text": "{}"}]},
     {"context": [{"kind": "resourceRef", "source": AGENT_CONTEXT_USER_UTTERANCE, "ref": "x"}]},

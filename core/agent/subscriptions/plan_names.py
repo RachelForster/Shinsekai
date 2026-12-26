@@ -77,7 +77,11 @@ def claude_plan(subscription: object, tier: object) -> str:
     return plan_name(tier) or plan_name(subscription)
 
 
-def google_plan(tier: dict) -> str:
+def google_plan(tier: object) -> str:
+    if isinstance(tier, str):
+        return GOOGLE_PLANS.get(tier, "")
+    if not isinstance(tier, dict):
+        return ""
     name = tier.get("name")
     known = GOOGLE_PLANS.get(str(tier.get("id")))
     return known or (plan_name(name.removeprefix("Google ")) if isinstance(name, str) else "")

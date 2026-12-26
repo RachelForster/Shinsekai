@@ -43,11 +43,14 @@ class AgentWorkerSupervisor:
         self.stderr: deque[str] = deque(maxlen=64)
         self.opened_sessions: set[str] = set()
 
-    def start(self) -> AgentBackendDescriptor:
+    def start(self, config: AgentBackendConfig | None = None) -> AgentBackendDescriptor:
         if self.process is not None:
             raise RuntimeError("Worker must be stopped before starting another")
+        config = config or self.config
         env = os.environ.copy()
-        if self.environment:
+        if config.options.get("executor"):
+            env = {k: v for k, v in env.items() if not k.upper().startswith("SHINSEKAI_PI_API_KEY")}
+        elif self.environment:
             env.update(self.environment())
         env["PYTHONPATH"] = str(source_root()) + os.pathsep + env.get("PYTHONPATH", "")
         flags = (
@@ -87,7 +90,7 @@ class AgentWorkerSupervisor:
                 {
                     "protocolVersion": AGENT_PROTOCOL_VERSION,
                     "eventSchemaVersion": AGENT_EVENT_SCHEMA_VERSION,
-                    "config": self.config.to_wire(),
+                    "config": config.to_wire(),
                 },
             )
             if not isinstance(response, dict):
@@ -101,8 +104,8 @@ class AgentWorkerSupervisor:
                 raise fault("PROTOCOL_MISMATCH", "Worker handshake is incompatible")
             descriptor = AgentBackendDescriptor.model_validate(response["backend"])
             if (descriptor.backend_id, descriptor.version) != (
-                self.config.backend_id,
-                self.config.backend_version,
+                config.backend_id,
+                config.backend_version,
             ) or descriptor.availability != "ready":
                 raise fault(
                     "PROTOCOL_MISMATCH", "Worker reported a different backend binding"

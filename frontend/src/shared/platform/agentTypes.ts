@@ -17,6 +17,12 @@ export interface AgentError {
 }
 export interface AgentSession {
   sessionId: string;
+  executorId?: string;
+  executorRef?: string;
+  projectDir?: string;
+  projectIdentity?: string;
+  executorModel?: string;
+  reasoningEffort?: string;
   backendId: string;
   backendVersion: string;
   profileId: string;
@@ -69,6 +75,8 @@ export interface AgentTask {
   error: AgentError | null;
   /** Set on a task that continues an escalated attempt. */
   parentTaskId?: string | null;
+  /** An explicit follow-up has a new consent scope and keeps the native session. */
+  continueFrom?: string;
   rootTaskId?: string | null;
   /** Set on an attempt that handed its work to a successor task. */
   escalatedTo?: string | null;
@@ -121,6 +129,24 @@ export interface AgentEventPage {
  * judge what is not clearly safe, ``full`` never asks.
  */
 export type AgentApprovalLevel = "manual" | "auto" | "full";
+export interface AgentExecutorState {
+  id: string;
+  name: string;
+  adapter: boolean;
+  enabled: boolean;
+  installation: "deferred" | "preparing" | "verified" | "unavailable" | "installed" | "missing" | "unknown";
+  executable?: string | null;
+  checkedAt?: string | null;
+  authSource: "model_config" | "program";
+  authentication: "unknown" | "required";
+  lastObserved?: "succeeded" | "auth_required" | null;
+  lastObservedAt?: string | null;
+  appTools: boolean;
+  nativePermissionScope: string | null;
+  capabilities: AgentBackendDescriptor["capabilities"] | null;
+  configured?: boolean;
+  error?: AgentError | null;
+}
 export interface AgentRuntimeSnapshot {
   preview?: boolean;
   status: "idle" | "preparing" | "ready" | "error" | "stopped";
@@ -130,16 +156,42 @@ export interface AgentRuntimeSnapshot {
   modelRef: string | null;
   configurationChanged: boolean;
   queuePaused: boolean;
+  queueNeedsBuiltin?: boolean;
+  executors?: AgentExecutorState[];
   /** Missing on an older host. */
   approvalLevel?: AgentApprovalLevel;
   error: AgentError | null;
 }
 export interface AgentBackendDescriptor {
   backendId: string;
+  executorId?: string | null;
   version: string;
   availability: string;
   unavailableReason: string;
-  capabilities: Record<string, boolean>;
+  capabilities: Record<string, boolean | string | string[] | null>;
+}
+export interface ExecutorProfile {
+  model: string;
+  effort: string;
+}
+export interface ExecutorPreferences {
+  primary: string;
+  defaults: Record<string, ExecutorProfile>;
+}
+export interface ExecutorSettings {
+  settings: ExecutorPreferences;
+  revision: string;
+  busy: string[];
+  catalogs: Record<
+    string,
+    {
+      version: string;
+      login: string;
+      plan: string;
+      checked: number;
+      models: Array<{ id: string; name: string; efforts: Record<string, string>; variants: Record<string, string> }>;
+    }
+  >;
 }
 /** Plans and quotas of the command-line assistants on the computer that runs the bridge. */
 export interface AgentSubscriptions {
@@ -147,6 +199,9 @@ export interface AgentSubscriptions {
 }
 
 export interface AgentPlatform {
+  executorSettings?: (
+    request?: { refresh: true } | { settings: ExecutorPreferences; revision: string },
+  ) => Promise<ExecutorSettings | { error: string }>;
   describeImage?: (imageBase64: string, prompt: string) => Promise<{ description: string }>;
   runtime: (signal?: AbortSignal) => Promise<AgentRuntimeSnapshot>;
   start: () => Promise<AgentRuntimeSnapshot>;

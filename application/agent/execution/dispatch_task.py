@@ -14,6 +14,7 @@ from collections.abc import Mapping, Sequence
 from typing import Literal
 
 from core.agent.ipc import fault
+from core.agent.external_agents import PROVIDER_DEFAULT
 from sdk.agent import (
     AgentClient,
     AgentContext,
@@ -63,14 +64,22 @@ def dispatch_task(
     request_id: str,
     context: Sequence[AgentContext] = (),
     executor: str | None = None,
+    independent_executors: bool = False,
+    project_dir: str | None = None,
 ) -> AgentTaskReceipt:
     """Create the executor session and queue the task for ``client``'s origin."""
     profile_id = profile_for_effort(effort, executor)
-    model_ref = model_for(model_refs, profile_id, executor)
+    external = executor not in (None, "builtin")
+    model_ref = (
+        PROVIDER_DEFAULT if independent_executors and external
+        else model_for(model_refs, profile_id, None if independent_executors else executor)
+    )
     origin = client.origin
     session = client.create_session(
         AgentSessionRequest(
-            backend_id=backend_id, profile_id=profile_id, model_ref=model_ref
+            backend_id=backend_id, profile_id=profile_id, model_ref=model_ref,
+            executor_id=(executor or "builtin") if independent_executors else None,
+            project_dir=project_dir,
         )
     )
     try:

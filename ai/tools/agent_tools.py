@@ -16,7 +16,7 @@ from typing import Any
 
 from ai.llm.template.core import TemplateContext
 from ai.llm.template.session import AGENT_REFUSED_OTHER_SPEC, AGENT_REFUSED_SPECS
-from core.agent.external_agents import EXTERNAL_AGENTS, find_external_agent
+from core.agent.external_agents import EXTERNAL_AGENTS, find_external_agent, require_executor
 from core.chat_history.identity import CHAT_TURN_ID
 from core.chat_history.models import is_real_user_turn_message
 from core.chat_history.text import DEFAULT_USER_DISPLAY_NAME, chat_history_to_turns
@@ -59,31 +59,31 @@ _REQUEST_AGENT = (
     "at once with a taskId; the outcome is reported to you later, so do not wait, poll or "
     "claim it is done. The user may be asked to approve the hand-off first. The taskId is "
     "only for these tools: never say it to the user; call the job by what it does."
+    " For a follow-up to a successful job, set continue_from to its latest taskId. "
+    "The host keeps its executor, profile and working directory. Leave it empty for a separate job. "
+    "Set project_dir only for an explicitly named project matching an authorized folder exactly. "
+    "Otherwise leave it empty for an isolated workspace."
 )
-_EXECUTOR_NAMES = {
-    "claude": "Claude Code",
-    "codex": "Codex",
-    "antigravity": "Antigravity",
-    "cursor": "Cursor",
-    "dsh": "DSH, DeepSeek's agent",
-}
-_EXECUTORS = ("builtin", *_EXECUTOR_NAMES)
 
 
-def _request_agent_description() -> str:
-    """The tool contract, naming only the coding agents installed on this computer."""
-    installed = [kind for kind in EXTERNAL_AGENTS if kind in _EXECUTOR_NAMES and find_external_agent(kind)]
-    if not installed:
-        return _REQUEST_AGENT
-    named = ", ".join(f"'{kind}' ({_EXECUTOR_NAMES[kind]})" for kind in installed)
-    return (
-        _REQUEST_AGENT
-        + " executor: who does the job: 'builtin' (the assistant itself) or "
-        + named
-        + ", coding agents installed on this computer that work with the user's own accounts. "
-        "Always choose one. If the user names one, use it; otherwise pick what suits the job: "
-        "'builtin' for look-ups and work on the user's files, a coding agent for programming "
-        "in a code project (writing, fixing or reviewing code)."
+def _request_agent_description(executor_ids: Sequence[str] | None = None) -> str:
+    """Use host discovery when available. A program on PATH says nothing about login."""
+    if executor_ids is None:
+        executor_ids = ("builtin", *(k for k in EXTERNAL_AGENTS if find_external_agent(k)))
+    choices = []
+    if "builtin" in executor_ids:
+        choices.append("'builtin' for app tools, simple file work and lookups")
+    for kind, spec in EXTERNAL_AGENTS.items():
+        if kind in executor_ids:
+            choices.append(f"'{kind}' ({spec.name}) with {spec.gate} checks")
+    if not choices:
+        return _REQUEST_AGENT + " No executor was verified at startup. Report unavailable choices."
+    return _REQUEST_AGENT + " Leave executor empty unless the user explicitly names one. The host applies their preferred executor or checks usage, subscription and task fit. Choices: " + ", ".join(choices) + (
+        ". External programs use their own accounts and can handle multi-file coding tasks. "
+        "Their sign-in is unverified. They only receive the host plan tool. "
+        "Honor a named executor and report any mismatch without switching. "
+        "Only builtin can provide 'app_tools' for Shinsekai operations or 'native_checks' "
+        "for a host check on every native tool call. Set requires accordingly or leave it empty."
     )
 
 
@@ -210,34 +210,49 @@ class AgentDelegationTools:
             list(self._history()), user_display_name=name or DEFAULT_USER_DISPLAY_NAME
         )
 
-    def _refused(self, error: AgentRequestError) -> dict[str, Any]:
+    def _refused(self, error: AgentRequestError, *, continuing: bool = False) -> dict[str, Any]:
         """The job was not taken: what went wrong and what to tell the user now."""
-        spec = AGENT_REFUSED_SPECS.get(error.error.details.get("reason"), AGENT_REFUSED_OTHER_SPEC)
+        reason = error.error.details.get("reason")
+        # A continuation keeps its executor, so picking another one cannot help here.
+        if continuing and (reason == "executor_unknown" or reason not in AGENT_REFUSED_SPECS):
+            reason = "continuation_unavailable"
+        spec = AGENT_REFUSED_SPECS.get(reason, AGENT_REFUSED_OTHER_SPEC)
         context = TemplateContext(locale=self._locale()) if self._locale else TemplateContext()
         return {**_failure(error), "note": spec.render_system(context)}
 
-    def request_agent(self, task: str, effort: str = "heavy", executor: str = "") -> dict[str, Any]:
+    def request_agent(
+        self, task: str, effort: str = "heavy", executor: str = "", requires: str = "",
+        continue_from: str = "", project_dir: str = "",
+    ) -> dict[str, Any]:
         if effort not in ("light", "heavy"):
             return {"ok": False, "error": "effort must be 'light' or 'heavy'"}
         executor = str(executor or "").strip().casefold()
-        if executor and executor not in _EXECUTORS:
-            return {"ok": False, "error": "executor must be empty or one of: " + ", ".join(_EXECUTORS)}
+        if executor:
+            try:
+                require_executor(executor)
+            except AgentRequestError as error:
+                return self._refused(error)
+        if requires not in ("", "app_tools", "native_checks"):
+            return {"ok": False, "error": "requires must be empty, app_tools or native_checks"}
         context, turn_id = self._context()
         try:
             request = AgentDelegationRequest(
                 task=str(task or "").strip(),
                 effort=effort,
                 executor=executor or None,
+                requires=requires or None,
+                continue_from=continue_from or None,
+                project_dir=project_dir or None,
                 request_id=f"rq_{uuid.uuid4().hex}",
                 source_turn_id=turn_id,
                 context=context,
             )
         except ValueError:
-            return {"ok": False, "error": "task must be a non-empty instruction of at most 4000 characters"}
+            return {"ok": False, "error": "Check task (1–4000 characters), continue_from and project_dir"}
         try:
             receipt = self._requester.request_agent(request)
         except AgentRequestError as error:
-            return self._refused(error)
+            return self._refused(error, continuing=bool(request.continue_from))
         return {
             "ok": True,
             "taskId": receipt.task_id,
@@ -267,6 +282,7 @@ def register_agent_tools(
     requester: AgentRequester | None,
     *,
     history: HistorySource | None = None,
+    executor_ids: Sequence[str] | None = None,
     user_display_name: Callable[[], str] | None = None,
     locale: Callable[[], str] | None = None,
 ) -> bool:
@@ -279,7 +295,7 @@ def register_agent_tools(
         requester, history=history, user_display_name=user_display_name, locale=locale
     )
     for function, description in (
-        (tools.request_agent, _request_agent_description()),
+        (tools.request_agent, _request_agent_description(executor_ids)),
         (tools.cancel_agent_task, _CANCEL_AGENT_TASK),
         (tools.answer_agent_question, _ANSWER_AGENT_QUESTION),
     ):

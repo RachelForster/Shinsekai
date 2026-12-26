@@ -17,6 +17,11 @@ import "./TaskCardLayer.css";
 
 const WATCHING_POLL_MS = 2000;
 
+// Request IDs belong to a task. Two executors can ask the same numbered question.
+function questionKey(taskId: string, inputRequestId: string) {
+  return JSON.stringify([taskId, inputRequestId]);
+}
+
 /**
  * Cards for the tasks this chat delegated, and the window that shows the assistant
  * at work. No card renders without an agent runtime (Android, preview) or without a
@@ -63,11 +68,11 @@ function AssistantOnStage({ phoneLayout = false, tasks, work }: TaskCardLayerPro
   const questions = cards.flatMap(({ head, transcript }) =>
     !isTerminal(head.status) && transcript?.input ? [{ request: transcript.input, taskId: head.taskId }] : [],
   );
-  const open = questions.filter(({ request }) => !aside.includes(request.inputRequestId));
+  const open = questions.filter(({ taskId, request }) => !aside.includes(questionKey(taskId, request.inputRequestId)));
   const asked = open[0];
   /** For a question the user put aside: the way to bring it back. */
-  const answerLater = ({ transcript }: (typeof cards)[number]) => {
-    const id = transcript?.input?.inputRequestId;
+  const answerLater = ({ head, transcript }: (typeof cards)[number]) => {
+    const id = transcript?.input && questionKey(head.taskId, transcript.input.inputRequestId);
     return id && aside.includes(id) ? () => setAside((ids) => ids.filter((value) => value !== id)) : undefined;
   };
   // One box at a time: the warning answers what the user just did, the question waits behind it.
@@ -75,9 +80,9 @@ function AssistantOnStage({ phoneLayout = false, tasks, work }: TaskCardLayerPro
     <FullAccessWarning approval={approval} />
   ) : asked ? (
     <AgentQuestion
-      key={asked.request.inputRequestId}
+      key={questionKey(asked.taskId, asked.request.inputRequestId)}
       onAnswered={refresh}
-      onLater={() => setAside((ids) => [...ids, asked.request.inputRequestId])}
+      onLater={() => setAside((ids) => [...ids, questionKey(asked.taskId, asked.request.inputRequestId)])}
       request={asked.request}
       taskId={asked.taskId}
       waiting={open.length - 1}
@@ -100,7 +105,7 @@ function AssistantOnStage({ phoneLayout = false, tasks, work }: TaskCardLayerPro
         draggable={!phoneLayout}
         onAnswer={selected && answerLater(selected)}
         onChanged={refresh}
-        onClose={() => work.close(kept.some((card) => !isTerminal(card.head.status)))}
+        onClose={work.close}
         onSelect={setChosen}
         runtime={runtime}
         selected={selected}

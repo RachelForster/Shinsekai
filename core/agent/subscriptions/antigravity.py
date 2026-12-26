@@ -30,7 +30,8 @@ _WINDOWS = {
 
 def read_limits(reply: dict, found: Subscription) -> None:
     data = (reply.get("command") or {}).get("data") or {}
-    found.plan = plan_name(data.get("plan_name") or data.get("tier"))
+    tier = data.get("tier")
+    found.plan = plan_name(data.get("plan_name")) or google_plan(tier) or plan_name(tier)
     for group in data.get("groups") or []:
         for bucket in group.get("buckets") or []:
             remaining = bucket.get("remaining_fraction")
@@ -73,10 +74,13 @@ def _read_plan(program: str) -> str:
                     server.request("initialize", {"protocolVersion": 1, "clientCapabilities": {}}, jsonrpc="2.0")
                     opened = server.request("session/new", {"cwd": empty, "mcpServers": []}, jsonrpc="2.0")
                     if opened.get("sessionId"):
-                        server.request("session/close", {"sessionId": opened["sessionId"]}, jsonrpc="2.0")
+                        try:
+                            server.request("session/close", {"sessionId": opened["sessionId"]}, jsonrpc="2.0")
+                        except (OSError, subprocess.SubprocessError):
+                            pass  # The tier was already received.
             finally:
                 _forget(program, opened.get("sessionId"))
-        return google_plan(((opened.get("_meta") or {}).get("antigravity") or {}).get("tier") or {})
+        return google_plan(((opened.get("_meta") or {}).get("antigravity") or {}).get("tier"))
     except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
         return ""
 

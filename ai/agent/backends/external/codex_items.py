@@ -13,6 +13,8 @@ import re
 import shlex
 from collections.abc import Mapping
 
+from ai.agent.backends.external.form_choices import picked
+
 DEFAULT_SHELL = "powershell" if os.name == "nt" else "bash"
 """Codex runs a bare command string in the user's default shell."""
 
@@ -24,18 +26,21 @@ _DIFF_HEADER = ("--- ", "+++ ", "diff ", "index ", "new file mode", "deleted fil
 _AUTH = re.compile(
     r"\b(401|unauthori[sz]ed|log\s?in|logged\s+out|sign\s?in|authenticat\w*|auth)\b", re.IGNORECASE
 )
-_LIMITS = (
-    "contextWindowExceeded",
-    "sessionBudgetExceeded",
+_PROVIDER_LIMITS = (
+    "402",
     "usageLimitExceeded",
     "apiKeySpendLimitExceeded",
     "projectSpendLimitExceeded",
     "organizationSpendLimitExceeded",
+)
+_LIMITS = (
+    *_PROVIDER_LIMITS,
+    "contextWindowExceeded",
+    "sessionBudgetExceeded",
     "rateLimitExceeded",
 )
 _PLAN_STATUS = {"pending": "pending", "inProgress": "in_progress", "completed": "completed"}
 TARGET_LIMIT = 160
-_LIST_SEPARATOR = re.compile(r"[,;\n\u3001\uff0c]+")
 _NAMED_TOOL = re.compile(r"tool\s+[\"'`]([^\"'`]+)[\"'`]")
 
 
@@ -256,20 +261,28 @@ def is_tool_approval(params: Mapping) -> bool:
 def tool_approval_step(params: Mapping, items: Mapping) -> tuple[str, str]:
     """The tool name and a short target for an MCP tool approval.
 
-    The running call of that server tells the tool and its first argument;
-    otherwise Codex's own question (which names the tool) stands in.
+    Use the original question if the call is ambiguous or its identity conflicts.
     """
     server = str(params.get("serverName") or "")
-    running = [
-        item for item in items.values()
-        if isinstance(item, Mapping) and item.get("type") == "mcpToolCall" and str(item.get("server") or "") == server
-    ]
-    if running:
-        item = running[-1]
-        tool, detail = str(item.get("tool") or "mcp"), _first_text(item.get("arguments"))
-        return tool, _short(f"{server}/{tool}" + (f": {detail}" if detail else ""))
     message = str(params.get("message") or "")
     named = _NAMED_TOOL.search(message)
+    meta = params.get("_meta")
+    ids = {
+        str(source[key])
+        for source in (params, meta) if isinstance(source, Mapping)
+        for key in ("itemId", "callId", "toolCallId", "codex_item_id", "codex_call_id")
+        if source.get(key) is not None
+    }
+    running = [
+        item for key, item in items.items()
+        if server and isinstance(item, Mapping) and item.get("type") == "mcpToolCall"
+        and item.get("server") == server and item.get("status") in (None, "inProgress")
+        and (not ids or ids == {str(key)} == {str(item.get("id", key))})
+    ]
+    if len(running) == 1 and (not named or named.group(1) == running[0].get("tool")):
+        item = running[0]
+        tool, detail = str(item.get("tool") or "mcp"), _first_text(item.get("arguments"))
+        return tool, _short(f"{server}/{tool}" + (f": {detail}" if detail else ""))
     target = f"{server}: {message}" if server and message else server or message
     return (named.group(1) if named else "mcp"), _short(target)
 
@@ -340,25 +353,6 @@ def chosen(reply: object, count: int) -> int | None:
     return index if 0 <= index < count else None
 
 
-def numbered(text: str, labels: list[str]) -> str:
-    """A question whose choices the user answers by typing their numbers or names."""
-    return "\n".join([text, *(f"{index}. {label}" for index, label in enumerate(labels, 1))])
-
-
-def picked(reply: object, labels: list[str]) -> list[int] | None:
-    """The choices a typed reply names, by number or by name; ``None`` when one does not fit."""
-    names = {label.strip().casefold(): index for index, label in enumerate(labels)}
-    indices = []
-    for part in _LIST_SEPARATOR.split(str(reply or "")):
-        word = part.strip().rstrip(".")
-        index = int(word) - 1 if word.isdigit() else names.get(word.casefold(), -1)
-        if not 0 <= index < len(labels):
-            return None
-        if index not in indices:
-            indices.append(index)
-    return indices or None
-
-
 def form_value(field: Mapping, reply: object) -> object:
     """The reply as the field's JSON value; ``None`` when it does not fit."""
     if field["choices"] and field["multi"]:
@@ -415,6 +409,10 @@ def _codes(info: object) -> list[str]:
     return []
 
 
+def provider_limit(error: Mapping) -> bool:
+    return any(code in _PROVIDER_LIMITS for code in _codes(error.get("codexErrorInfo")))
+
+
 def error_code(error: Mapping | None, text: str = "") -> str:
     """The host error code for a Codex turn error or a refused request."""
     error = error or {}
@@ -442,11 +440,11 @@ __all__ = [
     "item_tool",
     "legacy_changes",
     "legacy_command",
-    "numbered",
     "option_id",
     "permission_target",
     "picked",
     "plan_steps",
+    "provider_limit",
     "shell_call",
     "tool_approval_step",
 ]

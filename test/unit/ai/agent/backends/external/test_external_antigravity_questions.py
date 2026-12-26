@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from acp_doubles import AnsweringHost, replies, scripted
+from antigravity_doubles import AnsweringHost, replies, scripted
 from external_agent_doubles import collect, make_session, make_task
 
 
@@ -37,11 +37,11 @@ def test_questions_are_relayed_to_the_user_and_answered_in_the_agents_format(tmp
     ]
     adapter, log = scripted(tmp_path, turn=turn)
     # Yes/no questions are the agent asking the user: a card even at full access.
-    host = AnsweringHost(["o2", "orders", True, "3", "o1", "o9", True], verdicts={"external_step": True})
+    host = AnsweringHost(["o2", "orders", True, "3", "1, Why", "o9", True], verdicts={"external_step": True})
     out = run_async(collect(adapter, session, make_task(), host))
 
     first, second, url, ready = (reply["result"] for reply in replies(log))
-    assert first == {"action": "accept", "content": {"q1": "lite", "q2": "orders", "q3": True, "q4": 3, "q5": ["x"]}}
+    assert first == {"action": "accept", "content": {"q1": "lite", "q2": "orders", "q3": True, "q4": 3, "q5": ["x", "y"]}}
     assert second == {"action": "cancel"} and url == {"action": "decline"}
     assert ready == {"action": "accept", "content": {}}
     asked = [
@@ -52,7 +52,7 @@ def test_questions_are_relayed_to_the_user_and_answered_in_the_agents_format(tmp
         ("question", "Set up storage\n\nName the table", []),
         ("confirmation", "Set up storage\n\nAdd an index?", []),
         ("question", "Set up storage\n\nHow many rows?", []),
-        ("question", "Set up storage\n\nWhich extras?", [("o1", "Ex"), ("o2", "Why")]),
+        ("question", "Set up storage\n\nWhich extras?\n1. Ex\n2. Why", []),
         ("question", "Pick one", [("o1", "a"), ("o2", "b")]),
         ("confirmation", "Ready to go on?", []),
     ]
@@ -86,3 +86,14 @@ def test_permission_requests_with_named_choices_are_put_to_the_user(tmp_path, ru
         ("o1", "Keep the old API"), ("o2", "Switch to the new API"), ("o3", "Reject"),
     ]
     assert host.checks == []
+
+
+def test_array_bounds_do_not_turn_a_partial_reply_into_a_choice(run_async):
+    from ai.agent.backends.external.antigravity_questions import answer_form
+
+    field = {"type": "array", "minItems": 2, "maxItems": 2, "items": {"enum": ["x", "y", "z"]}}
+    params = {"requestedSchema": {"properties": {"q": field}}}
+    for reply in ("1", "1,1", "x,z,y", "1,9"):
+        assert run_async(answer_form(params, AnsweringHost([reply]))) == {"action": "cancel"}
+    result = run_async(answer_form(params, AnsweringHost(["1，z"])))
+    assert result == {"action": "accept", "content": {"q": ["x", "z"]}}

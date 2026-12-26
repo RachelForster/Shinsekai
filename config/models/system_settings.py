@@ -222,6 +222,9 @@ class SystemConfig(BaseModel):
             "approval level without a check, in addition to the task workspace."
         ),
     )
+    agent_disabled_executors: DefaultIfNone[list[str]] = Field(
+        default_factory=list, description="Installed coding agents disabled for task delegation.",
+    )
     agent_approval_level: DefaultIfNone[AgentApprovalLevel] = Field(
         default="manual",
         description=(

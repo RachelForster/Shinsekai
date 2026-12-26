@@ -36,7 +36,7 @@ class AgentNativeWriteRecords(AgentTaskRecords):
     ) -> None:
         with self._cv:
             row = self._store.tool_call(task_id, native_call_id(settlement.call_id))
-            if row is None or row["result"] is not None:
+            if row is None or row["result"] is not None or row["name"] != settlement.tool_name:
                 return
             op = self._store.get("write_op", f"{task_id}:{settlement.call_id}")
             effects = ()
