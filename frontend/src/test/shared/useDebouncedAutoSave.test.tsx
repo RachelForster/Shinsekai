@@ -271,6 +271,52 @@ describe("useDebouncedAutoSave", () => {
     );
   });
 
+  it("restores scheduling and retry after cancel when deletion fails", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+
+    const { rerender, result } = renderHook(
+      ({ currentKey }: { currentKey: string }) =>
+        useDebouncedAutoSave({
+          baselineKey: "base",
+          buildPayload: () => ({ currentKey }),
+          currentKey,
+          debounceMs: 600,
+          enabled: true,
+          onSave,
+          resetKey: "item-1",
+        }),
+      { initialProps: { currentKey: "edited-1" } },
+    );
+
+    await act(async () => {
+      await result.current.cancel("item-1");
+    });
+
+    await act(async () => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(onSave).not.toHaveBeenCalled();
+
+    // Restore after failed delete re-enables autosave for the same resetKey
+    act(() => {
+      result.current.restore("item-1");
+    });
+
+    await act(async () => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith({ currentKey: "edited-1" }, expect.objectContaining({ resetKey: "item-1" }));
+
+    // Subsequent edits also schedule normally
+    onSave.mockClear();
+    rerender({ currentKey: "edited-2" });
+    await act(async () => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(onSave).toHaveBeenCalledWith({ currentKey: "edited-2" }, expect.objectContaining({ resetKey: "item-1" }));
+  });
+
   it("propagates failure from flush({ throwOnError: true }) while keeping default flush() non-throwing", async () => {
     const onSave = vi
       .fn()

@@ -1,14 +1,31 @@
+/* Status pills live on a right-hand rail under the top tools so they never cover the sprites. */
 .chat-stage__busy,
 .chat-stage__notification {
   position: absolute;
-  left: 50%;
+  right: var(--stage-safe-x);
   z-index: 8;
-  max-width: calc(100vw - 32px);
-  border: 1px solid var(--stage-line);
-  border-radius: 999px;
-  background: var(--stage-glass-strong);
-  box-shadow: 0 16px 42px var(--stage-shadow);
-  transform: translateX(-50%);
+  display: flex;
+  width: max-content;
+  max-width: min(320px, 38vw, calc(100vw - 32px));
+  box-sizing: border-box;
+  align-items: center;
+  gap: 9px;
+  overflow: hidden;
+  border: 1px solid var(--chat-status-border-color, color-mix(in oklch, var(--status-accent) 38%, var(--stage-line)));
+  border-right: 3px solid var(--status-accent);
+  border-radius: var(--chat-status-border-radius, 14px 4px 14px 14px);
+  color: var(--chat-status-color, inherit);
+  background:
+    radial-gradient(circle at 100% 0%, color-mix(in oklch, var(--status-accent) 20%, transparent), transparent 58%),
+    var(--chat-status-background, var(--stage-glass-strong));
+  box-shadow: var(
+    --chat-status-box-shadow,
+    0 10px 28px var(--stage-shadow),
+    0 0 18px color-mix(in oklch, var(--status-accent) 16%, transparent)
+  );
+  text-align: left;
+  pointer-events: none;
+  animation: stage-status-rail-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .effect-image-layer {
@@ -131,20 +148,19 @@
 }
 
 .chat-stage__busy {
-  top: var(--stage-safe-top);
+  top: calc(var(--stage-status-rail-top) + var(--stage-status-notification-offset, 0px));
   min-height: 36px;
   padding: 8px 14px;
-  font-size: 13px;
+  font-size: var(--chat-status-font-size, 13px);
   line-height: 1.4;
 }
 
 .chat-stage__notification {
-  top: var(--stage-notification-top);
+  top: var(--stage-status-rail-top);
   bottom: auto;
   padding: 9px 14px;
-  font-size: 13px;
+  font-size: var(--chat-status-font-size, 13px);
   line-height: 1.45;
-  text-align: center;
   white-space: normal;
 }
 
@@ -155,9 +171,8 @@
   backdrop-filter: blur(4px) saturate(1.02);
 }
 
-.chat-stage[data-token-visible="true"] .chat-stage__busy,
-.chat-stage[data-token-visible="true"] .chat-stage__notification {
-  top: var(--stage-token-offset-top);
+.chat-stage[data-token-visible="true"] {
+  --stage-status-rail-top: var(--stage-token-offset-top);
 }
 
 .stat-layer {
@@ -362,28 +377,14 @@
   flex: 1 1 auto;
 }
 
-@media (max-width: 1180px) {
-  .chat-stage__busy {
-    top: calc(var(--stage-safe-top) + 46px);
-  }
-
-  .chat-stage__notification {
-    top: var(--stage-notification-top);
-  }
-
-  .chat-stage[data-token-visible="true"] .chat-stage__busy,
-  .chat-stage[data-token-visible="true"] .chat-stage__notification {
-    top: var(--stage-token-offset-top);
-  }
-}
-
 @media (max-width: 860px) {
-  .effect-image-layer {
+  .effect-image-layer:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     top: 66px;
     left: 12px;
   }
 
-  .chat-stage[data-stat-visible="true"] .effect-image-layer {
+  .chat-stage[data-stat-visible="true"]
+    .effect-image-layer:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     top: 154px;
     left: 12px;
   }

@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 
+import { isTauriDesktop } from "../../../shared/desktop/desktopApi";
 import { useI18n } from "../../../shared/i18n";
 import { isRemotePcActive, RUNTIME_MODE_CHANGE_EVENT } from "../../../shared/platform/runtimeTarget";
+import { definePageSections } from "../../../shared/ui";
 import { RemotePcConnectionTab } from "../../runtime-mode/RemotePcConnectionTab";
 import { DesktopBackgroundSection } from "../DesktopBackgroundSection";
 import { DesktopRuntimeSection } from "../DesktopRuntimeSection";
+import type { SystemSettingsPageContext } from "../systemSettingsContext";
 
 export function SystemDesktopRuntimeSection() {
   return <DesktopRuntimeSection />;
@@ -42,3 +45,27 @@ export function SystemCrossPlatformSection() {
     </section>
   );
 }
+
+export const pageSections = definePageSections<SystemSettingsPageContext>([
+  {
+    Component: SystemDesktopRuntimeSection,
+    id: "system-runtime",
+    isVisible: () => isTauriDesktop(),
+    navLabelKey: "system.runtime.title",
+    order: 10,
+  },
+  {
+    Component: SystemDesktopBackgroundSection,
+    id: "system-background",
+    isVisible: () => isTauriDesktop(),
+    navLabelKey: "desktop.background.title",
+    order: 20,
+  },
+  {
+    Component: SystemCrossPlatformSection,
+    id: "system-cross-platform",
+    isVisible: (ctx) => ctx.showCrossPlatformCard,
+    navLabelKey: "ops.runtime.tabRemoteIdle",
+    order: 30,
+  },
+]);

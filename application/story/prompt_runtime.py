@@ -27,7 +27,7 @@ from ai.llm.template.story import (
     build_story_assessment_user_section,
 )
 from sdk.lang import LocaleCode
-from config.feature_flags import FeatureFlag
+from config.env.feature_flags import FeatureFlag
 from core.chat_history.storage import chat_history_session_dir
 from core.chat_history.text import parse_assistant_dialog_content
 from core.story import AdvanceStoryTurn, StoryCompiler, StoryRuntime

@@ -6,6 +6,7 @@ import { useI18n } from "../../../shared/i18n";
 import {
   AsyncButton,
   Button,
+  definePageSection,
   EmptyState,
   PathPickerDialog,
   TextInput,
@@ -146,3 +147,10 @@ export function EffectImagesSection({ ctx, id }: PageSectionProps<EffectPageCont
     </section>
   );
 }
+
+export const pageSection = definePageSection<EffectPageContext>({
+  Component: EffectImagesSection,
+  id: "effect-images",
+  navLabelKey: "effect.section.image",
+  order: 20,
+});

@@ -1,4 +1,5 @@
 import type { ChatLaunchPayload, ChatSnapshot, ConversationSummary } from "./chatTypes";
+import type { DialogOutputFormatId } from "./workspaceTypes";
 
 export interface NovelDocumentManifest {
   docId: string;
@@ -78,6 +79,7 @@ export interface NovelLaunchRequest {
   backgroundName?: string;
   conversationTitle?: string;
   mediaSelectionMode?: "indexed" | "semantic";
+  outputFormat?: DialogOutputFormatId;
   useEffect?: boolean;
   useTranslation?: boolean;
   enableMobileAccess?: boolean;

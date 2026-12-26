@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from ai.tts.usage_metering import meter_tts_adapter
 from core.adapters import AdapterRegistration, AdapterRegistry, discover_builtin_adapters
 from sdk.adapters.tts import TTSAdapter
 from sdk.desktop_only import is_mobile
@@ -115,7 +116,7 @@ def resolve_tts_adapter_name(
     resolved_name = adapter_name
     normalized = _normalize_tts_key(adapter_name)
     if normalized not in target:
-        from config.tts_provider_config import (
+        from config.providers.tts_server import (
             normalize_tts_provider,
             resolve_legacy_fish_audio_provider,
             resolve_legacy_openai_speech_provider,
@@ -152,4 +153,4 @@ def create_tts_adapter(
             if callable(stop_server):
                 stop_server()
             raise
-    return adapter
+    return meter_tts_adapter(adapter, resolved_name)

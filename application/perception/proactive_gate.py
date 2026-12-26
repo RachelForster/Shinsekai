@@ -75,6 +75,8 @@ def maybe_trigger_proactive_turn(
 ) -> None:
     """Evaluate RP Gatekeeper and enqueue a proactive RP turn when appropriate."""
     with coord._lock:
+        if coord._capture_paused:
+            return
         effective_cfg = (
             replace(cfg, enabled=True)
             if (coord._screen_share_active or coord._video_call_active) and not cfg.enabled
@@ -114,18 +116,43 @@ def maybe_trigger_proactive_turn(
                     "scene": verdict.scene,
                 },
             )
+            return
+        if (
+            not verdict.allow
+            and coord._video_call_active
+            and verdict.reason not in {"empty_cache", "stale_or_empty", "perception_disabled", "proactive_disabled"}
+        ):
+            logger.info(
+                "Video-call proactive skipped (reason=%s, action=%s, scene=%s, salience=%.2f, threshold=%.2f)",
+                verdict.reason,
+                verdict.action,
+                verdict.scene,
+                verdict.salience,
+                verdict.effective_threshold,
+                extra={
+                    "event": "perception.proactive.skipped",
+                    "reason": verdict.reason,
+                    "scene": verdict.scene,
+                },
+            )
 
 
 def compute_proactive_turn_threshold(coord: Any) -> float | None:
     """Recheck settings when a queued proactive event reaches the chat worker."""
     with coord._lock:
+        if coord._capture_paused:
+            return None
         cfg = replace(coord.current_config(), enabled=coord.is_effectively_enabled())
+        screen_audio = coord._screen_audio_for_proactive()
         verdict = coord.gatekeeper.evaluate(
-            coord.rp_input_cache, cfg, screen_audio=coord._screen_audio_for_proactive(),
+            coord.rp_input_cache, cfg, screen_audio=screen_audio,
         )
         if not verdict.allow:
             return None
-        if verdict.reason == "playback_stopped" and verdict.scene != "video_call":
+        if (
+            verdict.reason == "playback_stopped"
+            or (screen_audio == "stopped" and verdict.allow)
+        ) and verdict.scene != "video_call":
             return 0.0
         if coord.rp_input_cache.player_busy:
             return max(cfg.salience_threshold, URGENT_SCREEN_SALIENCE)
@@ -135,4 +162,8 @@ def compute_proactive_turn_threshold(coord: Any) -> float | None:
             unanswered_proactive_count=unanswered,
             seconds_since_user_reply=since_user,
         )
+        if verdict.scene == "video_call":
+            return max(pacing.proactive_salience_threshold, verdict.effective_threshold, 0.001)
+        if verdict.effective_threshold > 0.0:
+            return max(verdict.effective_threshold, 0.001)
         return max(pacing.proactive_salience_threshold, 0.001)

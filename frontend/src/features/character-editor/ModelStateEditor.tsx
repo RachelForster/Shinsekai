@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Character } from "../../entities/config/types";
 import { characterAvatarType, createEmptyCharacterAssets, getCharacterAssets } from "../../entities/character/assets";
 import {
+  bootstrapCharacterModelStates,
   deleteCharacterModelStates,
   importCharacterModel,
   importCharacterModelStates,
@@ -12,6 +13,7 @@ import { registeredAvatarFormats, avatarFormat, CharacterVisual } from "../../mo
 import { avatarStateUrl } from "../../entities/character/modelStateRepository";
 import { tagContents } from "../../shared/assets/assetText";
 import { useI18n } from "../../shared/i18n";
+import { formatPlatformError } from "../../shared/platform/errors";
 import {
   AlertDialog,
   AsyncButton,
@@ -21,6 +23,7 @@ import {
   ImageAssetGallery,
   PathDisplay,
   Select,
+  type SectionBusyLease,
 } from "../../shared/ui";
 import { ModelStateDialog } from "./ModelStateDialog";
 import { AvatarRuntimeDialog } from "./AvatarRuntimeDialog";
@@ -29,10 +32,12 @@ import "./ModelStateEditor.css";
 type PresetDeletion = { sprite_index: number; path: string; title: string };
 
 export function ModelStateEditor({
+  beginBusy,
   character,
   onChange,
   onSaved,
 }: {
+  beginBusy: () => SectionBusyLease;
   character: Character;
   onChange: (character: Character) => void;
   onSaved: (character: Character) => void;
@@ -46,12 +51,8 @@ export function ModelStateEditor({
   const [runtimeRevision, setRuntimeRevision] = useState(0);
   const [presets, setPresets] = useState<string[]>([]);
   const [previewSequence, setPreviewSequence] = useState(0);
-  const [ready, setReady] = useState(false);
+  const [readyKey, setReadyKey] = useState("");
   const preview = useRef<AvatarSession<unknown, unknown> | null>(null);
-  const onPreviewReady = useCallback((session: AvatarSession<unknown, unknown> | null) => {
-    preview.current = session;
-    setReady(Boolean(session));
-  }, []);
   const [index, setIndex] = useState(0);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [deleteSelection, setDeleteSelection] = useState<PresetDeletion[] | null>(null);
@@ -63,6 +64,16 @@ export function ModelStateEditor({
   const request = useRef(0);
   const name = character.name;
   const modelPath = bank?.model_path ?? "";
+  const previewKey = modelPath ? `${kind}:${modelPath}:${runtimeRevision}` : "";
+  const onPreviewReady = useCallback(
+    (session: AvatarSession<unknown, unknown> | null) => {
+      preview.current = session;
+      setReadyKey(session ? previewKey : "");
+    },
+    [previewKey],
+  );
+  const ready = Boolean(previewKey && readyKey === previewKey && editingIndex === null);
+  const requiresSessionForBootstrap = kind === "l2d";
   const sprite = bank?.sprites[index];
   const tags = tagContents(bank?.emotion_tags ?? "", bank?.sprites.length ?? 0);
   const storedPresets = bank.sprites.map((item, i) => ({
@@ -97,21 +108,24 @@ export function ModelStateEditor({
     const sequence = ++request.current;
     setPending(true);
     setError("");
+    const lease = beginBusy();
     try {
       const result = await importCharacterModel({ name, avatar_type: kind, source_path: source });
       if (request.current === sequence) onSaved(result);
     } catch (failure) {
-      if (request.current === sequence) setError(String(failure));
+      if (request.current === sequence) setError(formatPlatformError(failure, t));
     } finally {
+      lease.release();
       if (request.current === sequence) setPending(false);
     }
   };
   const importStates = async () => {
-    if (!preview.current) return;
+    if (!ready || !preview.current) return;
     const state = preview.current.readState();
     const sequence = ++request.current;
     setPending(true);
     setError("");
+    const lease = beginBusy();
     try {
       const result = await importCharacterModelStates({
         name,
@@ -126,8 +140,43 @@ export function ModelStateEditor({
         onSaved(result);
       }
     } catch (failure) {
-      if (request.current === sequence) setError(String(failure));
+      if (request.current === sequence) setError(formatPlatformError(failure, t));
     } finally {
+      lease.release();
+      if (request.current === sequence) setPending(false);
+    }
+  };
+  const bootstrapStates = async () => {
+    if (!modelPath || !name || (requiresSessionForBootstrap && !ready)) return;
+    const beforeCount = bank?.sprites.length ?? 0;
+    const suggested = ready ? (preview.current?.suggestDefaultStates?.() ?? []) : [];
+    const fallback_states = suggested.length
+      ? suggested.map((item) => ({ state: item.state, tag_key: item.tagKey }))
+      : undefined;
+    const sequence = ++request.current;
+    setPending(true);
+    setError("");
+    const lease = beginBusy();
+    try {
+      const result = await bootstrapCharacterModelStates({
+        name,
+        avatar_type: kind,
+        model_path: modelPath,
+        ...(fallback_states ? { fallback_states } : {}),
+      });
+      if (request.current === sequence) {
+        const afterCount = getCharacterAssets(result, kind).sprites.length;
+        if (afterCount === 0) {
+          setError(t("character.avatar.noDefaultPresetsFound"));
+          return;
+        }
+        if (!beforeCount && afterCount > 0) setIndex(0);
+        onSaved(result);
+      }
+    } catch (failure) {
+      if (request.current === sequence) setError(formatPlatformError(failure, t));
+    } finally {
+      lease.release();
       if (request.current === sequence) setPending(false);
     }
   };
@@ -154,7 +203,7 @@ export function ModelStateEditor({
       setError("");
       onSaved(result);
     } catch (failure) {
-      if (request.current === sequence) setDeleteError(String(failure));
+      if (request.current === sequence) setDeleteError(formatPlatformError(failure, t));
     } finally {
       if (request.current === sequence) setDeleting(false);
     }
@@ -164,9 +213,19 @@ export function ModelStateEditor({
       <div className="section__header">
         <h2 className="section__title">{t("character.avatar.title")}</h2>
         {kind !== "static" && format && (
-          <Button disabled={pending || !modelPath} onClick={() => setEditingIndex(-1)}>
-            {t("character.avatar.newState")}
-          </Button>
+          <div className="model-state-editor__header-actions">
+            <AsyncButton
+              variant="ghost"
+              loading={pending}
+              disabled={pending || deleting || !modelPath || !name || (requiresSessionForBootstrap && !ready)}
+              onClick={() => void bootstrapStates()}
+            >
+              {t("character.avatar.generateDefaultPresets")}
+            </AsyncButton>
+            <Button disabled={pending || !modelPath} onClick={() => setEditingIndex(-1)}>
+              {t("character.avatar.newState")}
+            </Button>
+          </div>
         )}
       </div>
       <div className="asset-editor">

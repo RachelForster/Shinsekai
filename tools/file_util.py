@@ -12,8 +12,8 @@ from typing import List
 
 import yaml
 
-from config.character_config import CharacterConfig
-from config.schema import Background, Character, SELF_PERSONA_NAME, SELF_PERSONA_SPRITE_PREFIX
+from config.character_ops.legacy_config import CharacterConfig
+from config.models import Background, Character, SELF_PERSONA_NAME, SELF_PERSONA_SPRITE_PREFIX
 from core.packaging.background_package import (
     export_background_package,
     stage_background_package_import,
@@ -108,7 +108,9 @@ def import_character(input_path: str) -> list[CharacterConfig]:
     )
     try:
         imported_configs = [CharacterConfig.parse_dic(dict(raw)) for raw in staged.raw_dicts]
-        CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+        # The temp file must sit next to the target: os.replace is only atomic within one volume.
+        config_dir = Path(CHARACTERS_CONFIG_PATH).parent
+        config_dir.mkdir(parents=True, exist_ok=True)
         latest_data: list[dict] = []
         if CHARACTERS_CONFIG_PATH.exists():
             with open(CHARACTERS_CONFIG_PATH, "r", encoding="utf-8") as handle:
@@ -120,7 +122,7 @@ def import_character(input_path: str) -> list[CharacterConfig]:
             with tempfile.NamedTemporaryFile(
                 "w",
                 delete=False,
-                dir=CONFIG_DIR,
+                dir=config_dir,
                 encoding="utf-8",
                 prefix="characters-",
                 suffix=".yaml.tmp",

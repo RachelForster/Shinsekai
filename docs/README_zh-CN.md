@@ -44,7 +44,7 @@
 | 模块 | 说明 |
 |------|------|
 | **新手引导、三语与工作台** | **5 步新手向导**（API / 插件 / 角色 / 背景）快速完成初始化；支持 **简中 / English / 日本語** 界面与提示词模板；Material 3 React / Tauri 设置中心，桌面端支持 **最小化驻留托盘**、开机自启与 **定时日程语音提醒**。 |
-| **角色、关系与自设** | 创建 / 导入导出角色包（`.char`），AI 辅助生成设定、简介与翻译，也可由助手一句话自动创建角色；可视化 **人物关系图谱** 与好感度（-10 ~ 10）注入对话；内置全局 **「自设」**（按不可变 ID 识别，支持直接重命名并同步更新人设提示词）。 |
+| **角色、关系与自设** | 创建 / 导入导出角色包（`.char`），AI 辅助生成设定、简介与翻译，也可由助手一句话自动创建角色；可视化 **人物关系图谱** 与好感度（-10 ~ 10）注入对话；**「自设」** 可改名、删除，也可以像普通人物一样加锁，防止误删。新对话记住上次主控，选「无」时不自动代入自设。 |
 | **立绘、服装与动态模型** | 支持图片、MP4 / WebM 透明视频、**MMD（PMX + VPD/VMD）** 与实验性 **Live2D**；统一全身 / 半身 / 特写取景；**服装分组**（一键智能归组、手动切换 / 锁定、随剧情自动换装）；**口型同步与说话眨眼**；无过渡视频时自动淡入淡出。 |
 | **立绘智能生成** | 独立居中工作区：LLM 规划提示词与中文标签、参考图保持取景与比例（单图生成多表情立绘）、可选 **MiniMax H3** 静态选帧 / 透明动态 / 22 帧单向过渡（支持聊天记录推荐）与 ToonOut / ISNet 抠图。 |
 | **Galgame 舞台、回放与导出** | 可插拔 XML 对白协议驱动，随对话自动切换 **背景 / BGM / 独立音效与特效**，弹出 **分支选项与好感度变化**，支持全屏/宽屏对话框自适应与 **ComfyUI 现场生成 CG**；单时间线非破坏性压缩与 4 合 1 回溯级联；多选历史 **舞台剧情回放**（可选补全语音）、**复制 / 长截图 / 导出 MP4·WebM 视频 / 导出离线可游玩 VN 包**；**小图标桌宠挂件** 与 **手机扫码连接**。 |
@@ -114,7 +114,7 @@ cd Shinsekai
 
 新世界现已正式支持 **Android（`arm64-v8a`）**：
 
-- **官方 Android APK**：基于 **Tauri v2 + Chaquopy（内置 Python 3.13）** 构建，支持手机端独立运行角色对话、云端语音与视觉小说舞台，也可通过 **Iroh P2P 加密跨网远程伴聊** 或 **局域网扫码连接** 接入桌面端实例。可前往 [GitHub Releases](https://github.com/RachelForster/Shinsekai/releases) 或 [项目主页](https://rachelforster.github.io/Shinsekai/) 下载 `Shinsekai-<version>_android-arm64.apk`（本地构建步骤见 [发布流程说明](RELEASE_PROCESS_zh-CN.md#10-android-apk-%E6%9E%84%E5%BB%BA%E4%B8%8E%E5%8F%91%E5%B8%83android-releaseyml)）。
+- **官方 Android APK**：基于 **Tauri v2 + Chaquopy（内置 Python 3.13）** 构建，支持手机端独立运行角色对话、云端语音与视觉小说舞台，也可通过 **Iroh P2P 加密跨网远程伴聊** 或 **局域网扫码连接** 接入桌面端实例。可前往 [GitHub Releases](https://github.com/RachelForster/Shinsekai/releases) 或 [项目主页](https://rachelforster.github.io/Shinsekai/) 下载 `Shinsekai-<version>_android-arm64.apk`（本地构建步骤见 [发布流程说明](releases/RELEASE_PROCESS_zh-CN.md#10-android-apk-%E6%9E%84%E5%BB%BA%E4%B8%8E%E5%8F%91%E5%B8%83android-releaseyml)）。
 - **社区移植版**：也可关注由 [@Asriel-cute](https://github.com/Asriel-cute) 维护的 Kotlin / Jetpack Compose 社区移植项目 **[Asriel-cute/Shinsekai-Android](https://github.com/Asriel-cute/Shinsekai-Android)**。
 
 ### 2. 安装依赖（源码用户）
@@ -205,7 +205,7 @@ pnpm sync:version
 
 ### 4. 第一次对话
 
-1. 首次启动或老版本升级（桌面端、安卓内置 bridge 与 Standalone）时，程序会自动检测并导入内置英文示例包 `hoshina.char` 与 `observatory.bg`——包含 **「Hoshina（星奈）」**（10 张立绘 + 去噪参考语音）与场景 **「Starlight Observatory（星海观测台）」**；不会覆盖重名角色，且后续删除不会重复写入。  
+1. 首次启动或老版本升级（桌面端、安卓内置 bridge 与 Standalone）时，程序会自动检测并导入内置英文示例包 `hoshina.char` 与 `scenes.bg`——包含 **「Hoshina（星奈）」**（10 张立绘 + 去噪参考语音）与背景组 **「Default Scenes（默认背景）」**（9 张图）；不会覆盖重名角色，且后续删除不会重复写入。旧版自带且没有改动过的「Starlight Observatory」会被这组背景替换。  
 2. 在 **新手引导** 或 **API 设定** 中，可根据网络环境一键套用 **免费额度预设**（国内直连：智谱 GLM Flash / 魔搭 ModelScope / 硅基流动 SiliconFlow；国际线路：Gemini Flash / OpenRouter `:free` / Groq）并填入免费 Key，或填写任意自定义兼容端点后点击连通检测。  
 3. 在 **角色管理** 中直接编辑 **星奈**、导入更多 `.char` / `.cha` 角色包（见 [社区资源](https://rachelforster.github.io/Shinsekai/resources.html)），或打开左下角 **助手** 创建自定义角色。  
 4. 前往 **聊天管理 / 模板** 勾选角色与场景并点击 **启动聊天**，即可在舞台中发送消息、体验立绘 / 模型联动与语音演出。
@@ -231,7 +231,7 @@ Portable 整合包已预置 **Qwen3-TTS 0.6B GGUF** 本地语音克隆并默认�
 - **图形界面**：Settings → **插件**：启用/禁用、从索引发现与下载、`pip install` 依赖（与当前解释器一致）。  
 - **索引仓库**：[Shinsekai-Plugin-Registry](https://github.com/RachelForster/Shinsekai-Plugin-Registry)  
 - **脚手架**：`python -m sdk.cli create --package your_plugin_name`  
-- **设计说明**（英文）：[PLUGIN_DEVELOPER_GUIDE.md](PLUGIN_DEVELOPER_GUIDE.md)
+- **设计说明**（英文）：[PLUGIN_DEVELOPER_GUIDE.md](plugins/PLUGIN_DEVELOPER_GUIDE.md)
 
 修改清单后请 **重启应用** 以加载插件。
 
@@ -257,15 +257,16 @@ Portable 整合包已预置 **Qwen3-TTS 0.6B GGUF** 本地语音克隆并默认�
 | **绿色整合包仓库（Portable）** | [魔搭 ModelScope](https://www.modelscope.cn/models/twillzxy/shinsekai-portable) · [Hugging Face](https://huggingface.co/RachelForster/shinsekai-portable) |
 | **Android 手机版（官方 APK / 社区移植）** | [GitHub Releases](https://github.com/RachelForster/Shinsekai/releases) · [项目主页](https://rachelforster.github.io/Shinsekai/) · [Asriel-cute/Shinsekai-Android](https://github.com/Asriel-cute/Shinsekai-Android) |
 | **English README（默认主页）** | [README.md](../README.md) |
+| **文档总目录** | [README.md](README.md) |
 | **更新日志与最新版本说明** | [CHANGELOG.md](../CHANGELOG.md) · [2.8.0 Release notes](releases/2.8.0.md) |
-| **图形界面使用指南（新手）** | [GUI_USER_GUIDE_zh-CN.md](GUI_USER_GUIDE_zh-CN.md) |
-| 立绘智能生成与 MiniMax H3 接入 | [CHARACTER_SPRITE_GENERATION_zh-CN.md](CHARACTER_SPRITE_GENERATION_zh-CN.md) |
-| ComfyUI 连接指南 | [COMFYUI_SETUP_zh-CN.md](COMFYUI_SETUP_zh-CN.md) |
-| MMD 与 Live2D 接入指南 | [MMD_INTEGRATION_zh-CN.md](MMD_INTEGRATION_zh-CN.md) · [LIVE2D_INTEGRATION_zh-CN.md](LIVE2D_INTEGRATION_zh-CN.md) |
-| 聊天皮肤定义与制作指南 | [CHAT_UI_THEME_GUIDE_zh-CN.md](CHAT_UI_THEME_GUIDE_zh-CN.md) |
-| 剧情回放与导出说明 | [CHAT_REPLAY_CUJ_zh-CN.md](CHAT_REPLAY_CUJ_zh-CN.md) |
-| 桌面智能助手、托盘提醒与剧情模式 | [AGENT_APP_INTEGRATION_zh-CN.md](AGENT_APP_INTEGRATION_zh-CN.md) · [DESKTOP_TRAY_zh-CN.md](DESKTOP_TRAY_zh-CN.md) · [STORY_MODE_WORKSPACE_zh-CN.md](STORY_MODE_WORKSPACE_zh-CN.md) |
-| 插件开发者指南 | [PLUGIN_DEVELOPER_GUIDE.md](PLUGIN_DEVELOPER_GUIDE.md) |
+| **图形界面使用指南（新手）** | [guides/GUI_USER_GUIDE_zh-CN.md](guides/GUI_USER_GUIDE_zh-CN.md) |
+| 立绘智能生成与 MiniMax H3 接入 | [avatar/CHARACTER_SPRITE_GENERATION_zh-CN.md](avatar/CHARACTER_SPRITE_GENERATION_zh-CN.md) |
+| ComfyUI 连接指南 | [guides/COMFYUI_SETUP_zh-CN.md](guides/COMFYUI_SETUP_zh-CN.md) |
+| MMD 与 Live2D 接入指南 | [avatar/MMD_INTEGRATION_zh-CN.md](avatar/MMD_INTEGRATION_zh-CN.md) · [avatar/LIVE2D_INTEGRATION_zh-CN.md](avatar/LIVE2D_INTEGRATION_zh-CN.md) |
+| 聊天皮肤定义与制作指南 | [guides/CHAT_UI_THEME_GUIDE_zh-CN.md](guides/CHAT_UI_THEME_GUIDE_zh-CN.md) |
+| 剧情回放与导出说明 | [guides/CHAT_REPLAY_CUJ_zh-CN.md](guides/CHAT_REPLAY_CUJ_zh-CN.md) |
+| 桌面智能助手、托盘提醒与剧情模式 | [agent/AGENT_APP_INTEGRATION_zh-CN.md](agent/AGENT_APP_INTEGRATION_zh-CN.md) · [guides/DESKTOP_TRAY_zh-CN.md](guides/DESKTOP_TRAY_zh-CN.md) · [story/STORY_MODE_WORKSPACE_zh-CN.md](story/STORY_MODE_WORKSPACE_zh-CN.md) |
+| 插件开发者指南 | [plugins/PLUGIN_DEVELOPER_GUIDE.md](plugins/PLUGIN_DEVELOPER_GUIDE.md) |
 | 本仓库 | [github.com/RachelForster/Shinsekai](https://github.com/RachelForster/Shinsekai) |
 
 ## 社区

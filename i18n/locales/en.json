@@ -1,48 +1,29 @@
 {
   "main": {
-    "window_title": "Shinkai – Settings",
-    "title_right": "Shinkai",
-    "text_edit": "<p><b>Copyright</b><br/>© 2026 不二咲爱笑. All rights reserved.</p><p><b>Author</b><br/>不二咲爱笑</p><p><b>Acknowledgments</b><br/>UI theme based on PyDracula by Wanderson M.; thanks to the authors of open-source libraries and the community.</p>",
     "system_name": "System",
     "history_cleared": "Chat history has been cleared.",
-    "welcome_html": "<p style='line-height: 135%; letter-spacing: 2px;'>Welcome to New World. This is a starter sprite and a first line of dialog. Type a message and your character will appear.</p>",
+    "welcome_html": "<p style='line-height: 135%; letter-spacing: 2px;'>Welcome to Shinsekai. This is a starter sprite and a first line of dialog. Type a message and your character will appear.</p>",
     "option_start": "Start",
     "notify_chat": "Start chatting…",
-    "update_title": "New version available",
-    "update_available": "Current: v{local}\nLatest: v{remote}\n\nGo to the download page?",
-    "update_available_detail": "You can also check for updates anytime in Plugins → Discover → Software Update.",
     "notify_submitted": "Message sent, waiting for the LLM…",
     "notify_reroll": "Regenerating reply…",
     "notify_tool_calling": "Calling tool: {name}",
     "err_no_valid_dialog": "No valid assistant dialog to restore",
     "err_select_llm": "Please set an LLM provider in config",
-    "arg_desc": "New World desktop assistant",
+    "arg_desc": "Shinsekai desktop assistant",
     "arg_t_help": "Chat template name (data/character_templates/)",
     "arg_room_help": "Bilibili live room id (optional)",
     "print_load_template": "Loading user template: {a}",
     "print_load_history": "Loading history: {path}",
-    "print_t2i_fail": "T2I manager init failed: {e}",
-    "print_tts_fail": "TTS engine init failed (text / preset sprite audio only): {e}",
-    "print_bili_import": "Bilibili import failed: {e}",
     "print_bili_start": "Bilibili live danmaku, room: {id}",
-    "print_submitted": "Submitted: {message}",
     "print_restore_fail": "Last message restore failed: {e}",
-    "print_bg_fail": "Background / BGM update failed: {e}",
-    "print_icon_fail": "Window icon load failed: {e}"
-  },
-  "lang": {
-    "group": "Interface language",
-    "hint": "Takes effect immediately. The standalone desktop window picks this up on next launch."
+    "print_bg_fail": "Background / BGM update failed: {e}"
   },
   "dialog": {
     "option_badge": "Options"
   },
   "desktop": {
-    "input_placeholder": "Type a message…",
     "sending": "Sent. Waiting for a reply…",
-    "send": "Send",
-    "reroll": "Retry",
-    "reroll_tt": "Regenerate this reply",
     "mic_loading_model": "Loading speech recognition model…",
     "cot_busy_prefix": "Chain of thought",
     "thinking_busy_prefix": "Thinking",
@@ -51,6 +32,14 @@
     "llm_parse_empty": "LLM returned no valid response — check model format settings or retry",
     "llm_parse_remainder": "Raw output: {text}",
     "llm_parse_partial": "{n} segment(s) had format errors during streaming, some lines may be missing",
+    "notify_voice_language": "Voice language updated: {lang}",
+    "voice_lang": {
+      "auto": "Auto",
+      "en": "English",
+      "zh": "Chinese",
+      "ja": "Japanese",
+      "yue": "Cantonese"
+    },
     "renpy_parse": {
       "unclosed_brackets": "Unclosed bracket attributes `[...]` in {target}",
       "unclosed_quote": "Unclosed quoted string in {target}",
@@ -71,31 +60,11 @@
       "unrecognized_line": "Unrecognized Ren'Py DSL line: {snippet}",
       "missing_character_name": "Ren'Py `{directive}` directive is missing a character name",
       "invalid_character_name": "Invalid character name in Ren'Py `{directive}` directive"
-    },
-    "menu": {
-      "history": "Chat history",
-      "clear_history": "Clear chat history",
-      "copy_history": "Copy chat history to clipboard",
-      "voice_language": "Voice language",
-      "font_size": "Font size",
-      "volume": "Volume",
-      "theme_color": "Theme color",
-      "pin_top": "Always on Top",
-      "confirm_clear_title": "Confirm",
-      "confirm_clear_body": "Clear all chat history?",
-      "notify_font_size": "Font size set to {size}px",
-      "notify_theme_color": "Theme color updated: {color}",
-      "notify_voice_language": "Voice language updated: {lang}"
     }
   },
   "common": {
-    "yes": "Yes",
-    "no": "No",
-    "auto": "Auto",
     "cancel": "Cancel",
-    "ai_working_title": "AI in progress",
-    "ai_progress_write": "Generating character setting…",
-    "ai_progress_translate": "Translating…"
+    "ai_working_title": "AI in progress"
   },
   "tool_confirmation": {
     "confirm": "⚠️ Confirm {tool}",
@@ -171,6 +140,16 @@
     "char": {
       "output_success": "Generated successfully.",
       "default_label": "character"
+    },
+    "avatar_preset": {
+      "neutral": "Default",
+      "happy": "Happy",
+      "angry": "Angry",
+      "sad": "Sad",
+      "relaxed": "Relaxed",
+      "surprised": "Surprised",
+      "shy": "Shy",
+      "wink": "Wink"
     },
     "chat": {
       "start_timeout": "Chat session startup timed out.",
@@ -415,9 +394,9 @@
     "char": {
       "prefix_taken_self": "Sprite directory \"{prefix}\" is reserved by system character \"{self_name}\"!",
       "prefix_taken_other": "Sprite directory \"{prefix}\" is already used by character \"{owner}\"!",
-      "self_rename_forbidden": "The built-in Self character cannot be renamed!",
+      "prefix_overlaps_other": "Sprite directory \"{prefix}\" and the directory \"{other}\" of character \"{owner}\" lie inside one another. Choose another name!",
+      "prefix_holds_other": "Directory \"{prefix}\" also holds the directory \"{other}\" of character \"{owner}\". Give that character another directory first!",
       "rename_to_self_forbidden": "Cannot rename another character to \"自设\" (Self)!",
-      "self_prefix_locked": "The built-in persona's sprite directory is locked to \"__self__\" and cannot be changed!",
       "builtin_rename_forbidden": "Built-in character \"{name}\" cannot be renamed!",
       "duplicate_name": "Character name \"{name}\" already exists!",
       "select_to_delete": "Please select a character to delete!",
@@ -459,9 +438,9 @@
       "voice_type_saved": "Voice type saved",
       "voice_deleted": "Deleted voice for sprite #{index}",
       "refer_voice_wav_only": "Reference voice must be in WAV format",
-      "self_rename_validation": "Built-in Self character cannot be renamed",
       "rename_to_self_validation": "Cannot rename another character to \"自设\" (Self)",
       "self_display_name_invalid": "Invalid Self display name; please use 24 characters or fewer",
+      "deletion_locked": "This character is locked. Unlock it first.",
       "self_delete_validation": "Built-in Self character cannot be deleted",
       "builtin_delete_validation": "Built-in character \"{name}\" cannot be deleted",
       "prefix_dir_exists": "Target asset directory \"{path}\" already exists and is not empty; cannot rename directory to \"{prefix}\"",

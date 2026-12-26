@@ -159,6 +159,14 @@ fn install_runtime_deps_is_supported_for_ready_runtime_candidate() {
     ));
 }
 
+#[test]
+fn runtime_requirements_without_manifest_reject_python_314_fallback() {
+    let missing_root = unique_temp_dir("no-manifest-root");
+    let requirements =
+        manifest::runtime_requirements(&missing_root, None, manifest::DEFAULT_PROFILE);
+    assert_eq!(requirements.python.as_deref(), Some(">=3.10,<3.14"));
+}
+
 fn runtime_scan_view_with_ready_candidate(id: &str, python: &Path) -> RuntimeScanView {
     RuntimeScanView {
         selected_candidate_id: Some(id.to_string()),

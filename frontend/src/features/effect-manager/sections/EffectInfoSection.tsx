@@ -5,6 +5,7 @@ import { DEFAULT_CHARACTER_COLOR } from "../../../shared/constants";
 import { useI18n } from "../../../shared/i18n";
 import {
   Button,
+  definePageSection,
   handleIdentityKeyDown,
   InlineIdentityConfirm,
   TextInput,
@@ -91,3 +92,10 @@ export function EffectInfoSection({ ctx, id }: PageSectionProps<EffectPageContex
     </section>
   );
 }
+
+export const pageSection = definePageSection<EffectPageContext>({
+  Component: EffectInfoSection,
+  id: "effect-info",
+  navLabelKey: "effect.section.info",
+  order: 10,
+});

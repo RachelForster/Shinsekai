@@ -14,7 +14,7 @@ import pytest
 
 from application.perception import server_launcher
 from application.perception.coordinator import PerceptionCoordinator
-from config.perception import default_perception_python_path
+from config.providers.perception import default_perception_python_path
 from core.perception.models import PerceptionDigestResult, ReflexDecision
 from tools import perception_server_io
 

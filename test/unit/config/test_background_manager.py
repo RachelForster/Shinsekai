@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
-from config.background_manager import BackgroundManager
-from config.schema import Background
+from config.background_ops.manager import BackgroundManager
+from config.models import Background
 
 
 class FakeConfigManager:
@@ -25,7 +25,7 @@ def build_manager(backgrounds):
 def test_upload_mixed_image_and_mp4_backgrounds_preserves_bytes_and_tag_order(tmp_path, monkeypatch):
     from pathlib import Path
 
-    monkeypatch.setattr("config.background_manager.BACKGROUND_UPLOAD_DIR", str(tmp_path / "uploaded"))
+    monkeypatch.setattr("config.background_ops.manager.BACKGROUND_UPLOAD_DIR", str(tmp_path / "uploaded"))
     sources = []
     for name in ("day.png", "rain.mp4", "night.gif"):
         source = tmp_path / name
@@ -79,7 +79,7 @@ def test_add_background_creates_when_edit_target_is_missing():
 
 
 def test_background_creation_allocates_unique_prefixes_and_protects_shared_legacy_dirs(tmp_path):
-    from config.schema import Sprite
+    from config.models import Sprite
 
     manager = build_manager([])
     first, _, _ = manager.save_background_patch({"name": "樱花教室", "sprite_prefix": "temp"})

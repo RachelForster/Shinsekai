@@ -34,7 +34,7 @@ from application.runtime.dependencies import (
     perception_dependency_issues,
     perception_gguf_dependency_issues,
 )
-from config.perception import DEFAULT_PERCEPTION_MODEL
+from config.providers.perception import DEFAULT_PERCEPTION_MODEL
 from core.model_assets.service import (
     ModelAssetSpec,
     find_cached_huggingface_snapshot,

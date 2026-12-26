@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ingestPerception } from "../../../entities/perception/repository";
+import { PERCEPTION_DEFAULTS } from "../../../shared/config/perceptionDefaults";
 import type { MessageKey } from "../../../shared/i18n";
 import {
   encodeVideoFrameJpeg,
@@ -32,8 +33,8 @@ export interface UseVideoCallCaptureOptions {
 export function useVideoCallCapture({
   captureIntervalSec = 0.8,
   captureRequestSeq,
-  diffThreshold = 0.035,
-  frameMaxSide = 512,
+  diffThreshold = PERCEPTION_DEFAULTS.diffThreshold,
+  frameMaxSide = PERCEPTION_DEFAULTS.frameMaxSide,
   onError,
   onFrameError,
   onStarted,
@@ -171,7 +172,7 @@ export function useVideoCallCapture({
   );
 
   const captureOnce = useCallback(
-    async (force = false) => {
+    async (force = false, forUserQuery = false) => {
       if (!activeRef.current || !cameraEnabledRef.current || pendingRequestRef.current || switchingRef.current) {
         return;
       }
@@ -189,6 +190,7 @@ export function useVideoCallCapture({
       const { diffThreshold: rawDiffThreshold, frameMaxSide: maxSide } = configRef.current;
       const threshold = Math.max(0, Math.min(0.5, Number(rawDiffThreshold) || 0));
       const change = lastFrame ? maxRegionLumaDiff(lastFrame.luma, sampled.luma) : 1;
+      const frameDiff = Number.isFinite(change) ? Math.max(0, Math.min(1, change)) : undefined;
       if (!force && lastFrame && now - lastFrame.sentAt < MAX_UNCHANGED_FRAME_INTERVAL_MS && change < threshold) {
         return;
       }
@@ -211,6 +213,8 @@ export function useVideoCallCapture({
         try {
           const result = await ingestPerception({
             capturedAtMs: Date.now(),
+            ...(forUserQuery ? { forUserQuery: true } : {}),
+            ...(frameDiff !== undefined ? { frameDiff } : {}),
             height: encoded.height,
             imageBase64: encoded.imageBase64,
             mimeType: "image/jpeg",
@@ -428,7 +432,7 @@ export function useVideoCallCapture({
   useEffect(() => {
     if (active && captureRequestSeq != null && captureRequestSeq !== observedRequestSeqRef.current) {
       observedRequestSeqRef.current = captureRequestSeq;
-      void captureOnce(true);
+      void captureOnce(true, true);
     } else {
       observedRequestSeqRef.current = captureRequestSeq;
     }

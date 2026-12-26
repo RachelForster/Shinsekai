@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from config.schema import (
+from config.models import (
     SELF_PERSONA_NAME,
     find_self_persona,
     is_self_persona,
@@ -56,6 +56,8 @@ def resolve_player_display_name(config, player_name: str, user_display_name: str
             return cleaned_player
 
     explicit = sanitize_user_display_name(user_display_name)
+    if not cleaned_player:
+        return explicit
     if explicit:
         return explicit
 

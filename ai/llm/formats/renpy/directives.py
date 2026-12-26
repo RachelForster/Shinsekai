@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import re
 
+from core.messaging.outfit_cue import CHARACTER_KEYS, OUTFIT_KEYS, first_value
 from core.messaging.stage_effects import (
     normalize_character_motion,
     normalize_scene_transition,
 )
+from core.messaging.stage_notes import clean_note
 from sdk.messages import LLMDialogMessage
 
 from .errors import RenpyParseError, renpy_error
@@ -21,6 +23,10 @@ from .lexer import (
     unquote_dsl_string,
 )
 
+OUTFIT_CUE_RE = re.compile(
+    r"^\$?\s*(?:switch_outfit|change_outfit|set_outfit|outfit)(?=[\s\[:=(]|$)(.*)$", re.IGNORECASE
+)
+"""A statement of its own such as ``switch_outfit "…"`` (see ``core.messaging.outfit_cue``)."""
 AT_MOTION_RE = re.compile(r"^at\s+([a-zA-Z0-9_-]+)(?=\s|$)", re.IGNORECASE)
 NUMERIC_OR_ID_RE = re.compile(r"^(?:-1|[0-9]+|[a-zA-Z0-9_.-]+)$")
 
@@ -33,6 +39,33 @@ def strip_leading_bracket_attrs(text: str) -> tuple[dict[str, str], str, bool]:
     if end == -1:
         return {}, trimmed, False
     return parse_bracket_attrs(trimmed[1:end]), trimmed[end + 1 :].strip(), True
+
+
+def parse_outfit_cue(rest: str) -> tuple[str, str]:
+    """``(outfit, character)`` named after an outfit statement's keyword.
+
+    Reads ``"居家毛衣"``, ``Ruri "居家毛衣"``, ``: 居家毛衣``, ``= "居家毛衣"``,
+    ``("居家毛衣")`` and attributes such as ``[char=Ruri, name="居家毛衣"]``.
+    A name without quotes is read whole, so it is never split into a character.
+    """
+    text = rest.strip().lstrip(":=").strip()
+    if text.startswith("(") and text.endswith(")"):
+        text = text[1:-1].strip()
+    attrs: dict[str, str] = {}
+    while text.startswith("["):
+        more, text, ok = strip_leading_bracket_attrs(text)
+        if not ok:
+            return "", ""
+        attrs.update(more)
+    if "=" in text and text[:1] not in ('"', "'"):
+        attrs.update(parse_bracket_attrs(text))
+        text = ""
+    outfit, character = first_value(attrs, OUTFIT_KEYS), first_value(attrs, CHARACTER_KEYS)
+    quote = min((i for i in (text.find('"'), text.find("'")) if i >= 0), default=-1)
+    if quote >= 0:
+        value, _, _ = read_quoted_literal(text, quote)
+        return outfit or value.strip(), character or text[:quote].strip()
+    return outfit or text, character
 
 
 def parse_menu_option_item(raw: str) -> str:
@@ -255,6 +288,12 @@ def parse_narr_directive(
             speech=speech,
             translate=translate,
             effect=(attrs.get("effect") or "").strip(),
+            voice_instruct=(
+                attrs.get("voice_instruct")
+                or attrs.get("voice_instruction")
+                or attrs.get("instruct")
+                or ""
+            ).strip(),
         ),
         None,
     )
@@ -340,6 +379,13 @@ def parse_say_line(
             effect=effect,
             outfit=(attrs.get("outfit") or "").strip(),
             motion=normalize_character_motion(attrs.get("motion")),
+            stage_note=clean_note(attrs.get("act")),
+            voice_instruct=(
+                attrs.get("voice_instruct")
+                or attrs.get("voice_instruction")
+                or attrs.get("instruct")
+                or ""
+            ).strip(),
             **extra_fields,
         ),
         None,

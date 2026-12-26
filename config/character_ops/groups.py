@@ -7,14 +7,14 @@ from typing import Any, Optional
 
 from config.character_ops.profile import resolve_mutable_character
 from config.character_ops.target import CharacterPersistenceTarget, _with_character_lock
-from config.schema import Character, DEFAULT_SPRITE_GROUP
-from i18n import tr
-from config.sprite_groups import (
+from config.models import Character, DEFAULT_SPRITE_GROUP
+from config.sprites.groups import (
     normalize_sprite_group,
     normalize_sprite_group_list,
     set_sprite_group_value,
     sprite_group_of,
 )
+from i18n import tr
 
 
 @_with_character_lock

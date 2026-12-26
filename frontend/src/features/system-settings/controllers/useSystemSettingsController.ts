@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 
@@ -29,6 +29,48 @@ import {
   type SystemSettingsPageContext,
 } from "../systemSettingsContext";
 
+function areConfigValuesEqual(left: unknown, right: unknown): boolean {
+  if (Object.is(left, right)) {
+    return true;
+  }
+  if (typeof left !== typeof right || left === null || right === null) {
+    return false;
+  }
+  if (Array.isArray(left) || Array.isArray(right)) {
+    if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) {
+      return false;
+    }
+    return left.every((item, index) => areConfigValuesEqual(item, right[index]));
+  }
+  if (typeof left === "object" && typeof right === "object") {
+    const leftRecord = left as Record<string, unknown>;
+    const rightRecord = right as Record<string, unknown>;
+    const keys = new Set([...Object.keys(leftRecord), ...Object.keys(rightRecord)]);
+    for (const key of keys) {
+      if (!areConfigValuesEqual(leftRecord[key], rightRecord[key])) {
+        return false;
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
+function hasNonRemoteAccessDiff(left: SystemConfig, right: SystemConfig): boolean {
+  const leftRecord = left as unknown as Record<string, unknown>;
+  const rightRecord = right as unknown as Record<string, unknown>;
+  const keys = new Set([...Object.keys(leftRecord), ...Object.keys(rightRecord)]);
+  for (const key of keys) {
+    if (key === "remote_access" || key === "chat_ui_runtime_mode") {
+      continue;
+    }
+    if (!areConfigValuesEqual(leftRecord[key], rightRecord[key])) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function useSystemSettingsController() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -41,6 +83,9 @@ export function useSystemSettingsController() {
   const { data, isLoading } = configQuery;
   const [draft, setDraft] = useState<SystemConfig | null>(null);
   const [errors, setErrors] = useState<SchemaErrorMap<SystemConfig>>({});
+  const draftRef = useRef<SystemConfig | null>(null);
+  draftRef.current = draft;
+  const lastSyncedServerConfigRef = useRef<SystemConfig | null>(null);
 
   const showCrossPlatformCard = canConnectRemotePc();
 
@@ -58,13 +103,29 @@ export function useSystemSettingsController() {
     "";
 
   useEffect(() => {
-    if (data?.system_config) {
-      setDraft({ ...data.system_config, chat_ui_runtime_mode: "react" });
-      setErrors({});
-      applyThemeColor(data.system_config.theme_color);
-      if (["zh_CN", "en", "ja"].includes(data.system_config.ui_language)) {
-        dispatch({ language: data.system_config.ui_language as "zh_CN" | "en" | "ja", type: "setLanguage" });
-      }
+    if (!data?.system_config) {
+      return;
+    }
+    const incoming: SystemConfig = { ...data.system_config, chat_ui_runtime_mode: "react" };
+    const currentDraft = draftRef.current;
+    const prevServer = lastSyncedServerConfigRef.current;
+    lastSyncedServerConfigRef.current = incoming;
+
+    // P2P pairing writes only `remote_access` into the shared config cache; preserve unsaved settings edits.
+    const remoteOnlyServerUpdate = Boolean(prevServer && !hasNonRemoteAccessDiff(prevServer, incoming));
+    const hasLocalNonRemoteEdits = Boolean(
+      currentDraft && prevServer && hasNonRemoteAccessDiff(currentDraft, prevServer),
+    );
+    if (currentDraft && (remoteOnlyServerUpdate || hasLocalNonRemoteEdits)) {
+      setDraft((current) => (current ? { ...current, remote_access: incoming.remote_access } : incoming));
+      return;
+    }
+
+    setDraft(incoming);
+    setErrors({});
+    applyThemeColor(incoming.theme_color);
+    if (["zh_CN", "en", "ja"].includes(incoming.ui_language)) {
+      dispatch({ language: incoming.ui_language as "zh_CN" | "en" | "ja", type: "setLanguage" });
     }
   }, [data?.system_config, dispatch]);
 
@@ -96,7 +157,7 @@ export function useSystemSettingsController() {
           }
         }
       }
-      return { ...saved, chat_ui_theme_id: themeId };
+      return { ...saved, chat_ui_runtime_mode: "react" as const, chat_ui_theme_id: themeId };
     },
     onError(error) {
       showToast({
@@ -106,6 +167,9 @@ export function useSystemSettingsController() {
       });
     },
     onSuccess(saved) {
+      lastSyncedServerConfigRef.current = saved;
+      setDraft(saved);
+      setErrors({});
       queryClient.invalidateQueries({ queryKey: configQueryKey });
       applyThemeColor(saved.theme_color);
       if (["zh_CN", "en", "ja"].includes(saved.ui_language)) {

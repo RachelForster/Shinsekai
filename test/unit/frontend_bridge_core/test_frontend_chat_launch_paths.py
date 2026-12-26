@@ -574,7 +574,7 @@ def test_launch_chat_preserves_self_persona_in_cast_and_initial_sprite(
     monkeypatch,
 ):
     from application.chat.conversation_library import list_conversations
-    from config.schema import SELF_PERSONA_NAME
+    from config.models import SELF_PERSONA_NAME
     from frontend_bridge_core.chat_session import launch_chat
 
     project_root = tmp_path / "project"
@@ -661,7 +661,7 @@ def test_launch_chat_strips_legacy_self_persona_prohibition_when_explicitly_cast
     player_character,
 ):
     from ai.llm.template.dialog.sections.player import format_self_persona_prompt
-    from config.schema import SELF_PERSONA_NAME
+    from config.models import SELF_PERSONA_NAME
     from frontend_bridge_core.chat_session import launch_chat
 
     project_root = tmp_path / "project"

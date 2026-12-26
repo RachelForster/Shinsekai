@@ -1,4 +1,4 @@
-import type { Dispatch, MutableRefObject, SetStateAction } from "react";
+import { useCallback, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { useMutation, type QueryClient } from "@tanstack/react-query";
 
 import {
@@ -11,7 +11,7 @@ import {
 import type { Background } from "../../../entities/config/types";
 import { useI18n } from "../../../shared/i18n";
 import { formatPlatformError } from "../../../shared/platform/errors";
-import { useToast } from "../../../shared/ui";
+import { runBatchSequence, useToast } from "../../../shared/ui";
 import { upsertCatalogBackground } from "../backgroundUtils";
 
 interface UseBackgroundCatalogMutationsOptions {
@@ -23,6 +23,7 @@ interface UseBackgroundCatalogMutationsOptions {
   flushAutoSaveRef: MutableRefObject<() => Promise<void>>;
   isCreatingRef: MutableRefObject<boolean>;
   queryClient: QueryClient;
+  restoreAutoSaveRef: MutableRefObject<(targetKey?: string) => void>;
   setDraft: Dispatch<SetStateAction<Background>>;
   setDraftSourceName: Dispatch<SetStateAction<string>>;
   setIsCreating: Dispatch<SetStateAction<boolean>>;
@@ -42,6 +43,7 @@ export function useBackgroundCatalogMutations({
   flushAutoSaveRef,
   isCreatingRef,
   queryClient,
+  restoreAutoSaveRef,
   setDraft,
   setDraftSourceName,
   setIsCreating,
@@ -53,6 +55,10 @@ export function useBackgroundCatalogMutations({
 }: UseBackgroundCatalogMutationsOptions) {
   const { showToast } = useToast();
   const { t } = useI18n();
+  const identityInFlightRef = useRef<Promise<{ id?: string; name: string; originalName: string } | undefined> | null>(
+    null,
+  );
+  const batchDeleteInFlightRef = useRef<Promise<unknown> | null>(null);
 
   const saveMutation = useMutation({
     mutationFn: ({ background, originalName }: { background: Background; originalName?: string }) =>
@@ -106,8 +112,29 @@ export function useBackgroundCatalogMutations({
       originalName: string;
       sourceKey: string;
     }) => {
+      if (batchDeleteInFlightRef.current) {
+        await batchDeleteInFlightRef.current.catch(() => undefined);
+      }
+      if (
+        deletedBackgroundKeysRef.current.has(sourceKey) ||
+        deletedBackgroundKeysRef.current.has(`name:${originalName}`)
+      ) {
+        return background;
+      }
       await discardAutoSaveRef.current(sourceKey);
-      return saveBackground(background, originalName);
+      const request = saveBackground(background, originalName);
+      const tracked = request.then(
+        (saved) => ({ id: saved.id, name: saved.name, originalName }),
+        () => undefined,
+      );
+      identityInFlightRef.current = tracked;
+      try {
+        return await request;
+      } finally {
+        if (identityInFlightRef.current === tracked) {
+          identityInFlightRef.current = null;
+        }
+      }
     },
     onError(error) {
       showToast({
@@ -166,10 +193,12 @@ export function useBackgroundCatalogMutations({
     },
     onError(error, deletedName) {
       const target = data.find((item) => item.name === deletedName);
+      const targetKey = target ? target.id || `name:${target.name}` : `name:${deletedName}`;
       if (target?.id) {
         deletedBackgroundKeysRef.current.delete(target.id);
       }
       deletedBackgroundKeysRef.current.delete(`name:${deletedName}`);
+      restoreAutoSaveRef.current(targetKey);
       showToast({
         kind: "error",
         message: error instanceof Error ? error.message : t("background.error.deleteFallback"),
@@ -224,7 +253,106 @@ export function useBackgroundCatalogMutations({
     },
   });
 
+  const batchDeleteBackgrounds = useCallback(
+    async (targets: Background[]): Promise<string[]> => {
+      if (targets.length === 0) {
+        return [];
+      }
+      const identityResult = identityInFlightRef.current
+        ? await identityInFlightRef.current.catch(() => undefined)
+        : undefined;
+      const runBatch = async () => {
+        const latestCatalog = queryClient.getQueryData<Background[]>(backgroundsQueryKey) ?? [];
+        const deletedNames = new Set<string>();
+        const { failed, succeeded } = await runBatchSequence(targets, async (target) => {
+          const renamedMatch =
+            identityResult &&
+            ((target.id && identityResult.id === target.id) || identityResult.originalName === target.name);
+          const latest = target.id ? latestCatalog.find((item) => item.id === target.id) : undefined;
+          const deleteName = (renamedMatch ? identityResult.name : undefined) ?? latest?.name ?? target.name;
+          const targetKey = target.id || `name:${deleteName}`;
+          deletedBackgroundKeysRef.current.add(targetKey);
+          deletedBackgroundKeysRef.current.add(`name:${target.name}`);
+          deletedBackgroundKeysRef.current.add(`name:${deleteName}`);
+          await cancelAutoSaveRef.current(targetKey);
+          try {
+            await deleteBackground(deleteName);
+            deletedNames.add(target.name);
+            deletedNames.add(deleteName);
+          } catch (error) {
+            if (target.id) {
+              deletedBackgroundKeysRef.current.delete(target.id);
+            }
+            deletedBackgroundKeysRef.current.delete(`name:${target.name}`);
+            deletedBackgroundKeysRef.current.delete(`name:${deleteName}`);
+            restoreAutoSaveRef.current(targetKey);
+            throw error;
+          }
+        });
+        if (succeeded.length > 0) {
+          setSelectedName((current) => (deletedNames.has(current) ? "" : current));
+          void queryClient.invalidateQueries({ queryKey: backgroundsQueryKey });
+        }
+        if (failed.length === 0) {
+          showToast({ kind: "success", title: t("common.batchDeleteComplete", { count: succeeded.length }) });
+        } else if (succeeded.length === 0) {
+          const firstError = failed[0]?.error;
+          showToast({
+            kind: "error",
+            message: firstError instanceof Error ? firstError.message : t("background.error.deleteFallback"),
+            title: t("common.deleteFailed"),
+          });
+        } else {
+          showToast({
+            kind: "error",
+            message: t("common.batchDeletePartial", { failed: failed.length, succeeded: succeeded.length }),
+            title: t("common.deleteFailed"),
+          });
+        }
+        return succeeded.map((item) => item.id || `name:${item.name}`);
+      };
+      const batchPromise = runBatch();
+      batchDeleteInFlightRef.current = batchPromise;
+      try {
+        return await batchPromise;
+      } finally {
+        if (batchDeleteInFlightRef.current === batchPromise) {
+          batchDeleteInFlightRef.current = null;
+        }
+      }
+    },
+    [cancelAutoSaveRef, deletedBackgroundKeysRef, queryClient, restoreAutoSaveRef, setSelectedName, showToast, t],
+  );
+
+  const batchExportBackgrounds = useCallback(
+    async (targets: Background[]): Promise<void> => {
+      if (targets.length === 0) {
+        return;
+      }
+      const { failed, succeeded } = await runBatchSequence(targets, (target) => exportBackground(target.name));
+      if (failed.length === 0) {
+        showToast({ kind: "success", title: t("common.batchExportComplete", { count: succeeded.length }) });
+      } else if (succeeded.length === 0) {
+        const firstError = failed[0]?.error;
+        showToast({
+          kind: "error",
+          message: firstError instanceof Error ? firstError.message : t("background.error.exportFallback"),
+          title: t("common.exportFailed"),
+        });
+      } else {
+        showToast({
+          kind: "error",
+          message: t("common.batchExportPartial", { failed: failed.length, succeeded: succeeded.length }),
+          title: t("common.exportFailed"),
+        });
+      }
+    },
+    [showToast, t],
+  );
+
   return {
+    batchDeleteBackgrounds,
+    batchExportBackgrounds,
     deleteMutation,
     exportMutation,
     identityMutation,

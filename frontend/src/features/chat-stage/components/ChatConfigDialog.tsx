@@ -16,7 +16,9 @@ import type {
 } from "../runtimeConfig";
 import { ChatStageModal } from "./ChatStageModal";
 import { ChatConfigAppearanceSections } from "./chat-config/ChatConfigAppearanceSections";
+import { ChatConfigFloatingSection } from "./chat-config/ChatConfigFloatingSection";
 import { ChatConfigLayoutSpriteSections } from "./chat-config/ChatConfigLayoutSpriteSections";
+import { ChatConfigResetSection } from "./chat-config/ChatConfigResetSection";
 import { ChatConfigTypographySection } from "./chat-config/ChatConfigTypographySection";
 
 export function ChatConfigDialog({
@@ -50,6 +52,7 @@ export function ChatConfigDialog({
   onDialogWidthPctChange,
   onImmersiveModeChange,
   onMiniInputShortcutChange,
+  onResetAll,
   onResetThemeAppearance,
   onOpenPluginPage,
   onSpriteOffsetXChange,
@@ -104,6 +107,7 @@ export function ChatConfigDialog({
   onDialogWidthPctChange: (value: number | null) => void;
   onImmersiveModeChange: (value: boolean) => void;
   onMiniInputShortcutChange?: (value: string) => void;
+  onResetAll: () => () => void;
   onResetThemeAppearance: () => void;
   onOpenPluginPage: (target: PluginPageTarget) => void;
   onSpriteOffsetXChange: (value: number) => void;
@@ -159,6 +163,7 @@ export function ChatConfigDialog({
       backdropClassName="chat-config-backdrop"
       closeLabel={t("common.close")}
       dialogClassName="chat-config-dialog"
+      floating
       dialogId="chat-stage-dialog-config"
       labelledBy={titleId}
       onClose={onClose}
@@ -166,6 +171,7 @@ export function ChatConfigDialog({
       title={t("chat.toolbar.config")}
     >
       <div className="chat-stage-modal__body chat-config-dialog__body">
+        <ChatConfigResetSection onResetAll={onResetAll} />
         <ChatConfigAppearanceSections
           alwaysOnTop={alwaysOnTop}
           autoHideInput={autoHideInput}
@@ -193,6 +199,7 @@ export function ChatConfigDialog({
           voiceLanguage={voiceLanguage}
           windowControlsAvailable={windowControlsAvailable}
         />
+        <ChatConfigFloatingSection />
         <ChatConfigTypographySection
           dialogText={dialogText}
           effectiveDialogText={effectiveDialogText}

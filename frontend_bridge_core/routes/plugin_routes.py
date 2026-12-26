@@ -19,7 +19,7 @@ from application.plugins.update_application import (
     list_plugin_repository_tags,
     update_application,
 )
-from application.runtime.state import plugin_load_snapshot
+from application.runtime.state import plugin_load_snapshot, wait_for_plugin_load
 from application.runtime.tasks import _is_running_task
 from frontend_bridge_core.plugin_publisher import (
     _build_plugin_submission_issue_url,
@@ -85,6 +85,7 @@ def inject_bridge_token(state, detail: dict) -> dict:
 
 
 def _list_session_behaviors(request: ApiRequest) -> JsonResponse:
+    wait_for_plugin_load(request.state)
     behaviors = _enrich_session_behavior_setup_urls(
         request.state,
         list_session_behavior_contributions(),
@@ -93,11 +94,13 @@ def _list_session_behaviors(request: ApiRequest) -> JsonResponse:
 
 
 def _list_sidebar_pages(request: ApiRequest) -> JsonResponse:
+    wait_for_plugin_load(request.state)
     pages = inject_scoped_plugin_token_urls(request.state, _sidebar_page_payloads())
     return JsonResponse({"pages": pages})
 
 
 def _list_page_sections(request: ApiRequest) -> JsonResponse:
+    wait_for_plugin_load(request.state)
     page = str((request.query.get("page") or [""])[0] or "").strip() or None
     entity_type = str((request.query.get("entityType") or [""])[0] or "").strip()
     entity_id = str((request.query.get("entityId") or [""])[0] or "").strip()
@@ -137,7 +140,8 @@ def _list_plugins(request: ApiRequest) -> JsonResponse:
     return JsonResponse(rows)
 
 
-def _list_chat_ui_contributions(_request: ApiRequest) -> JsonResponse:
+def _list_chat_ui_contributions(request: ApiRequest) -> JsonResponse:
+    wait_for_plugin_load(request.state)
     return JsonResponse(_frontend_chat_ui_contribution_payloads())
 
 
@@ -146,6 +150,7 @@ def _plugin_status(request: ApiRequest) -> JsonResponse:
 
 
 def _plugin_ui(request: ApiRequest) -> JsonResponse:
+    wait_for_plugin_load(request.state)
     detail = _plugin_ui_detail(request.params["plugin_id"])
     return JsonResponse(inject_bridge_token(request.state, detail))
 

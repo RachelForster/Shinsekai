@@ -197,9 +197,10 @@ describe("workspace plugin SDK UI extensions", () => {
     );
 
     fireEvent.click(await screen.findByRole("button", { name: "Open Board" }));
-    expect(await screen.findByRole("heading", { name: "Werewolf Lobby" })).toBeInTheDocument();
-    const standaloneFrame = screen.getByTitle("Werewolf Lobby");
+    const standaloneFrame = await screen.findByTitle("Werewolf Lobby");
     expect(standaloneFrame.tagName).toBe("IFRAME");
+    expect(screen.queryByRole("heading", { name: "Werewolf Lobby" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Back to Plugins" })).not.toBeInTheDocument();
     expect(screen.getByRole("status", { name: "Loading plugin page…" })).toHaveAttribute(
       "data-skeleton-loader",
       "page",

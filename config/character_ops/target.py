@@ -8,7 +8,7 @@ from functools import wraps
 from threading import RLock
 from typing import Any, Protocol, TypeVar, runtime_checkable
 
-from config.schema import Character, SELF_PERSONA_NAME
+from config.models import Character, SELF_PERSONA_NAME
 
 _F = TypeVar("_F", bound=Callable[..., Any])
 
@@ -128,6 +128,12 @@ class ConfigManagerCharacterTarget:
         if callable(ensure_fn):
             return self._remember(ensure_fn())  # type: ignore[return-value]
         return self._remember(self._cm.get_character_by_name(SELF_PERSONA_NAME))  # type: ignore[return-value]
+
+    def restore_self_persona(self) -> Character:
+        restore = getattr(self._row_backend(), "restore_self_persona", None)
+        if callable(restore):
+            return self._remember(restore())  # type: ignore[return-value]
+        return self.ensure_self_persona()
 
     def _find_list_entry(self, chars: list[Character], character: Character) -> Character | None:
         target_id = getattr(character, "id", None)

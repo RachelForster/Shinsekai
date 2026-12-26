@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { useInitialPlayer } from "./playerPreference";
 
 import type { DialogFormatOption, DialogOutputFormatId, TemplateSummary } from "../../../entities/template/repository";
 import { TRANSPARENT_BACKGROUND_NAME } from "../../../shared/constants";
@@ -37,6 +38,7 @@ export function useTemplateSessionState({
     backgrounds,
     backgroundsLoaded,
     backgroundsPending,
+    catalogsReady,
     characters,
     dialogFormats,
     dialogFormatsLoaded,
@@ -114,14 +116,18 @@ export function useTemplateSessionState({
   const lastAutoScenarioRef = useRef("");
   const suppressNextAutoGenerateRef = useRef(false);
   const deferredLaunchRef = useRef<boolean | null>(null);
+  const systemManuallyEditedRef = useRef(systemManuallyEdited);
+  systemManuallyEditedRef.current = systemManuallyEdited;
 
   // Keep mem0 validation active on restore even before opening SystemPromptDialog.
-  useSemanticMediaController({
+  const semanticMedia = useSemanticMediaController({
     checked: mediaSelectionMode === "semantic",
     onChange: (enabled) => {
       const mode: MediaSelectionMode = enabled ? "semantic" : "indexed";
       setMediaSelectionMode(mode);
-      setDraft((current) => ({ ...current, mediaSelectionMode: mode }));
+      if (!enabled || systemManuallyEditedRef.current) {
+        setDraft((current) => ({ ...current, mediaSelectionMode: mode }));
+      }
     },
   });
 
@@ -266,6 +272,20 @@ export function useTemplateSessionState({
     voiceLanguage,
   });
 
+  useInitialPlayer({
+    ready: sessionRestored && !templatesPending,
+    enabled:
+      !conversationId &&
+      sessionBehavior.setup.characterConstraints.allowPlayerCharacter &&
+      (createOnly || (!launchSession && !selected?.playerCharacter)),
+    characters,
+    player: playerCharacter,
+    selected: selectedCharacters,
+    setPlayer: setPlayerCharacter,
+    setSelected: setSelectedCharacters,
+    setSpeech: setReadPlayerSpeech,
+  });
+
   const updateDraft = (patch: Partial<TemplateSummary>) => {
     setDraft((current) => {
       const next = { ...current, ...patch };
@@ -307,6 +327,7 @@ export function useTemplateSessionState({
     ...draft,
     appliedPresets: appliedPresetsSnapshot,
     baseScenario,
+    mediaSelectionMode,
     outputFormat,
     scenario: composedScenario,
     selectedPresetIds: effectiveSelectedPresetIds,
@@ -343,6 +364,7 @@ export function useTemplateSessionState({
     baseScenario,
     behaviorConfig: sessionBehavior.behaviorConfig,
     behaviorId: sessionBehavior.behaviorId,
+    catalogsReady,
     characterByName,
     characterDialogError,
     characterDialogOpen,
@@ -358,6 +380,7 @@ export function useTemplateSessionState({
     effectiveSelectedPresetIds,
     effectiveSummaryDraft,
     effects,
+    enableSemanticMedia: semanticMedia.enable,
     failedQuery,
     fullSystemSyncKey,
     historyPath,
@@ -401,6 +424,7 @@ export function useTemplateSessionState({
     selectedEffectNames,
     selectedEffects,
     selectedId,
+    semanticMediaPending: semanticMedia.pending,
     sessionBehaviors: sessionBehavior.sessionBehaviors,
     sessionDraftActive,
     sessionRestored,

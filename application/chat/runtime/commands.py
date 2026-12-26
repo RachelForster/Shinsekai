@@ -12,6 +12,7 @@ from application.chat.history.state import (
     pop_last_assistant_turn_payload,
     revert_chat_history,
 )
+from application.chat.runtime.history_edit_guard import HistoryEditGuards, guarded_history_edit
 from application.runtime.context import try_get_app_runtime
 from core.chat_history.storage import (
     chat_history_active_path,
@@ -100,11 +101,15 @@ class ChatCommandDispatcher:
         replay: Any = None,
         capability_commands: Mapping[str, Callable[[object], None]] | None = None,
         on_history_mutated: Callable[[str], None] | None = None,
+        asr_pause: Any = None,
     ) -> None:
         self.bindings = bindings
         self.config = config
         self.llm_manager = llm_manager
         self.runtime_asr = runtime_asr
+        # Submitted input keeps recognition paused until the turn it starts ends (AsrTurnPause).
+        self._hold_asr_for_input = getattr(asr_pause, "hold_input", None) or (lambda: runtime_asr.pause_for_turn())
+        self._drop_asr_input = getattr(asr_pause, "drop_input", None) or (lambda: None)
         self.chat_turn_service = chat_turn_service
         self.chat_history = chat_history
         self.last_user_message = last_user_message
@@ -118,6 +123,7 @@ class ChatCommandDispatcher:
             [on_history_mutated] if callable(on_history_mutated) else []
         )
         self._free_text_guards: list[Callable[[], None]] = []
+        self.history_edit_guards = HistoryEditGuards()  # entered around revert and clear
         self._user_input_interceptors: list[
             Callable[[str, list[dict[str, Any]]], tuple[bool, str | None]]
         ] = []
@@ -226,7 +232,7 @@ class ChatCommandDispatcher:
         for interceptor in tuple(self._user_input_interceptors):
             handled, next_text = interceptor(text, list(attachments))
             if handled:
-                self.runtime_asr.pause_for_turn()
+                self._hold_asr_for_input()
                 return True, text
             if next_text is not None:
                 text = str(next_text)
@@ -250,11 +256,10 @@ class ChatCommandDispatcher:
             return
 
         self._ensure_free_text_allowed()
-        self.runtime_asr.pause_for_turn()
-        if has_attachment_list or attachments:
-            self.bindings.submit_text(text, attachments=attachments, notify_key=None)
-            return
-        self.bindings.submit_text(text, notify_key=None)
+        self._hold_asr_for_input()
+        extra = {"attachments": attachments} if has_attachment_list or attachments else {}
+        if self.bindings.submit_text(text, **extra, notify_key=None) is False:
+            self._drop_asr_input()
 
     def _submit_option(self, payload: object) -> None:
         if isinstance(payload, Mapping) and payload.get("kind") == "tool-confirmation":
@@ -279,8 +284,9 @@ class ChatCommandDispatcher:
         if handled:
             return
         self._ensure_free_text_allowed()
-        self.runtime_asr.pause_for_turn()
-        self.bindings.submit_text(text)
+        self._hold_asr_for_input()
+        if self.bindings.submit_text(text) is False:
+            self._drop_asr_input()
 
     def _update_turn_options(self, payload: object) -> None:
         if not isinstance(payload, Mapping):
@@ -328,6 +334,7 @@ class ChatCommandDispatcher:
 
     def _cancel_input_batch(self, _payload: object) -> None:
         self.chat_turn_service.cancel_pending_batch()
+        self._drop_asr_input()
 
     def _handle_playback_signal(self, payload: object) -> None:
         if not isinstance(payload, Mapping):
@@ -418,6 +425,7 @@ class ChatCommandDispatcher:
             )
             self.bindings.ui.notify(self.bindings.translate("main.notify_reroll"))
 
+    @guarded_history_edit("clear")
     def _clear_history(self, _payload: object) -> None:
         if self.presentation_queue is None:
             raise RuntimeError("聊天历史清理队列未就绪。")
@@ -440,26 +448,27 @@ class ChatCommandDispatcher:
         if self.tts_manager is not None:
             self.tts_manager.set_language(voice_language)
         voice_labels = {
-            "auto": "template.voice_lang_auto",
-            "en": "template.voice_lang_en",
-            "zh": "template.voice_lang_zh",
-            "ja": "template.voice_lang_ja",
-            "yue": "template.voice_lang_yue",
+            "auto": "desktop.voice_lang.auto",
+            "en": "desktop.voice_lang.en",
+            "zh": "desktop.voice_lang.zh",
+            "ja": "desktop.voice_lang.ja",
+            "yue": "desktop.voice_lang.yue",
         }
         system_config = self.config.config.system_config.model_copy(deep=True)
         system_config.voice_language = voice_language
         self.config.config.system_config = system_config
         self.config.save_system_config()
         language_label = self.bindings.translate(
-            voice_labels.get(voice_language, "template.voice_lang_en")
+            voice_labels.get(voice_language, "desktop.voice_lang.en")
         )
         self.bindings.ui.notify(
             self.bindings.translate(
-                "desktop.menu.notify_voice_language",
+                "desktop.notify_voice_language",
                 lang=language_label,
             )
         )
 
+    @guarded_history_edit("revert")
     def _revert_history(self, payload: object) -> None:
         index = int(payload)
         self.chat_turn_service.cancel_pending_batch()

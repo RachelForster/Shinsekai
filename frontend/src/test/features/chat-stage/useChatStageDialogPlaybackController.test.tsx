@@ -62,7 +62,6 @@ describe("useChatStageDialogPlaybackController", () => {
         dialogTextDirection: "ltr",
         dispatch,
         exitCg,
-        historyDialogOpen: false,
         longPressTalk: false,
         miniAvatarActive: false,
         modalOpen: false,

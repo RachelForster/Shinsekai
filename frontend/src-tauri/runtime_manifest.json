@@ -11,8 +11,7 @@
     "google.genai",
     "anthropic",
     "tiktoken",
-    "PIL",
-    "pygame"
+    "PIL"
   ],
   "profiles": {
     "desktop-core": {
@@ -27,8 +26,7 @@
         "google.genai",
         "anthropic",
         "tiktoken",
-        "PIL",
-        "pygame"
+        "PIL"
       ],
       "requirements": "requirements-runtime-core.txt",
       "bridge_check": true

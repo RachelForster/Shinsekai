@@ -5,8 +5,8 @@ from __future__ import annotations
 import base64
 from typing import Any
 
-from ai.vision.vision_adapter import VisionAdapter
-from config.vision_defaults import (
+from ai.vision.adapters.cloud import CloudVisionAdapter
+from config.providers.vision import (
     resolve_vision_api_key,
     resolve_vision_base_url,
     resolve_vision_model,
@@ -48,8 +48,10 @@ def _configured_values() -> tuple[str, str, str, str]:
 
 
 @builtin_adapter("deepseek", label="DeepSeek Vision", order=30)
-class DeepseekVisionAdapter(VisionAdapter):
+class DeepseekVisionAdapter(CloudVisionAdapter):
     """DeepSeek image-understanding adapter using Chat Completions image blocks."""
+
+    provider = "deepseek"
 
     def __init__(
         self,
@@ -93,16 +95,16 @@ class DeepseekVisionAdapter(VisionAdapter):
             }
         }
 
-    def describe(self, image_bytes: bytes, prompt: str) -> str:
+    def _request(self, image_bytes: bytes, prompt: str) -> Any:
         media_type = _image_media_type(image_bytes)
         encoded = base64.b64encode(image_bytes).decode("ascii")
-        response = self.client.chat.completions.create(
+        return self.client.chat.completions.create(
             model=self.model,
             messages=[
                 {
                     "role": "user",
                     "content": [
-                        {"type": "text", "text": str(prompt or "Describe this image accurately.")},
+                        {"type": "text", "text": prompt},
                         {
                             "type": "image_url",
                             "image_url": {
@@ -114,6 +116,8 @@ class DeepseekVisionAdapter(VisionAdapter):
                 }
             ],
         )
+
+    def _text(self, response: Any) -> str:
         choices = getattr(response, "choices", None) or []
         if not choices:
             return ""

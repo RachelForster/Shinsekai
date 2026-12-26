@@ -1,6 +1,9 @@
+import { isAndroidNativeBridgeAvailable, openAndroidExternalUrl } from "../../desktop/androidNativeBridge";
 import { isTauriDesktop, openDesktopExternalUrl } from "../../desktop/desktopApi";
+import { ExternalLinkUnsupportedError } from "../externalLink";
 import type { HttpTransport } from "../httpTransport";
 import type {
+  AssetFolderOpenRequest,
   DiagnosticBundleResult,
   FileBrowserSnapshot,
   FilesPlatform,
@@ -8,6 +11,7 @@ import type {
   LogFileList,
   LogSnapshot,
   LogsPlatform,
+  ScreenCaptureRequest,
   TaskSnapshot,
   TasksPlatform,
 } from "./taskTypes";
@@ -207,14 +211,26 @@ export function createEffectsHttpPlatform(transport: HttpTransport): EffectsPlat
 }
 
 export function createFilesHttpPlatform(transport: HttpTransport): FilesPlatform {
-  const { bridgeUrl, requestJson, uploadFiles } = transport;
+  const { bridgeUrl, requestBlob, requestJson, uploadFiles } = transport;
 
   return {
+    openAssetFolder(request: AssetFolderOpenRequest) {
+      return requestJson<{ path: string }>("/api/files/asset-folder/open", {
+        body: JSON.stringify(request),
+        method: "POST",
+      });
+    },
     openT2iWorkflowFolder() {
       return requestJson<{ path: string }>("/api/files/t2i-workflows/open", { method: "POST" });
     },
     browse(options) {
       return requestJson<FileBrowserSnapshot>("/api/files/browse", {
+        body: JSON.stringify(options ?? {}),
+        method: "POST",
+      });
+    },
+    captureScreen(options?: ScreenCaptureRequest) {
+      return requestBlob("/api/media/screen-capture", {
         body: JSON.stringify(options ?? {}),
         method: "POST",
       });
@@ -293,6 +309,13 @@ export function createFilesHttpPlatform(transport: HttpTransport): FilesPlatform
         await openDesktopExternalUrl(url);
         return;
       }
+      if (isAndroidNativeBridgeAvailable()) {
+        // Inside the Android app `window.open` replaces the app with the site and Back cannot leave it.
+        const result = openAndroidExternalUrl(url);
+        if (result === "opened") return;
+        await navigator.clipboard?.writeText(url).catch(() => undefined);
+        throw new ExternalLinkUnsupportedError(url);
+      }
       window.open(url, "_blank", "noopener,noreferrer");
     },
   };
@@ -350,6 +373,11 @@ export function createTemplatesHttpPlatform(transport: HttpTransport): Templates
       }),
     saveSession: (session) =>
       requestJson<TemplateLaunchSession>("/api/templates/session", {
+        body: JSON.stringify(session),
+        method: "POST",
+      }),
+    saveSetupDraft: (session) =>
+      requestJson<TemplateLaunchSession>("/api/templates/session/draft", {
         body: JSON.stringify(session),
         method: "POST",
       }),

@@ -1,5 +1,6 @@
 export const remoteEnMessages = {
   "error.remote_config_invalid": "Invalid remote access configuration. Please check the relay URL or port.",
+  "error.remote_desktop_only": "This remote access management action is only available on the local desktop host.",
   "error.remote_device_not_found": "Paired device not found: {endpointId}",
   "error.remote_invalid_endpoint_id": "Invalid endpoint ID format.",
   "error.remote_pairing_uri_invalid": "Invalid pairing QR code or pairing URI format.",

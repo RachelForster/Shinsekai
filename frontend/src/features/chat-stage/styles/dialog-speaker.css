@@ -1,0 +1,137 @@
+/*
+ * Who is speaking, as a theme may show it on the dialog: the name wrapped in 【】
+ * (tokens.name.decoration = "brackets") and the speaker's face at the lower left
+ * (tokens.dialog.speakerPortrait). Each part applies only when the theme asks for it.
+ */
+
+.dialog-layer__speaker-portrait {
+  display: none;
+}
+
+@container style(--chat-name-brackets: on) {
+  /* The name is a line of the dialog itself, just above the text, instead of a plate on its top edge. */
+  .chat-stage .dialog-layer__name {
+    position: relative;
+    bottom: auto;
+    left: auto;
+    flex: 0 0 auto;
+    align-self: flex-start;
+    min-width: 0;
+    min-height: 0;
+    margin-bottom: -4px;
+    /* No plate padding: the 【 lines up with the text's left edge and the name sits right above it. */
+    padding: 0;
+    transform: none;
+  }
+
+  .chat-stage .dialog-layer__name-content::before {
+    content: "【";
+  }
+
+  .chat-stage .dialog-layer__name-content::after {
+    content: "】";
+  }
+}
+
+@container style(--chat-dialog-speaker-portrait: on) {
+  /*
+   * With the face, the bottom of the stage reads as one panel: the dialogue band runs unbroken from the
+   * dialog's top edge to the stage's bottom edge, and the input bar paints no band of its own. The face
+   * stands in that panel at its left end, as tall as the panel, and the name, the text and the input
+   * field start to the right of it. Sizes are in stage pixels; the dialog and the input bar are scaled, so each converts
+   * them back with its own scale. --chat-dock-right is the gap between the stage edge and the column.
+   */
+  .chat-stage .dialog-layer-shell[data-speaker-portrait="true"],
+  .chat-stage:has(.dialog-layer-shell[data-speaker-portrait="true"]) .input-layer,
+  .chat-stage .chat-replay-layer {
+    --speaker-panel-height: calc(
+      var(--chat-dialog-height, 132px) * var(--chat-dialog-composed-scale, 1) + var(--stage-control-stack-height, 0px)
+    );
+    --speaker-portrait-inset: clamp(12px, 2.2vw, 36px);
+    --speaker-portrait-size: min(clamp(110px, 28vh, 250px), var(--speaker-panel-height));
+    /* The face is a bust: taller than wide, so the head stands high and the shoulders reach the stage's
+     * bottom edge. */
+    --speaker-portrait-height: calc(var(--speaker-portrait-size) * 1.3);
+    --speaker-text-x: max(
+      calc(var(--speaker-portrait-inset) + var(--speaker-portrait-size) + clamp(18px, 2.4vw, 40px)),
+      22vw
+    );
+    --speaker-column-x: var(--chat-dock-right, 0px);
+  }
+
+  .chat-stage[data-desktop-dock="true"] .dialog-layer-shell[data-speaker-portrait="true"] .dialog-layer::before {
+    bottom: calc(-1 * var(--stage-control-stack-height, 0px) / var(--chat-dialog-composed-scale, 1));
+  }
+
+  .chat-stage[data-desktop-dock="true"]:has(.dialog-layer-shell[data-speaker-portrait="true"]) .input-layer::after {
+    background: none;
+  }
+
+  /* No frame: the bust is cut from the sprite and stands in the band from the stage's bottom edge up,
+   * its head above the band's top when the band is low. */
+  .chat-stage .dialog-layer-shell[data-speaker-portrait="true"] .dialog-layer__speaker-portrait {
+    --speaker-scale: var(--chat-dialog-composed-scale, 1);
+    position: absolute;
+    bottom: calc(-1 * var(--stage-control-stack-height, 0px) / var(--speaker-scale));
+    left: calc((var(--speaker-portrait-inset) - var(--speaker-column-x)) / var(--speaker-scale));
+    z-index: 4;
+    display: block;
+    width: calc(var(--speaker-portrait-size) / var(--speaker-scale));
+    height: calc(var(--speaker-portrait-height) / var(--speaker-scale));
+    pointer-events: none;
+    filter: drop-shadow(0 calc(2px / var(--speaker-scale)) calc(6px / var(--speaker-scale)) rgba(70, 20, 40, 0.3));
+    animation: dialog-speaker-portrait-in 260ms ease-out both;
+  }
+
+  .chat-stage .dialog-layer__speaker-visual {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .chat-stage .dialog-layer__speaker-visual-surface.character-visual__model {
+    width: 100%;
+    height: 100%;
+  }
+
+  .chat-stage .dialog-layer-shell[data-speaker-portrait="true"] .dialog-layer__body,
+  .chat-stage .dialog-layer-shell[data-speaker-portrait="true"] .dialog-layer__name {
+    margin-left: max(
+      0px,
+      calc(
+        (var(--speaker-text-x) - var(--speaker-column-x)) / var(--chat-dialog-composed-scale, 1) -
+          var(--chat-dialog-padding-inline, 24px)
+      )
+    );
+  }
+
+  .chat-stage[data-desktop-dock="true"]:has(.dialog-layer-shell[data-speaker-portrait="true"]) .input-layer {
+    padding-left: max(
+      var(--chat-dock-padding, 8px),
+      calc((var(--speaker-text-x) - var(--speaker-column-x)) / var(--chat-ui-window-scale, 1))
+    );
+  }
+
+  /* The replay bar leaves the face its room on every line, spoken or told: its buttons stay under the mouse. */
+  .chat-stage[data-desktop-dock="true"] .chat-replay-layer {
+    padding-left: max(
+      0px,
+      calc((var(--speaker-text-x) - var(--speaker-column-x)) / var(--chat-replay-bar-scale, 1) - 4px)
+    );
+  }
+}
+
+@keyframes dialog-speaker-portrait-in {
+  from {
+    opacity: 0;
+    translate: -8px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog-layer__speaker-portrait {
+    animation: none !important;
+  }
+}

@@ -1,5 +1,6 @@
 import { useI18n } from "../../../shared/i18n";
-import type { PageSectionProps } from "../../../shared/ui";
+import { isDesktopOnlyFeaturesHidden } from "../../../shared/platform/runtimeTarget";
+import { definePageSection, type PageSectionProps } from "../../../shared/ui";
 import { T2iSetupSection } from "../T2iSetupSection";
 import { adapterSchema, resolveT2iExtraConfig, t2iProviderSelectOptions } from "../apiSettingsUtils";
 import type { ApiSettingsPageContext } from "../apiSettingsContext";
@@ -24,3 +25,11 @@ export function ApiT2iPanel({ ctx, id }: PageSectionProps<ApiSettingsPageContext
     />
   );
 }
+
+export const pageSection = definePageSection<ApiSettingsPageContext>({
+  Component: ApiT2iPanel,
+  id: "api-t2i",
+  isVisible: () => !isDesktopOnlyFeaturesHidden(),
+  navLabelKey: "api.nav.t2i",
+  order: 80,
+});

@@ -94,7 +94,7 @@ def configured_asr_model(state: BridgeState) -> str:
 
 
 def configured_perception_model(state: BridgeState) -> str:
-    from config.perception import DEFAULT_PERCEPTION_MODEL
+    from config.providers.perception import DEFAULT_PERCEPTION_MODEL
 
     api_config = getattr(
         getattr(getattr(state, "config_manager", None), "config", None),

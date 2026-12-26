@@ -1,9 +1,8 @@
-"""Background group profile CRUD, prefix relocation, and cascade asset cleanup."""
+"""Background profile creation, patch updates, prefix relocation, and deletion with asset cleanup."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-import os
 from pathlib import Path
 import shutil
 from typing import Any, Optional
@@ -15,6 +14,9 @@ from config.background_ops.prefix_relocation import (
 from config.background_ops.target import (
     BackgroundPersistenceTarget,
     BackgroundProfileError,
+    _other_backgrounds_sharing_prefix,
+    _sprite_path,
+    _unlink_unshared_files,
     _with_background_lock,
 )
 from config.character_ops.prefix_relocation import (
@@ -24,14 +26,10 @@ from config.character_ops.prefix_relocation import (
     execute_planned_relocation,
     rollback_prefix_directory_renames,
 )
-from config.schema import Background, Sprite
+from config.models import Background
 from i18n import err_tr, tr
 
 _PROTECTED_BACKGROUND_FIELDS = frozenset({"id", "sprites", "bgm_list"})
-
-
-def _sprite_path(sprite: Sprite | dict[str, Any]) -> str:
-    return sprite.path if isinstance(sprite, Sprite) else str(sprite.get("path", "") or "")
 
 
 def _allocate_unique_background_prefix(
@@ -58,42 +56,6 @@ def _allocate_unique_background_prefix(
     while f"bg_{index}" in used:
         index += 1
     return f"bg_{index}"
-
-
-def _other_backgrounds_sharing_prefix(
-    target: BackgroundPersistenceTarget,
-    sprite_prefix: str,
-    *,
-    exclude_id: str | None = None,
-    exclude_name: str = "",
-) -> list[Background]:
-    normalized = str(sprite_prefix or "").strip().lower()
-    if not normalized:
-        return []
-    others: list[Background] = []
-    for item in target.list_all():
-        if exclude_id and getattr(item, "id", None) == exclude_id:
-            continue
-        if exclude_name and item.name == exclude_name:
-            continue
-        if str(getattr(item, "sprite_prefix", "") or "").strip().lower() == normalized:
-            others.append(item)
-    return others
-
-
-def _unlink_unshared_files(paths: list[str], retained_paths: set[str]) -> None:
-    retained_norm = {os.path.normcase(os.path.abspath(p)) for p in retained_paths if p}
-    for raw in paths:
-        if not raw:
-            continue
-        norm = os.path.normcase(os.path.abspath(raw))
-        if norm in retained_norm:
-            continue
-        if os.path.isfile(raw):
-            try:
-                os.remove(raw)
-            except OSError:
-                pass
 
 
 @_with_background_lock
@@ -286,9 +248,3 @@ def delete_background_and_assets(
             if target_dir.exists():
                 shutil.rmtree(target_dir)
     return tr("crud.bg.deleted", name=name), new_names
-
-
-__all__ = [
-    "delete_background_and_assets",
-    "save_background_patch",
-]

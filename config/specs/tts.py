@@ -47,6 +47,19 @@ class TtsProviderSpec:
     server_copy_prefix: str = ""
     path_disabled_reason_key: str = ""
     bundle_keys: tuple[str, ...] = ()
+    price_table_prefixes: tuple[str, ...] = ()
+    """Key prefixes of this provider's models in the public price table; see
+    ``LlmProviderSpec.price_table_prefixes``."""
+    billing_url: str = ""
+    """The provider's own console page showing the account balance or billing,
+    opened from the cost page; empty when there is none to link to."""
+    balance_api: str = ""
+    """Balance lookup usable with the provider's API key (``core/usage/balance.py``)."""
+    known_models: tuple[str, ...] = ()
+    """Model / resource IDs the settings offer in the model field; any other can still be typed."""
+    model_probe: bool = False
+    """Whether ``ai/tts/model_listing.py`` can check which ``known_models`` an API key and voice
+    can use (with one short request to each)."""
 
     @property
     def is_cloud(self) -> bool:
@@ -85,6 +98,8 @@ class TtsProviderSpec:
 TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
     TtsProviderSpec(
         id="siliconflow-tts",
+        billing_url="https://cloud.siliconflow.cn/expensebill",
+        balance_api="siliconflow",
         transport_kind="managed_cloud",
         work_path_mode="unsupported",
         label_key="domain.ttsProvider.siliconflow-tts",
@@ -99,6 +114,8 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
     ),
     TtsProviderSpec(
         id="openai-tts",
+        billing_url="https://platform.openai.com/settings/organization/billing/overview",
+        price_table_prefixes=("",),
         transport_kind="managed_cloud",
         work_path_mode="unsupported",
         label_key="domain.ttsProvider.openai-tts",
@@ -113,7 +130,25 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
         allow_loopback_without_api_key=True,
     ),
     TtsProviderSpec(
+        id="doubao-tts",
+        billing_url="https://console.volcengine.com/finance/account-overview/",
+        transport_kind="managed_cloud",
+        work_path_mode="unsupported",
+        label_key="domain.ttsProvider.doubao-tts",
+        catalog_label="Doubao TTS",
+        catalog_order=15,
+        aliases=("doubao", "volcengine-tts"),
+        default_cloud_base_url="https://openspeech.bytedance.com/api/v3/tts/unidirectional",
+        default_model="seed-tts-2.0",
+        # 3.0 is its own API and model id; 1.0/2.0 official voices and voices cloned for them
+        # are resource IDs on the unidirectional API.
+        known_models=("doubao-seed-tts-3.0", "seed-tts-2.0", "seed-icl-2.0", "seed-tts-1.0", "seed-icl-1.0"),
+        model_probe=True,
+    ),
+    TtsProviderSpec(
         id="qwen-tts",
+        billing_url="https://billing-cost.console.aliyun.com/home",
+        price_table_prefixes=("dashscope",),
         transport_kind="managed_cloud",
         work_path_mode="unsupported",
         label_key="domain.ttsProvider.qwen-tts",
@@ -127,6 +162,8 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
     ),
     TtsProviderSpec(
         id="minimax-tts",
+        billing_url="https://platform.minimax.cn/user-center/payment/balance",
+        price_table_prefixes=("minimax",),
         transport_kind="managed_cloud",
         work_path_mode="unsupported",
         label_key="domain.ttsProvider.minimax-tts",
@@ -140,6 +177,8 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
     ),
     TtsProviderSpec(
         id="fish-audio-cloud",
+        billing_url="https://fish.audio/app/developers/billing/",
+        balance_api="fish_audio",
         transport_kind="managed_cloud",
         work_path_mode="unsupported",
         label_key="domain.ttsProvider.fish-audio-cloud",
@@ -151,6 +190,9 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
     ),
     TtsProviderSpec(
         id="elevenlabs-tts",
+        billing_url="https://elevenlabs.io/app/subscription",
+        price_table_prefixes=("elevenlabs",),
+        balance_api="elevenlabs",
         transport_kind="managed_cloud",
         work_path_mode="unsupported",
         label_key="domain.ttsProvider.elevenlabs-tts",
@@ -162,6 +204,8 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
     ),
     TtsProviderSpec(
         id="cosyvoice",
+        billing_url="https://billing-cost.console.aliyun.com/home",
+        price_table_prefixes=("dashscope",),
         transport_kind="legacy_cloud",
         work_path_mode="unsupported",
         label_key="domain.ttsProvider.cosyvoice",

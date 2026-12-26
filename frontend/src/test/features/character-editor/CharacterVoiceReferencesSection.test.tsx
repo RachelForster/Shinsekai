@@ -149,6 +149,7 @@ function makeCtx(character: Character, overrides: Partial<CharacterPageContext> 
     pronunciationText: "",
     replaceCharacterInCache: vi.fn(),
     requestCharacterDelete: vi.fn(),
+    selfPersonaReset: { cancel: vi.fn(), confirm: vi.fn(), open: false, pending: false, request: vi.fn() },
     saveDraft: vi.fn(),
     savePending: false,
     selected: character,

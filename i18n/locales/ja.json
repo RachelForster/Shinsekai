@@ -1,16 +1,10 @@
 {
   "main": {
-    "window_title": "新世界プログラム – 設定",
-    "title_right": "新世界プログラム",
-    "text_edit": "<p><b>著作権</b><br/>© 2026 不二咲爱笑. 無断転載を禁じます。</p><p><b>作者</b><br/>不二咲爱笑</p><p><b>謝辞</b><br/>UI テーマに Wanderson M. 氏の PyDracula を使用しています。各種オープンソースの作者とコントリビューターに感謝します。</p>",
     "system_name": "システム",
     "history_cleared": "チャット履歴を消去しました。",
     "welcome_html": "<p style='line-height: 135%; letter-spacing: 2px;'>新世界へようこそ。初期立ち絵と導入の会話です。メッセージを入力するとキャラが現れます。</p>",
     "option_start": "開始",
     "notify_chat": "チャットを始めましょう……",
-    "update_title": "新しいバージョンがあります",
-    "update_available": "現在: v{local}\n最新: v{remote}\n\nダウンロードページを開きますか？",
-    "update_available_detail": "「プラグイン → プラグイン発見 → ソフトウェア更新」からもいつでも更新を確認できます。",
     "notify_submitted": "送信しました。LLM 処理中です...",
     "notify_reroll": "返信を再生成中…",
     "notify_tool_calling": "ツールを呼び出しています：{name}",
@@ -21,28 +15,15 @@
     "arg_room_help": "bilibili 配信ルームID（任意）",
     "print_load_template": "テンプレ読込: {a}",
     "print_load_history": "履歴読込: {path}",
-    "print_t2i_fail": "T2I 初期化失敗: {e}",
-    "print_tts_fail": "TTS 初期化失敗（テキスト／プリセット音声のみ）: {e}",
-    "print_bili_import": "Bilibili 取り込み失敗: {e}",
     "print_bili_start": "bilibili 弾幕、ルーム: {id}",
-    "print_submitted": "送信: {message}",
     "print_restore_fail": "最後の行の復元失敗: {e}",
-    "print_bg_fail": "背景/BGM 更新失敗: {e}",
-    "print_icon_fail": "アイコン設定失敗: {e}"
-  },
-  "lang": {
-    "group": "表示言語",
-    "hint": "即時反映。デスクトップ主ウィンドウは次回起動時に適用します。"
+    "print_bg_fail": "背景/BGM 更新失敗: {e}"
   },
   "dialog": {
-    "option_badge": "选项"
+    "option_badge": "選択肢"
   },
   "desktop": {
-    "input_placeholder": "メッセージを入力…",
     "sending": "送信しました。返信待ち…",
-    "send": "送信",
-    "reroll": "リトライ",
-    "reroll_tt": "この返信を再生成",
     "mic_loading_model": "音声認識モデルを読み込み中…",
     "cot_busy_prefix": "推論",
     "thinking_busy_prefix": "思考",
@@ -51,6 +32,14 @@
     "llm_parse_empty": "LLM が有効な応答を返しませんでした。モデル形式の設定を確認するか再試行してください",
     "llm_parse_remainder": "生の出力: {text}",
     "llm_parse_partial": "ストリーム解析中に {n} 件の形式エラー、一部のセリフが欠落している可能性があります",
+    "notify_voice_language": "音声の言語を変更しました：{lang}",
+    "voice_lang": {
+      "auto": "自動",
+      "en": "English",
+      "zh": "中国語",
+      "ja": "日本語",
+      "yue": "広東語"
+    },
     "renpy_parse": {
       "unclosed_brackets": "「{target}」の角括弧属性 `[...]` が閉じられていません",
       "unclosed_quote": "「{target}」の引用符文字列が閉じられていません",
@@ -71,31 +60,11 @@
       "unrecognized_line": "認識できない Ren'Py DSL 行：{snippet}",
       "missing_character_name": "Ren'Py `{directive}` コマンドにキャラクター名がありません",
       "invalid_character_name": "Ren'Py `{directive}` コマンドのキャラクター名が無効です"
-    },
-    "menu": {
-      "history": "チャット履歴",
-      "clear_history": "履歴を消去",
-      "copy_history": "履歴をクリップボードにコピー",
-      "voice_language": "音声の言語",
-      "font_size": "フォントサイズ",
-      "volume": "音量",
-      "theme_color": "テーマ色",
-      "pin_top": "最前面に表示",
-      "confirm_clear_title": "確認",
-      "confirm_clear_body": "チャット履歴をすべて消去しますか？",
-      "notify_font_size": "フォントサイズを {size}px に変更しました",
-      "notify_theme_color": "テーマ色を更新しました：{color}",
-      "notify_voice_language": "音声の言語を変更しました：{lang}"
     }
   },
   "common": {
-    "yes": "はい",
-    "no": "いいえ",
-    "auto": "自動",
     "cancel": "キャンセル",
-    "ai_working_title": "AI 処理中",
-    "ai_progress_write": "キャラ設定を生成しています…",
-    "ai_progress_translate": "翻訳しています…"
+    "ai_working_title": "AI 処理中"
   },
   "tool_confirmation": {
     "confirm": "⚠️ {tool} の実行を確認",
@@ -171,6 +140,16 @@
     "char": {
       "output_success": "出力に成功しました。",
       "default_label": "キャラクター"
+    },
+    "avatar_preset": {
+      "neutral": "デフォルト",
+      "happy": "喜び",
+      "angry": "怒り",
+      "sad": "悲しみ",
+      "relaxed": "リラックス",
+      "surprised": "驚き",
+      "shy": "照れ",
+      "wink": "ウィンク"
     },
     "chat": {
       "start_timeout": "チャットセッションの起動がタイムアウトしました。",
@@ -415,9 +394,9 @@
     "char": {
       "prefix_taken_self": "立ち絵ディレクトリ名「{prefix}」はシステムキャラクター「{self_name}」で使用されています！",
       "prefix_taken_other": "立ち絵ディレクトリ名「{prefix}」はすでにキャラクター「{owner}」で使用されています！",
-      "self_rename_forbidden": "組み込みの「Self（ユーザー設定）」キャラクターは名前を変更できません！",
+      "prefix_overlaps_other": "立ち絵ディレクトリ名「{prefix}」とキャラクター「{owner}」のディレクトリ「{other}」が入れ子になっています。別の名前にしてください！",
+      "prefix_holds_other": "ディレクトリ「{prefix}」の中にキャラクター「{owner}」のディレクトリ「{other}」があります。先にそのキャラクターのディレクトリ名を変更してください！",
       "rename_to_self_forbidden": "他のキャラクターを「自设」にリネームすることはできません！",
-      "self_prefix_locked": "組み込み自設キャラクターの立ち絵ディレクトリは「__self__」に固定されており、変更できません！",
       "builtin_rename_forbidden": "組み込みキャラクター「{name}」は名前を変更できません！",
       "duplicate_name": "キャラクター名「{name}」はすでに他のキャラクターと重複しています！",
       "select_to_delete": "削除するキャラクターを選択してください！",
@@ -459,9 +438,9 @@
       "voice_type_saved": "音声タイプを保存しました",
       "voice_deleted": "立ち絵 {index} の音声を削除しました",
       "refer_voice_wav_only": "参照音声は WAV 形式である必要があります",
-      "self_rename_validation": "組み込みの「Self（ユーザー設定）」キャラクターは名前を変更できません",
       "rename_to_self_validation": "他のキャラクターを「自设」にリネームすることはできません",
       "self_display_name_invalid": "Self の表示名が無効です。24 文字以内で入力してください",
+      "deletion_locked": "キャラクターはロックされています。先に解除してください。",
       "self_delete_validation": "組み込みの「Self（ユーザー設定）」キャラクターは削除できません",
       "builtin_delete_validation": "組み込みキャラクター「{name}」は削除できません",
       "prefix_dir_exists": "リソースの移動先ディレクトリ「{path}」がすでに存在し空ではないため、「{prefix}」に変更できません",

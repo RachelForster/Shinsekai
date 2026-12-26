@@ -18,6 +18,7 @@ from core.perception.cache.episodes import (
     merge_fallback_overall_summary,
 )
 from core.perception.models import VisionEpisode, normalize_scene_mood
+from sdk.adapters.usage import usage_feature
 from sdk.lang import normalize_lang
 
 logger = logging.getLogger(__name__)
@@ -194,6 +195,12 @@ def _resolve_llm_factory_kwargs(source: Any) -> dict[str, Any] | None:
     get_llm_cfg = getattr(source, "get_llm_api_config", None)
     if not callable(get_llm_cfg):
         return None
+    from config.providers.llm_features import resolve_feature_llm_factory_kwargs
+
+    routed = resolve_feature_llm_factory_kwargs(source, "perception")
+    if routed is not None:
+        routed["thinking_enabled"] = False
+        return routed
     provider, model, base_url, api_key = get_llm_cfg()
     if not provider or not model or (not api_key and provider != "Ollama"):
         return None
@@ -227,6 +234,8 @@ def create_cloud_text_completer(
             kwargs.get("model"),
             kwargs.get("base_url"),
             kwargs.get("api_key"),
+            kwargs.get("service_tier"),
+            kwargs.get("flex_standard_fallback"),
         )
         with lock:
             if cached_adapter is None or cached_sig != sig:
@@ -235,11 +244,12 @@ def create_cloud_text_completer(
                 cached_adapter = LLMAdapterFactory.create_adapter(**dict(kwargs))
                 cached_sig = sig
             adapter = cached_adapter
-        response = adapter.chat(
-            messages,
-            stream=False,
-            response_format={"type": "text"},
-        )
+        with usage_feature("perception"):
+            response = adapter.chat(
+                messages,
+                stream=False,
+                response_format={"type": "text"},
+            )
         return extract_cloud_response_text(adapter, response)
 
     return complete
@@ -279,6 +289,7 @@ def parse_cloud_summary_response(
     overall_max_chars: int = 180,
     default_mood: str = "unclear",
     locale: str | None = None,
+    keep_visual_slot: bool = True,
 ) -> CloudSummaryResult:
     """Parse Cloud LLM JSON output with deterministic fallback on malformed responses."""
     items = list(batch)
@@ -311,9 +322,10 @@ def parse_cloud_summary_response(
             key in parsed for key in ("subtitle_summary", "visual_summary", "turning_point")
         )
         if has_structured_slots:
+            include_visual = has_visual_items and (keep_visual_slot or not has_text_items)
             minute = compose_minute_summary(
                 parsed.get("subtitle_summary", "") if has_text_items else "",
-                parsed.get("visual_summary", "") if has_visual_items else "",
+                parsed.get("visual_summary", "") if include_visual else "",
                 parsed.get("turning_point", ""),
                 max_chars=minute_max_chars,
                 locale=locale,
@@ -333,7 +345,11 @@ def parse_cloud_summary_response(
         guidance = {}
 
     if not minute:
-        minute = build_fallback_episode_summary(items, max_chars=minute_max_chars)
+        minute = build_fallback_episode_summary(
+            items,
+            max_chars=minute_max_chars,
+            keep_visual_slot=keep_visual_slot,
+        )
     if not overall:
         overall = merge_fallback_overall_summary(
             previous_overall_summary,
@@ -364,6 +380,7 @@ def summarize_vision_window(
     overall_max_chars = int(job.get("overall_max_chars") or 180)
     active_game = str(job.get("active_game") or "")
     current_mood = str(job.get("current_mood") or "unclear")
+    keep_visual_slot = bool(job.get("keep_visual_slot_in_summary", True))
 
     if not batch:
         return CloudSummaryResult(
@@ -372,12 +389,18 @@ def summarize_vision_window(
             mood=current_mood,
         )
 
+    effective_batch = (
+        [item for item in batch if item[1] != "画面"]
+        if (not keep_visual_slot and any(item[1] != "画面" for item in batch))
+        else batch
+    )
+
     if callable(cloud_complete):
         resolved_locale = (
             resolve_dynamic_locale(locale) if locale is not None else "zh_CN"
         )
         messages = build_cloud_summary_messages(
-            batch,
+            effective_batch,
             previous_overall_summary=prev_overall,
             recent_episodes=recent_episodes,
             policy_snapshot=policy_snapshot if isinstance(policy_snapshot, Mapping) else None,
@@ -391,17 +414,22 @@ def summarize_vision_window(
             if str(raw or "").strip():
                 return parse_cloud_summary_response(
                     raw,
-                    batch=batch,
+                    batch=effective_batch,
                     previous_overall_summary=prev_overall,
                     minute_max_chars=minute_max_chars,
                     overall_max_chars=overall_max_chars,
                     default_mood=current_mood,
                     locale=resolved_locale,
+                    keep_visual_slot=keep_visual_slot,
                 )
         except Exception:
             logger.debug("cloud vision memory summarization failed; falling back", exc_info=True)
 
-    minute = build_fallback_episode_summary(batch, max_chars=minute_max_chars)
+    minute = build_fallback_episode_summary(
+        effective_batch,
+        max_chars=minute_max_chars,
+        keep_visual_slot=keep_visual_slot,
+    )
     overall = merge_fallback_overall_summary(
         prev_overall,
         minute,

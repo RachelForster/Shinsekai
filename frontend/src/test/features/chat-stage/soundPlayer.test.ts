@@ -315,4 +315,78 @@ describe("SoundPlayer", () => {
     audio.finish();
     expect(signals.at(-1)).toEqual({ playbackId: "voice-locked", state: "finished" });
   });
+
+  it("ends a stopped voice exactly once with interrupted and drops its mouth at once", async () => {
+    vi.useFakeTimers();
+    try {
+      const audio: FakeAudio[] = [];
+      const mouth = vi.fn();
+      const boundary = vi.fn();
+      const player = new SoundPlayer(
+        (url) => {
+          const item = new FakeAudio(url);
+          audio.push(item);
+          return item as unknown as HTMLAudioElement;
+        },
+        mouth,
+        boundary,
+      );
+      const signals: Array<{ playbackId: string; state: string }> = [];
+      player.subscribeVoiceSignal((signal) => signals.push(signal));
+      player.playVoice("one", "one.wav", 1, "A");
+      player.playVoice("two", "two.wav", 1, "B");
+      await vi.advanceTimersByTimeAsync(0);
+
+      player.stopVoice();
+      // Late element events and a repeated stop add nothing.
+      audio[0].finish();
+      audio[0].onerror?.call(audio[0] as unknown as GlobalEventHandlers, new Event("error"));
+      player.stopVoice("one");
+      await vi.advanceTimersByTimeAsync(1000);
+
+      expect(signals).toEqual([
+        { playbackId: "one", state: "started" },
+        { playbackId: "one", state: "interrupted" },
+        { playbackId: "two", state: "interrupted" },
+      ]);
+      expect(mouth).toHaveBeenLastCalledWith("A", 0);
+      // An interruption is not a sentence ending.
+      expect(boundary.mock.calls).toEqual([["A", "started"]]);
+      player.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ends a queued voice stopped by its id with interrupted and keeps the playing one", async () => {
+    const { audio, player } = createHarness();
+    const signals: Array<{ playbackId: string; state: string }> = [];
+    player.subscribeVoiceSignal((signal) => signals.push(signal));
+    player.playVoice("one", "one.wav");
+    player.playVoice("two", "two.wav");
+    await Promise.resolve();
+
+    player.stopVoice("two");
+    audio[0].finish();
+
+    expect(signals).toEqual([
+      { playbackId: "one", state: "started" },
+      { playbackId: "two", state: "interrupted" },
+      { playbackId: "one", state: "finished" },
+    ]);
+    expect(audio).toHaveLength(1);
+    player.dispose();
+  });
+
+  it("reports nothing more once the stage goes away", async () => {
+    const { player } = createHarness();
+    const signals: Array<{ playbackId: string; state: string }> = [];
+    player.subscribeVoiceSignal((signal) => signals.push(signal));
+    player.playVoice("one", "one.wav");
+    await Promise.resolve();
+
+    player.dispose();
+
+    expect(signals).toEqual([{ playbackId: "one", state: "started" }]);
+  });
 });

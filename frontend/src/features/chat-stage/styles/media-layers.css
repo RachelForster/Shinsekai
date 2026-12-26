@@ -57,9 +57,7 @@
   border-image-outset: var(--chat-toolbar-background-outset, 0px);
   border-image-repeat: stretch;
   color: var(--chat-toolbar-color, #f7f1f0);
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.09), transparent 48%),
-    color-mix(in oklch, var(--chat-toolbar-background) 88%, rgba(16, 13, 11, 0.78));
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.09), transparent 48%), var(--chat-toolbar-background);
   box-shadow:
     0 14px 38px color-mix(in oklch, var(--stage-shadow) 76%, transparent),
     0 2px 10px rgba(0, 0, 0, 0.14),

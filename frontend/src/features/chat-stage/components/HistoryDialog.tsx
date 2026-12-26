@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ListChecks, Trash2 } from "lucide-react";
 
-import type { ChatHistoryEntry, ChatVnExportAnchor } from "../../../shared/platform/types";
+import type { ChatHistoryEntry } from "../../../shared/platform/types";
 import { PluginSlot, type PluginPageTarget } from "../../../shared/plugin/PluginSlot";
 import { prepareChatReplay, startChatReplay, cancelChatReplay } from "../../../entities/chat/repository";
 import type { ActiveReplay } from "../replay/ReplayControls";
@@ -14,10 +14,11 @@ import {
 } from "../replay/historyExport";
 import { useHistorySelection } from "../replay/useHistorySelection";
 import { VnExportDialog } from "../replay/VnExportDialog";
+import { buildVnExportSelectionSnapshot, type VnExportSelectionSnapshot } from "../replay/vnExportSelection";
 import { Button, Switch } from "../../../shared/ui";
 import { useI18n } from "../../../shared/i18n";
 import { ChatStageModal } from "./ChatStageModal";
-import { HistoryEntryCard } from "./HistoryEntryCard";
+import { HistoryEntryList } from "./HistoryEntryList";
 import { HistorySelectionFooter, type HistoryClip } from "./HistorySelectionFooter";
 import {
   historyEntryLocalTime,
@@ -28,15 +29,6 @@ import {
   shareableUserText,
   splitHistoryEntryText,
 } from "./historyEntries";
-
-interface VnExportSelectionSnapshot {
-  expectedSessionId?: string;
-  selectedEntryIds: string[];
-  selectedEntryAnchors: ChatVnExportAnchor[];
-  startEntryId?: string;
-  endEntryId?: string;
-  rangeCount: number;
-}
 
 export function HistoryDialog({
   behaviorId,
@@ -51,6 +43,7 @@ export function HistoryDialog({
   onRevert,
   onSaveVoice,
   onToggleVoiceArchive,
+  onVnExportOpenChange,
   open,
   sessionId,
   userDisplayName,
@@ -74,6 +67,8 @@ export function HistoryDialog({
   onRevert: (userIndex: number) => void;
   onSaveVoice: (voiceId: string) => void;
   onToggleVoiceArchive: (enabled: boolean) => void;
+  /** Reports while the VN export dialog (a real blocking modal) is open on top of the floating panel. */
+  onVnExportOpenChange?: (open: boolean) => void;
   open: boolean;
   sessionId?: string;
   userDisplayName: string;
@@ -91,6 +86,12 @@ export function HistoryDialog({
   const [preparing, setPreparing] = useState(false);
   const [vnExportSnapshot, setVnExportSnapshot] = useState<VnExportSelectionSnapshot | null>(null);
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>();
+  const vnExportOpen = open && Boolean(vnExportSnapshot);
+  useEffect(() => {
+    if (!vnExportOpen) return undefined;
+    onVnExportOpenChange?.(true);
+    return () => onVnExportOpenChange?.(false);
+  }, [onVnExportOpenChange, vnExportOpen]);
   const requestRef = useRef(0);
   const planRef = useRef<string>();
   useEffect(
@@ -261,20 +262,8 @@ export function HistoryDialog({
   const selectedRows = historyRows.filter(({ entry }) => selection.selected.has(entry.id));
   const playableSelectedRows = selectedRows.filter(({ entry }) => entry.role !== "options");
   const openVnExport = () => {
-    if (!playableSelectedRows.length) return;
-    setVnExportSnapshot({
-      expectedSessionId: sessionId,
-      selectedEntryIds: playableSelectedRows.map(({ entry }) => entry.id),
-      selectedEntryAnchors: playableSelectedRows.map(({ entry }) => ({
-        id: entry.id,
-        role: entry.role,
-        dialogId: entry.dialogId ?? "",
-        text: entry.text,
-      })),
-      startEntryId: playableSelectedRows[0]?.entry.id,
-      endEntryId: playableSelectedRows.at(-1)?.entry.id,
-      rangeCount: playableSelectedRows.length,
-    });
+    const snapshot = buildVnExportSelectionSnapshot(playableSelectedRows, sessionId);
+    if (snapshot) setVnExportSnapshot(snapshot);
   };
   const visibleEntries = useMemo(
     () =>
@@ -285,7 +274,6 @@ export function HistoryDialog({
   );
   const hiddenOlderCount = Math.max(0, visibleEntries.length - visibleLimit);
   const renderedEntries = visibleEntries.slice(hiddenOlderCount);
-  const moreEntriesAvailable = hiddenOlderCount > 0;
   const videoAvailable = canCaptureReplay();
 
   const toggleMulti = () => {
@@ -334,7 +322,7 @@ export function HistoryDialog({
         backdropClassName="chat-history-backdrop"
         closeLabel={t("common.close")}
         dialogClassName="chat-history-dialog"
-        eyebrow={t("chat.actionBar.history")}
+        floating
         headerActions={
           <>
             {!multi && (
@@ -384,6 +372,22 @@ export function HistoryDialog({
         summary={t("chat.history.count", { count: visibleEntries.length })}
         title={t("chat.history.title")}
       >
+        <div className="chat-history__filters">
+          <input
+            aria-label={t("chat.history.search")}
+            className="chat-history__search"
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t("chat.history.search")}
+            type="search"
+            value={query}
+          />
+          <span className="chat-history__visible-count">
+            {t("chat.history.visibleCount", {
+              total: visibleEntries.length,
+              visible: Math.min(renderedEntries.length, visibleEntries.length),
+            })}
+          </span>
+        </div>
         <div
           className="chat-stage-modal__body chat-history-dialog__body"
           ref={bodyRef}
@@ -391,66 +395,33 @@ export function HistoryDialog({
             scrollRef.current = event.currentTarget.scrollTop;
           }}
         >
-          <div className="chat-history__filters">
-            <input
-              aria-label={t("chat.history.search")}
-              className="chat-history__search"
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t("chat.history.search")}
-              type="search"
-              value={query}
-            />
-            <span className="chat-history__visible-count">
-              {t("chat.history.visibleCount", {
-                total: visibleEntries.length,
-                visible: Math.min(renderedEntries.length, visibleEntries.length),
-              })}
-            </span>
-          </div>
           {loading ? <p className="chat-history__empty">{t("chat.history.loading")}</p> : null}
           {!loading && visibleEntries.length === 0 ? (
             <p className="chat-history__empty">{t("chat.history.empty")}</p>
           ) : null}
           {!loading && visibleEntries.length > 0 ? (
-            <div
-              className="chat-history__list"
-              data-multi={multi || undefined}
-              {...(multi && !clip && !preparing ? selection.pointerHandlers : {})}
-            >
-              {moreEntriesAvailable ? (
-                <Button
-                  className="chat-history__show-more"
-                  onClick={() => setVisibleLimit((current) => current + historyRenderBatchSize)}
-                >
-                  {t("chat.history.showMore", { count: hiddenOlderCount })}
-                </Button>
-              ) : null}
-              {renderedEntries.map(({ dialog, entry, localTime, originalIndex }) => (
-                <HistoryEntryCard
-                  anchored={multi && selection.anchor === entry.id}
-                  checked={selection.selected.has(entry.id)}
-                  dialog={dialog}
-                  disabled={preparing || Boolean(clip)}
-                  entry={entry}
-                  key={entry.id}
-                  localTime={localTime}
-                  multi={multi}
-                  onReplayVoice={onReplayVoice}
-                  onRevert={onRevert}
-                  onSaveVoice={onSaveVoice}
-                  onSelect={
-                    multi && !clip && !preparing
-                      ? (event, entryId) => {
-                          if (feedback) setFeedback(undefined);
-                          selection.click(event, entryId);
-                        }
-                      : undefined
-                  }
-                  originalIndex={originalIndex}
-                  roleLabel={roleLabels[entry.role]}
-                />
-              ))}
-            </div>
+            <HistoryEntryList
+              anchorId={multi ? selection.anchor : undefined}
+              disabled={preparing || Boolean(clip)}
+              hiddenOlderCount={hiddenOlderCount}
+              listProps={multi && !clip && !preparing ? selection.pointerHandlers : undefined}
+              multi={multi}
+              onReplayVoice={onReplayVoice}
+              onRevert={onRevert}
+              onSaveVoice={onSaveVoice}
+              onSelect={
+                multi && !clip && !preparing
+                  ? (event, entryId) => {
+                      if (feedback) setFeedback(undefined);
+                      selection.click(event, entryId);
+                    }
+                  : undefined
+              }
+              onShowMore={() => setVisibleLimit((current) => current + historyRenderBatchSize)}
+              roleLabels={roleLabels}
+              rows={renderedEntries}
+              selected={selection.selected}
+            />
           ) : null}
         </div>
         {multi ? (
@@ -491,6 +462,7 @@ export function HistoryDialog({
         onClose={() => setVnExportSnapshot(null)}
         open={open && Boolean(vnExportSnapshot)}
         rangeCount={vnExportSnapshot?.rangeCount}
+        stage
         selectedEntryAnchors={vnExportSnapshot?.selectedEntryAnchors}
         selectedEntryIds={vnExportSnapshot?.selectedEntryIds}
         startEntryId={vnExportSnapshot?.startEntryId}

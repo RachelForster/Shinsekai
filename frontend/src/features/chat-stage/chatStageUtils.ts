@@ -109,3 +109,28 @@ export function transportStatusText(
   }
   return t("chat.transport.connecting");
 }
+
+const RUNTIME_STATUSES = [
+  "error",
+  "generating",
+  "idle",
+  "initializing",
+  "listening",
+  "paused",
+  "replaying",
+  "speaking",
+  "streaming",
+] as const;
+
+/** "plain" is a neutral label; "character" is a line in the character's own voice (a theme's choice). */
+export type RuntimeStatusWording = "plain" | "character";
+
+/** A runtime status in the given wording; an unknown status is shown as it came. */
+export function runtimeStatusText(
+  t: (key: MessageKey) => string,
+  status: string,
+  wording: RuntimeStatusWording = "plain",
+) {
+  const known = RUNTIME_STATUSES.find((item) => item === status);
+  return known ? t(`chat.runtimeStatus.${wording}.${known}`) : status;
+}

@@ -146,13 +146,13 @@ def test_selected_effect_context_includes_persistent_ambient_assets():
     )
     assert context.catalog == (
         EffectCatalogItem(
-            "rain", "ambient_audio", ("ambient", "shelter", "expose", "stop")
+            "rain", "ambient_audio", ("ambient", "shelter", "expose", "ambient-stop")
         ),
         EffectCatalogItem(
-            "下雨", "ambient_audio", ("ambient", "shelter", "expose", "stop")
+            "下雨", "ambient_audio", ("ambient", "shelter", "expose", "ambient-stop")
         ),
         EffectCatalogItem(
-            "fog", "ambient", ("ambient", "shelter", "expose", "stop")
+            "fog", "ambient", ("ambient", "shelter", "expose", "ambient-stop")
         ),
     )
 

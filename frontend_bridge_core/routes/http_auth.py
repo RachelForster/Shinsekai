@@ -23,6 +23,8 @@ from sdk.host.path_utils import reject_control_chars
 BRIDGE_AUTH_HEADER = "X-Shinsekai-Bridge-Token"
 BRIDGE_AUTH_QUERY = "shinsekai_bridge_token"
 BRIDGE_AUTH_COOKIE = "shinsekai_bridge_token"
+AGENT_DELEGATION_HEADER = "X-Shinsekai-Agent-Delegation"
+_AGENT_DELEGATION_PREFIX = "/api/agent/delegations"
 
 _ALLOWED_CUSTOM_ORIGIN_SCHEMES = {"shinsekai", "tauri"}
 # WebView2 exposes registered Tauri protocols as http(s)://<scheme>.localhost.
@@ -38,6 +40,14 @@ _ALLOWED_LOCAL_ORIGIN_HOSTS = {
 def _is_remote_admin_path(path: str) -> bool:
     normalized = normalize_bridge_path(path)
     return normalized == "/api/remote" or normalized.startswith("/api/remote/")
+
+
+def is_agent_delegation_path(path: str) -> bool:
+    """Role-chat delegation routes, spelled plainly (other spellings stay master-only)."""
+    raw = str(path or "").split("?", 1)[0]
+    return normalize_bridge_path(raw) == raw and (
+        raw == _AGENT_DELEGATION_PREFIX or raw.startswith(_AGENT_DELEGATION_PREFIX + "/")
+    )
 
 
 class BridgeHttpAuthMixin:
@@ -120,10 +130,22 @@ class BridgeHttpAuthMixin:
             return True
         return self._allowed_origin_header(origin) is not None
 
+    def _bearer_token_from_request(self) -> str:
+        raw = str(self.headers.get("Authorization") or "").strip()
+        if not raw:
+            return ""
+        parts = raw.split(None, 1)
+        if len(parts) != 2 or parts[0].lower() != "bearer":
+            return ""
+        return parts[1].strip()
+
     def _auth_token_from_request(self) -> str:
         header_token = str(self.headers.get(BRIDGE_AUTH_HEADER) or "").strip()
         if header_token:
             return header_token
+        bearer_token = self._bearer_token_from_request()
+        if bearer_token:
+            return bearer_token
         parsed = urlparse(getattr(self, "path", ""))
         query = parse_qs(parsed.query)
         query_token = str(
@@ -149,6 +171,13 @@ class BridgeHttpAuthMixin:
             if hmac.compare_digest(header_token, required):
                 return ("master", None)
             plugin_id = verify_plugin_token(required, header_token)
+            return ("plugin", plugin_id) if plugin_id is not None else ("invalid", None)
+
+        bearer_token = self._bearer_token_from_request()
+        if bearer_token:
+            if hmac.compare_digest(bearer_token, required):
+                return ("master", None)
+            plugin_id = verify_plugin_token(required, bearer_token)
             return ("plugin", plugin_id) if plugin_id is not None else ("invalid", None)
 
         parsed = urlparse(getattr(self, "path", ""))
@@ -209,7 +238,31 @@ class BridgeHttpAuthMixin:
             return False
         return self._is_loopback_client()
 
+    def _agent_delegation_grant(self, path: str) -> Any:
+        """The chat scope granted by a delegation credential, on delegation routes only."""
+        if not is_agent_delegation_path(path):
+            return None
+        token = str(self.headers.get(AGENT_DELEGATION_HEADER) or "").strip()
+        services = getattr(self.state, "services", None)
+        delegations = getattr(getattr(services, "agent", None), "delegations", None)
+        if not token or delegations is None:
+            return None
+        return delegations.verify(token)
+
+    def _require_agent_delegation(self, path: str) -> None:
+        # Only the local chat process holds the credential; the bridge token is
+        # not accepted here, and no other route accepts the credential.
+        if (
+            not self._request_origin_allowed()
+            or not self._is_desktop_local_request()
+            or self._agent_delegation_grant(path) is None
+        ):
+            raise PermissionError("invalid Agent delegation authorization")
+
     def _require_authorized_read(self, path: str) -> None:
+        if is_agent_delegation_path(path):
+            self._require_agent_delegation(path)
+            return
         auth_kind, plugin_id = self._auth_context()
         if auth_kind == "invalid":
             if path.startswith("/api/agent/"):
@@ -266,6 +319,9 @@ class BridgeHttpAuthMixin:
     def _require_authorized_write(self, path: str, method: str = "POST") -> None:
         if not self._request_origin_allowed():
             raise PermissionError("request origin is not allowed")
+        if is_agent_delegation_path(path):
+            self._require_agent_delegation(path)
+            return
         if _is_remote_admin_path(path):
             auth_kind, _plugin_id = self._auth_context()
             if auth_kind != "master" or not self._is_desktop_local_request():
@@ -303,8 +359,10 @@ class BridgeHttpAuthMixin:
 
 
 __all__ = [
+    "AGENT_DELEGATION_HEADER",
     "BRIDGE_AUTH_COOKIE",
     "BRIDGE_AUTH_HEADER",
     "BRIDGE_AUTH_QUERY",
     "BridgeHttpAuthMixin",
+    "is_agent_delegation_path",
 ]

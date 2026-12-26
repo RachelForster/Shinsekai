@@ -4,6 +4,7 @@ import { useI18n } from "../../../shared/i18n";
 import {
   AsyncButton,
   Button,
+  definePageSection,
   handleIdentityKeyDown,
   InlineIdentityConfirm,
   TextInput,
@@ -111,3 +112,10 @@ export function BackgroundInfoSection({ ctx, id }: PageSectionProps<BackgroundPa
     </section>
   );
 }
+
+export const pageSection = definePageSection<BackgroundPageContext>({
+  Component: BackgroundInfoSection,
+  id: "background-info",
+  navLabelKey: "background.section.info",
+  order: 10,
+});

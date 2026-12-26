@@ -2,6 +2,7 @@ import { useCallback, type Dispatch, type RefObject } from "react";
 
 import { sendChatCommand } from "../../../entities/chat/repository";
 import type { MessageKey } from "../../../shared/i18n";
+import { formatPlatformError } from "../../../shared/platform/errors";
 import type { ChatCommand, ChatOption, ChatSendPayload, ChatTurnOptions } from "../../../shared/platform/types";
 import type { ToastPayload } from "../../../shared/ui";
 import { chatAttachmentDisplayText } from "../attachments";
@@ -154,7 +155,7 @@ export function useChatStageComposerController({
         dispatch({ options: previous, type: "setTurnOptions" });
         showToast({
           kind: "error",
-          message: error instanceof Error ? error.message : t("chat.error.commandFallback"),
+          message: error instanceof Error ? formatPlatformError(error, t) : t("chat.error.commandFallback"),
           title: t("common.operationFailed"),
         });
       });

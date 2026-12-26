@@ -30,7 +30,8 @@ export interface ScreenOcrRegion {
   height: number;
 }
 
-export type ScreenOcrScope = { mode: "bottom" | "full" } | { mode: "region"; region: ScreenOcrRegion };
+/** `auto` reads the whole page when the screen shows one, otherwise only the subtitles. */
+export type ScreenOcrScope = { mode: "auto" | "bottom" | "full" } | { mode: "region"; region: ScreenOcrRegion };
 
 export type ScreenPlaybackAudioState = "unavailable" | "playing" | "quiet" | "stopped";
 
@@ -43,10 +44,18 @@ export interface ScreenPlaybackAudioSettings {
   quietRatio: number;
 }
 
+/** Whether screen frames were sent, masked or held back because of excluded windows. */
+export interface PerceptionFramePrivacy {
+  blocked: boolean;
+  reason: string;
+  maskedRegions: number;
+}
+
 export interface PerceptionRuntimeState {
   enabled: boolean;
   active: boolean;
   screenShareActive: boolean;
+  capturePaused?: boolean;
   videoCallActive?: boolean;
   model: string;
   baseUrl: string;
@@ -61,6 +70,9 @@ export interface PerceptionRuntimeState {
   proactiveEnabled: boolean;
   salienceThreshold: number;
   lastError: string;
+  /** Frames are shared, but the vision service cannot be reached: nobody is watching. */
+  serviceUnreachable?: boolean;
+  framePrivacy?: PerceptionFramePrivacy;
   rawBuffer?: PerceptionRawBufferStats;
   rpCache?: PerceptionRpCacheStatus;
 }
@@ -140,8 +152,15 @@ export interface PerceptionStatusResponse {
   health?: PerceptionHealthProbe;
 }
 
+/** What the user picked in the share dialog; `unknown` when the browser does not say. */
+export type ScreenShareSurface = "monitor" | "window" | "browser" | "unknown";
+
 export interface PerceptionIngestInput {
+  /** Screen share only: true drops what the backend queued and stops all reading until false. */
+  capturePaused?: boolean;
   capturedAtMs?: number;
+  forUserQuery?: boolean;
+  frameDiff?: number;
   source?: string;
   game?: string;
   state?: Record<string, unknown>;
@@ -157,6 +176,9 @@ export interface PerceptionIngestInput {
   height?: number;
   screenPlaybackAudio?: ScreenPlaybackAudioState;
   screenShareActive?: boolean;
+  shareSurface?: ScreenShareSurface;
+  /** Native id of the shared window when the browser exposes it (Chromium track label). */
+  shareWindowHandle?: number;
   videoCallActive?: boolean;
 }
 

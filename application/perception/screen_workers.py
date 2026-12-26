@@ -12,8 +12,16 @@ from typing import Any
 from ai.perception.cloud_summary import summarize_vision_window
 from ai.perception.decision_client import PerceptionDecisionClient
 from application.perception.cursor_reader import CursorObservation
-from application.perception.reflex_policy import comparison_text, short_reading_focus
-from core.perception.models import PerceptionConfig, ReflexDecision
+from application.perception.privacy.cursor_scope import ScopedCursorProbe
+from application.perception.reflex_policy import comparison_text
+from application.perception.service_reachability import (
+    check_service,
+    is_connection_failure,
+    set_service_unreachable,
+)
+from application.perception.strategy_wiring import plan_frame_ingestion
+from application.perception.text_reflex_worker import maybe_schedule_text_micro_reflex
+from core.perception.models import PerceptionConfig, ScreenOcrScope
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +36,7 @@ def run_ocr_loop(
     previous_frame = None
     previous_scope = None
     last_run = 0.0
+    last_cost = 0.0
     wake_timeout = 1.0
     warned = False
     while not coord._stop_event.is_set():
@@ -37,40 +46,86 @@ def run_ocr_loop(
         if coord._stop_event.is_set():
             break
         cfg = coord.current_config()
+        check_service(coord, cfg, monotonic_fn())
         if not cfg.use_local_ocr:
             continue
+        ocr_policy = coord.rp_input_cache.policy.ocr
         with coord._lock:
             scope = coord._screen_generation, coord._analysis_epoch, coord._ocr_scope_revision
             if scope != previous_scope:
-                previous_scope, previous_frame, last_run, warned = scope, None, 0.0, False
+                previous_scope, previous_frame, last_run, last_cost, warned = scope, None, 0.0, 0.0, False
             frame = coord._latest_screen_frame
+            frame_diff = float(getattr(coord, "_latest_screen_frame_diff", 0.0))
+            # A full page takes seconds to read, and a still screen sends no newer frame meanwhile.
+            max_frame_age = max(
+                ocr_policy.frame_max_age_floor_sec,
+                cfg.ocr_interval_sec * 2,
+                last_cost * ocr_policy.frame_age_cost_multiplier,
+            )
             if (
                 not coord._screen_share_active
+                or coord._capture_paused
                 or frame is None
                 or frame is previous_frame
-                or time_fn() - frame.captured_at > max(3.0, cfg.ocr_interval_sec * 2)
+                or time_fn() - frame.captured_at > max_frame_age
             ):
                 continue
-        delay = last_run + cfg.ocr_interval_sec - monotonic_fn()
+        pace = cfg.ocr_interval_sec
+        if not coord.is_user_query_refresh_active(now_mono=monotonic_fn()):
+            pace = max(pace, min(ocr_policy.max_pace_sec, last_cost * ocr_policy.pace_cost_multiplier))
+        delay = last_run + pace - monotonic_fn()
         if delay > 0:
             wake_timeout = delay
             continue
+        ocr_plan = plan_frame_ingestion(
+            coord,
+            source=frame.source,
+            frame_diff=frame_diff,
+            has_new_subtitle=False,
+            ocr_enabled=cfg.use_local_ocr,
+            is_user_query=coord.is_user_query_refresh_active(now_mono=monotonic_fn()),
+            now_mono=monotonic_fn(),
+            now_wall=time_fn(),
+            admission_mode=True,
+        )
+        if not ocr_plan.run_ocr:
+            continue
+        effective_frame = frame
+        planned_mode = ocr_plan.ocr_scope_mode
+        current_scope = frame.ocr_scope
+        current_mode = current_scope.mode if current_scope is not None else ""
+        if current_mode == "auto" and planned_mode != "full":
+            planned_mode = "auto"  # the recognized text itself decides between a page and subtitles
+        if current_mode not in ("region", "full", planned_mode):
+            effective_frame = replace(frame, ocr_scope=ScreenOcrScope(mode=planned_mode))
         previous_frame = frame
         last_run = monotonic_fn()
+        with coord._lock:
+            coord._last_ocr_monotonic = last_run
         try:
-            text = coord.decision_client.read_screen_text(frame, cfg)
+            text = coord.decision_client.read_screen_text(effective_frame, cfg)
         except Exception as exc:
             if not warned:
                 logger.warning("screen OCR failed: %s", exc)
                 warned = True
+            if is_connection_failure(exc) and scope == (
+                coord._screen_generation, coord._analysis_epoch, coord._ocr_scope_revision
+            ):
+                set_service_unreachable(coord, True)
+            last_cost = max(0.0, monotonic_fn() - last_run)
             continue
         warned = False
+        set_service_unreachable(coord, False)
+        last_cost = max(0.0, monotonic_fn() - last_run)
+        page = text if ocr_policy.is_page_text(text) else ""
+        if page:
+            text = ""  # subtitle-only paths (bubbles, scene votes, the vision prompt) skip page text
         with coord._lock:
             if (
                 scope != (coord._screen_generation, coord._analysis_epoch, coord._ocr_scope_revision)
                 or coord._stop_event.is_set()
                 or not coord.current_config().use_local_ocr
-                or time_fn() - frame.captured_at > max(3.0, cfg.ocr_interval_sec * 2)
+                or time_fn() - frame.captured_at > (ocr_policy.page_result_max_age_sec if page else max_frame_age)
             ):
                 continue
             had_subtitle = bool(comparison_text(coord._latest_ocr[1]))
@@ -89,9 +144,31 @@ def run_ocr_loop(
                     coord._recent_screen_text.append(sample)
                     latest = coord._latest_screen_frame
                     if latest and 0 <= latest.captured_at - frame.captured_at <= max(2.0, cfg.ocr_interval_sec * 2):
-                        coord.raw_buffer.ingest_frame(latest)
-                        coord._wake_event.set()
-            coord.rp_input_cache.record_screen_text(text, captured_at=frame.captured_at)
+                        sub_wake_plan = plan_frame_ingestion(
+                            coord,
+                            source=latest.source,
+                            frame_diff=0.0,
+                            has_new_subtitle=True,
+                            ocr_enabled=cfg.use_local_ocr,
+                            is_user_query=coord.is_user_query_refresh_active(now_mono=monotonic_fn()),
+                            now_mono=monotonic_fn(),
+                            now_wall=time_fn(),
+                            admission_mode=True,
+                        )
+                        if sub_wake_plan.run_vlm:
+                            coord.raw_buffer.ingest_frame(latest)
+                            coord._wake_event.set()
+            if page:
+                coord.rp_input_cache.record_screen_text(page, captured_at=frame.captured_at, source="page")
+            else:
+                coord.rp_input_cache.record_screen_text(text, captured_at=frame.captured_at)
+        if key:
+            maybe_schedule_text_micro_reflex(
+                coord,
+                cfg,
+                time_fn=time_fn,
+                monotonic_fn=monotonic_fn,
+            )
 
 
 def step_cursor_once(
@@ -109,18 +186,25 @@ def step_cursor_once(
     mono = monotonic_fn() if now_mono is None else float(now_mono)
     wall = time_fn() if now_wall is None else float(now_wall)
     with coord._lock:
-        if coord._stop_event.is_set() or not coord._screen_share_active:
+        if coord._stop_event.is_set() or not coord._screen_share_active or coord._capture_paused:
             return None
-        scope = (coord._screen_generation, coord._analysis_epoch)
+        scope = (coord._screen_generation, coord._analysis_epoch, coord._cursor_generation)
         subtitles_active = coord._are_subtitles_active_locked(mono)
         policy = coord.rp_input_cache.policy
+        share_target = coord._share_target
 
+    privacy = coord.privacy_settings()
+    if not privacy.cursor_reading_enabled:
+        return None
+    scoped_probe = ScopedCursorProbe(
+        probe, target=share_target, inventory=coord._window_inventory, rules=privacy.excluded_windows
+    )
     cfg = coord.current_config()
     try:
         sample = probe.sample()
         obs = coord._cursor_tracker.step(
             sample=sample,
-            probe=probe,
+            probe=scoped_probe,
             ocr_fn=lambda patch_frame: coord.decision_client.read_screen_text(patch_frame, cfg),
             use_local_ocr=cfg.use_local_ocr,
             subtitles_active=subtitles_active,
@@ -139,7 +223,9 @@ def step_cursor_once(
         if (
             coord._stop_event.is_set()
             or not coord._screen_share_active
-            or scope != (coord._screen_generation, coord._analysis_epoch)
+            or coord._capture_paused
+            or not coord.privacy_settings().cursor_reading_enabled
+            or scope != (coord._screen_generation, coord._analysis_epoch, coord._cursor_generation)
         ):
             return None
         check_mono = monotonic_fn() if now_mono is None else mono
@@ -159,23 +245,6 @@ def step_cursor_once(
             coord._latest_cursor_ocr = (obs.captured_at, obs.text)
 
     if changed:
-        reading = short_reading_focus(obs.text)
-        if reading and (obs.source == "highlight" or not coord.rp_input_cache.player_busy):
-            char_name, _brief, expressions, sprite_choices, sprite_count = coord._character_prompt_metadata()
-            effective_cfg = (
-                replace(cfg, reflex_cooldown_sec=min(3.5, cfg.reflex_cooldown_sec))
-                if obs.source == "highlight"
-                else cfg
-            )
-            coord._maybe_fire_reflex(
-                ReflexDecision(act=True, bark=f"（正在读：{reading}）"),
-                character_name=char_name,
-                expressions=expressions,
-                sprite_count=sprite_count,
-                config=effective_cfg,
-                sprite_choices=sprite_choices,
-                now_mono=mono,
-            )
         coord._emit_state()
         if obs.source == "highlight":
             coord._maybe_trigger_proactive(cfg)
@@ -193,7 +262,7 @@ def run_cursor_loop(coord: Any) -> None:
         logger.debug("cursor probe thread init failed", exc_info=True)
     while not coord._stop_event.is_set():
         with coord._lock:
-            active = coord._screen_share_active
+            active = coord._screen_share_active and not coord._capture_paused
         if not active:
             coord._cursor_wake_event.wait(timeout=1.0)
             coord._cursor_wake_event.clear()

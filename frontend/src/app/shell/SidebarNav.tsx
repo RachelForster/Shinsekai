@@ -27,6 +27,7 @@ import { canConnectRemotePc, isDesktopOnlyFeaturesHidden, isRemotePcActive } fro
 import { hasUseQueryExport, useOptionalQueryClient } from "../../shared/plugin/optionalQueryClient";
 import { localizePluginSidebarPage } from "../../shared/plugin/pluginI18n";
 import { renderPluginIcon } from "../../shared/plugin/pluginIcons";
+import { ApiUsageButton } from "./ApiUsageButton";
 import { useAppUpdateInfo } from "./useAppUpdateInfo";
 
 const GITHUB_REPO_URL = "https://github.com/RachelForster/Shinsekai";
@@ -50,7 +51,7 @@ const settingsLinks = [
 ] satisfies SidebarLink[];
 
 const extensionLinks = [
-  { icon: Plug, labelKey: "nav.plugins", to: "/settings/plugins" },
+  { end: true, icon: Plug, labelKey: "nav.plugins", to: "/settings/plugins" },
   {
     icon: Palette,
     isActive: (pathname) => pathname.startsWith("/settings/system/chat-themes"),
@@ -334,6 +335,7 @@ export function SidebarNav({ onAssistantToggle, assistantOpen }: SidebarNavProps
               <span className="sidebar__link-label">{runtimeModeLabel}</span>
             </button>
           ) : null}
+          <ApiUsageButton />
           <button
             aria-pressed={assistantOpen}
             className="sidebar__link sidebar__link--button"

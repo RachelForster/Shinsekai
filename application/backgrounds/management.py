@@ -19,7 +19,7 @@ from application.backgrounds.package_transfer import (
 )
 from application.media.resource_paths import MediaResourcePaths
 from application.runtime.state import _jsonify
-from config.background_manager import BackgroundManager
+from config.background_ops.manager import BackgroundManager
 from core.storage.prefix_relocation_journal import FilePrefixRelocationJournal
 from i18n import is_operation_error_message
 from config.background_ops import (

@@ -1,10 +1,12 @@
-import { ArrowLeft, LoaderCircle, Paintbrush, Play, Plus, RefreshCw, Save } from "lucide-react";
+import { ArrowLeft, LoaderCircle, Paintbrush, Play, Plus, RefreshCw, Save, Send } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type RefObject } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
+import { useIsPhoneViewport } from "../../shared/hooks/useIsPhoneViewport";
 import { useI18n } from "../../shared/i18n";
+import { ApiUsageButton } from "./ApiUsageButton";
 
-type PrimaryActionKind = "add" | "customize" | "play" | "refresh" | "save";
+type PrimaryActionKind = "add" | "customize" | "play" | "refresh" | "save" | "send";
 
 interface TopBarConfig {
   actionKind: PrimaryActionKind;
@@ -29,31 +31,6 @@ const EMPTY_ACTION_STATE: PrimaryActionState = {
   present: false,
 };
 
-function useIsMobileViewport() {
-  const [isMobile, setIsMobile] = useState(() =>
-    typeof window !== "undefined" && typeof window.matchMedia === "function"
-      ? window.matchMedia("(max-width: 760px)").matches
-      : false,
-  );
-
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-      return;
-    }
-    const mql = window.matchMedia("(max-width: 760px)");
-    const update = () => setIsMobile(mql.matches);
-    update();
-    if (typeof mql.addEventListener === "function") {
-      mql.addEventListener("change", update);
-      return () => mql.removeEventListener("change", update);
-    }
-    mql.addListener(update);
-    return () => mql.removeListener(update);
-  }, []);
-
-  return isMobile;
-}
-
 function renderActionIcon(kind: PrimaryActionKind) {
   switch (kind) {
     case "add":
@@ -66,11 +43,13 @@ function renderActionIcon(kind: PrimaryActionKind) {
       return <RefreshCw aria-hidden className="button__icon" />;
     case "save":
       return <Save aria-hidden className="button__icon" />;
+    case "send":
+      return <Send aria-hidden className="button__icon" />;
   }
 }
 
 export function MobileTopAppBar({ outletRef }: { outletRef: RefObject<HTMLElement | null> }) {
-  const isMobile = useIsMobileViewport();
+  const isMobile = useIsPhoneViewport();
   const location = useLocation();
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -170,6 +149,30 @@ export function MobileTopAppBar({ outletRef }: { outletRef: RefObject<HTMLElemen
       };
     }
 
+    if (pathname.startsWith("/settings/plugins")) {
+      return {
+        actionKind: "send",
+        primarySelector: ".page__header .button--primary",
+        title: t("nav.plugins"),
+      };
+    }
+
+    if (pathname.startsWith("/settings/onboarding")) {
+      return {
+        actionKind: "save",
+        primarySelector: ".page__header .button--primary",
+        title: t("nav.onboarding"),
+      };
+    }
+
+    if (pathname.startsWith("/settings/tools") || pathname.startsWith("/settings/music-cover")) {
+      return {
+        actionKind: "save",
+        primarySelector: ".page__header .button--primary",
+        title: t(pathname.startsWith("/settings/tools") ? "nav.tools" : "nav.musicCover"),
+      };
+    }
+
     if (pathname.startsWith("/settings/logs")) {
       return {
         actionKind: "refresh",
@@ -264,6 +267,8 @@ export function MobileTopAppBar({ outletRef }: { outletRef: RefObject<HTMLElemen
           >
             <ArrowLeft aria-hidden className="icon-button__icon" />
           </button>
+        ) : ["/settings/api", "/settings/system", "/settings/templates"].includes(location.pathname) ? (
+          <ApiUsageButton compact />
         ) : null}
       </div>
       <h1 className="m3-top-app-bar__title">{config.title}</h1>

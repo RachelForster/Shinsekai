@@ -1,7 +1,9 @@
 import type {
   ChatAttachmentInput,
   ChatBehaviorState,
+  ChatBusyKind,
   ChatHistoryEntry,
+  ChatNotificationKind,
   ChatOption,
   ChatRuntimeStatus,
   ChatSnapshot,
@@ -46,6 +48,7 @@ export type ChatAudioCommand =
       volume: number;
     }
   | { kind: "voice-stop"; playbackId: string; seq: number }
+  | { kind: "voice-prefetch"; seq: number; url: string }
   | { kind: "effect-play"; seq: number; url: string }
   | { key: string; kind: "effect-loop-start"; seq: number; url: string }
   | { key: string; kind: "effect-loop-stop"; seq: number }
@@ -107,6 +110,7 @@ export interface ChatStageState extends Omit<
   audioCommands: ChatAudioCommand[];
   asrTranscript?: string;
   busyDurationSeconds?: number;
+  busyKind?: ChatBusyKind | "";
   busyText?: string;
   cgPath?: string;
   dialogHtml?: string;
@@ -114,6 +118,8 @@ export interface ChatStageState extends Omit<
   eventSeq: number;
   layers: ChatStageLayers;
   inputAttachments: ChatAttachmentInput[];
+  notificationMessageKey?: string;
+  notificationMessageParams?: Record<string, string | number>;
   notificationText?: string;
   optimisticSubmission?: {
     attachmentsEditedAfterSubmission: boolean;
@@ -130,6 +136,8 @@ export interface ChatStageState extends Omit<
       error?: string;
       inputDraft: string;
       inputAttachments: ChatAttachmentInput[];
+      notificationMessageKey?: string;
+      notificationMessageParams?: Record<string, string | number>;
       notificationText?: string;
       options: ChatOption[];
       sessionClosedReason?: string;
@@ -159,6 +167,7 @@ export interface ChatStageViewModel {
   backgroundTransition?: ChatStageBackgroundTransition | null;
   behavior?: ChatBehaviorState | null;
   bgmPath?: string;
+  busyKind: ChatBusyKind;
   busyText?: string;
   cgPath?: string;
   dialogCharacterName?: string;
@@ -169,6 +178,7 @@ export interface ChatStageViewModel {
   inputAttachments: ChatAttachmentInput[];
   inputDraft: string;
   layers: ChatStageLayers;
+  notificationKind: ChatNotificationKind;
   notificationText?: string;
   options: ChatOption[];
   perception?: PerceptionRuntimeState | null;
@@ -185,6 +195,8 @@ export interface ChatStageViewModel {
   transportState: ChatTransportState;
   userDisplayName: string;
   voiceLanguage?: string;
+  /** Stays up while frames are shared but nobody can watch them. */
+  watchingNotice?: string;
 }
 
 export type ChatStageAction =

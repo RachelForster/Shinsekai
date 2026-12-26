@@ -86,9 +86,8 @@ describe("TtsSetupSection", () => {
     fireEvent.click(screen.getByRole("combobox", { name: "TTS 服务商" }));
     const optionTexts = screen.getAllByRole("option").map((node) => node.textContent ?? "");
     expect(optionTexts.some((text) => text.includes("SiliconFlow") || text.includes("硅基流动"))).toBe(true);
-    expect(
-      optionTexts.some((text) => /Genie|GPT[- ]?SoVITS|Kaggle|Index|Fish Audio.*(GGUF|Local)|Qwen3/i.test(text)),
-    ).toBe(false);
+    expect(optionTexts).not.toContain("GPT-SoVITS");
+    expect(optionTexts.some((text) => /Genie|Index|Fish Audio.*(GGUF|Local|本机)|Qwen3/i.test(text))).toBe(false);
     fireEvent.click(screen.getByRole("combobox", { name: "TTS 服务商" }));
 
     // Primary voice/model visible right away; base_url stays inside collapsed advanced section.

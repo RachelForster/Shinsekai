@@ -1,11 +1,11 @@
 """
-运行时界面文案（英语 / 简体中文 / 日语）。
+后端进程直出三语文案（英语 / 简体中文 / 日语）。
 
 用法:
-    from i18n import tr, init_i18n
+    from i18n import tr, tr_in_bundle, init_i18n
     init_i18n("zh_CN")  # 应用启动时从 system_config.ui_language 读取
-    label.setText(tr("main.window_title"))
-    tr("greeting.hello", name="User")  # 文案中可用 {name}
+    tr("main.notify_chat")
+    tr_in_bundle("main.notify_tool_calling", "en", name="search")  # 文案中可用 {name}
 """
 
 from __future__ import annotations
@@ -151,10 +151,8 @@ def is_operation_error_message(message: object) -> bool:
 
 def tr_in_bundle(key: str, bundle: str, **kwargs: Any) -> str:
     """从指定语言包取文案（如 ``zh_CN``），不改变当前界面语言。缺失则回退英文再 key。"""
-    if not _bundles:
-        for code in SUPPORTED_LANGS:
-            _bundles[code] = _load_json(code)
     code = bundle if bundle in SUPPORTED_LANGS else normalize_lang(bundle)
+    _ensure_bundles(code)
     s = _resolve(key, code) or _resolve(key, "en")
     if s is None or s == "":
         s = key

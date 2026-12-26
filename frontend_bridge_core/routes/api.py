@@ -12,14 +12,7 @@ from frontend_bridge_core.chat_session import (
     start_chat_initialization,
     wait_for_chat_runtime_ready,
 )
-from frontend_bridge_core.routes.background_routes import BACKGROUND_ROUTES
-from frontend_bridge_core.routes.agent_routes import AGENT_ROUTES
-from frontend_bridge_core.routes.character_routes import CHARACTER_ROUTES
-from frontend_bridge_core.routes.character_voice_routes import CHARACTER_VOICE_ROUTES
-from frontend_bridge_core.routes.avatar_runtime_routes import AVATAR_RUNTIME_ROUTES
-from frontend_bridge_core.routes.character_relation_routes import CHARACTER_RELATION_ROUTES
-from frontend_bridge_core.routes.chat_routes import CHAT_ROUTES
-from frontend_bridge_core.routes.effect_routes import EFFECT_ROUTES
+from frontend_bridge_core.routes.discovery import discover_api_routes
 from frontend_bridge_core.routes.file_transport import (
     FileTransport,
     dispatch_file_request,
@@ -30,21 +23,7 @@ from frontend_bridge_core.routes.http_handler import (
     BRIDGE_AUTH_QUERY,
     BridgeHttpHandler,
 )
-from frontend_bridge_core.routes.memory_routes import MEMORY_ROUTES
-from frontend_bridge_core.routes.knowledge_routes import KNOWLEDGE_ROUTES
-from frontend_bridge_core.routes.reminder_routes import REMINDER_ROUTES
-from frontend_bridge_core.routes.model_asset_routes import MODEL_ASSET_ROUTES
-from frontend_bridge_core.routes.operation_routes import OPERATION_ROUTES
-from frontend_bridge_core.routes.perception_routes import PERCEPTION_ROUTES
-from frontend_bridge_core.routes.plugin_routes import PLUGIN_ROUTES
-from frontend_bridge_core.routes.remote_routes import REMOTE_ROUTES
 from frontend_bridge_core.routes.router import Router
-from frontend_bridge_core.routes.system_routes import SYSTEM_ROUTES
-from frontend_bridge_core.routes.novel_routes import NOVEL_ROUTES
-from frontend_bridge_core.routes.story_routes import STORY_ROUTES
-from frontend_bridge_core.routes.template_routes import TEMPLATE_ROUTES
-from frontend_bridge_core.routes.transfer_routes import TRANSFER_ROUTES
-from frontend_bridge_core.routes.utility_routes import UTILITY_ROUTES
 
 __all__ = [
     "BRIDGE_AUTH_COOKIE",
@@ -53,32 +32,7 @@ __all__ = [
     "FrontendBridgeHandler",
 ]
 
-_API_ROUTER = Router(
-    [
-        *SYSTEM_ROUTES,
-        *AGENT_ROUTES,
-        *NOVEL_ROUTES,
-        *STORY_ROUTES,
-        *CHARACTER_ROUTES,
-        *CHARACTER_VOICE_ROUTES,
-        *AVATAR_RUNTIME_ROUTES,
-        *CHARACTER_RELATION_ROUTES,
-        *CHAT_ROUTES,
-        *BACKGROUND_ROUTES,
-        *EFFECT_ROUTES,
-        *MEMORY_ROUTES,
-        *KNOWLEDGE_ROUTES,
-        *REMINDER_ROUTES,
-        *MODEL_ASSET_ROUTES,
-        *TEMPLATE_ROUTES,
-        *OPERATION_ROUTES,
-        *PERCEPTION_ROUTES,
-        *PLUGIN_ROUTES,
-        *REMOTE_ROUTES,
-        *TRANSFER_ROUTES,
-        *UTILITY_ROUTES,
-    ]
-)
+_API_ROUTER = Router(discover_api_routes())
 
 
 class FrontendBridgeHandler(BridgeHttpHandler):

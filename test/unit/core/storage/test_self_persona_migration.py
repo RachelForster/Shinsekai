@@ -115,7 +115,7 @@ def test_v2_migration_promotes_display_name_cascades_and_is_idempotent(tmp_path:
         engine.migrate()
         with engine.write_connection() as conn:
             version = conn.execute("PRAGMA user_version").fetchone()[0]
-            assert version == 2
+            assert version == MAIN_DB_MIGRATIONS[-1].version
             conv_row = conn.execute("SELECT payload_json FROM conversations WHERE id = 'conv-1'").fetchone()
             assert conv_row is not None
             conv_data = json.loads(conv_row[0])

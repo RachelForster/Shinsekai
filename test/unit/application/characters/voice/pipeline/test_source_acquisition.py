@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import hashlib
 import socket
@@ -233,3 +233,5 @@ def test_ensure_yt_dlp_binary_verifies_sha256_and_rejects_tampered_payload(monke
     installed = ensure_yt_dlp_binary(tmp_path)
     assert installed.is_file()
     assert installed.read_bytes() == payload
+
+

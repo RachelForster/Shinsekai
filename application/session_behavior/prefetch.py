@@ -14,6 +14,7 @@ from ai.llm.speculative_dialog import (
     run_speculative_dialog_generation,
 )
 from ai.llm.template.integrations.localization import LocaleInput
+from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID
 
 
 @dataclass
@@ -92,6 +93,7 @@ class SpeculativePrefetchCoordinator:
         media_selection_mode: str = "indexed",
         speaker_requires_media: Callable[[str], bool] | None = None,
         bound_speakers: Sequence[str] = (),
+        output_format_id: str = DEFAULT_DIALOG_FORMAT_ID,
     ) -> PrefetchHandle:
         """Schedule at most one background prefetch; supersedes any older ticket."""
         key = (str(branch_id or "main"), str(cache_key), int(state_version))
@@ -138,6 +140,7 @@ class SpeculativePrefetchCoordinator:
                         speaker_requires_media=speaker_requires_media,
                         bound_speakers=bound_speakers,
                         max_repair_retries=self._max_repair_retries,
+                        output_format_id=output_format_id,
                         locale=locale,
                     )
                 finally:

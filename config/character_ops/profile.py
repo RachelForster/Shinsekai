@@ -5,10 +5,13 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from pathlib import Path
-import shutil
 from typing import Any
 from uuid import uuid4
 
+from config.character_ops.prefix_ownership import (
+    refuse_moving_other_folders,
+    validate_prefix_ownership,
+)
 from config.character_ops.prefix_relocation import (
     PrefixRelocationError,
     PrefixRelocationJournalPort,
@@ -29,7 +32,7 @@ from config.character_ops.target import (
     _with_character_lock,
 )
 from i18n import err_tr, tr
-from config.schema import (
+from config.models import (
     Character,
     PortraitCrop,
     SELF_PERSONA_ID,
@@ -40,7 +43,7 @@ from config.schema import (
     is_self_persona_id,
     is_self_persona_name,
 )
-from config.sprite_groups import normalize_sprite_group_list, set_sprite_group_value
+from config.sprites.groups import normalize_sprite_group_list, set_sprite_group_value
 
 _PROTECTED_PROFILE_FIELDS = frozenset(
     {
@@ -130,57 +133,6 @@ def _apply_sprite_patch_metadata(
     return merged_sprites
 
 
-def _validate_prefix_uniqueness(
-    target: CharacterPersistenceTarget,
-    prefix: str,
-    *,
-    raw_name: str,
-    trimmed_edit_as: str,
-    cleaned_id: str,
-    existing: Character | None,
-) -> None:
-    if not prefix:
-        return
-    owner_is_self = (
-        is_self_persona(existing)
-        if existing is not None
-        else (
-            is_self_persona_id(cleaned_id)
-            or (not trimmed_edit_as and is_self_persona_name(raw_name))
-        )
-    )
-    if existing is not None and is_self_persona(existing) and prefix != SELF_PERSONA_SPRITE_PREFIX:
-        raise CharacterProfileError(tr("crud.char.self_prefix_locked"))
-    if prefix == SELF_PERSONA_SPRITE_PREFIX and not owner_is_self:
-        self_char = find_self_persona(target.list_all())
-        self_name = str(getattr(self_char, "name", "") or SELF_PERSONA_NAME)
-        raise CharacterProfileError(
-            tr("crud.char.prefix_taken_self", prefix=prefix, self_name=self_name)
-        )
-    for candidate in target.list_all():
-        c_prefix = str(getattr(candidate, "sprite_prefix", "") or "").strip()
-        if not c_prefix or c_prefix != prefix:
-            continue
-        if existing is not None:
-            same_id = (
-                getattr(candidate, "id", None) is not None
-                and getattr(candidate, "id", None) == getattr(existing, "id", None)
-            )
-            if candidate is not existing and not same_id and candidate.name != existing.name:
-                raise CharacterProfileError(
-                    tr("crud.char.prefix_taken_other", prefix=prefix, owner=candidate.name)
-                )
-        elif trimmed_edit_as:
-            if candidate.name != trimmed_edit_as:
-                raise CharacterProfileError(
-                    tr("crud.char.prefix_taken_other", prefix=prefix, owner=candidate.name)
-                )
-        elif not (owner_is_self and is_self_persona(candidate)):
-            raise CharacterProfileError(
-                tr("crud.char.prefix_taken_other", prefix=prefix, owner=candidate.name)
-            )
-
-
 def _persist_records(target: CharacterPersistenceTarget, records: Sequence[Character]) -> None:
     if len(records) == 1:
         target.save_character(records[0])
@@ -226,7 +178,10 @@ def save_character_patch(
             existing_self = find_self_persona(target.list_all())
             if existing_self is not None and not is_self_persona_name(existing_self.name):
                 raise CharacterProfileError(tr("crud.char.rename_to_self_forbidden"))
-            existing = target.ensure_self_persona()
+            # A new character under the persona's name is the one way a deleted persona
+            # comes back; a save that still carries its id or old name is refused instead.
+            restore = getattr(target, "restore_self_persona", None)
+            existing = restore() if callable(restore) else target.ensure_self_persona()
         else:
             existing = resolve_mutable_character(target, raw_name)
 
@@ -263,7 +218,7 @@ def save_character_patch(
     if (existing_is_self or is_self_persona_id(cleaned_id)) and not prefix:
         prefix = SELF_PERSONA_SPRITE_PREFIX
 
-    _validate_prefix_uniqueness(
+    validate_prefix_ownership(
         target,
         prefix,
         raw_name=raw_name,
@@ -305,7 +260,6 @@ def save_character_patch(
             old_prefix
             and prefix
             and old_prefix != prefix
-            and not existing_is_self
             and any(root is not None for root in (upload_dir, voice_dir, model_dir))
         )
         if should_relocate:
@@ -329,6 +283,7 @@ def save_character_patch(
         lease: PrefixRelocationLease | None = None
         completed_renames = []
         if should_relocate:
+            refuse_moving_other_folders(old_prefix, existing, target.list_all())
             plan = plan_prefix_relocation(
                 old_prefix,
                 prefix,
@@ -408,20 +363,24 @@ def delete_character_and_assets(
     upload_dir: str | Path,
     voice_dir: str | Path,
     model_dir: str | Path,
+    confirmed_id: str = "",
 ) -> tuple[str, list[str]]:
     """Delete a character record and remove its managed asset directories."""
     current_names = [c.name for c in target.list_all()]
     if not name or name == "新角色":
         return err_tr("crud.char.select_to_delete"), current_names
-    if is_self_persona_name(name):
+    if is_self_persona_name(name) and confirmed_id != SELF_PERSONA_ID:
         return err_tr("crud.char.self_delete_forbidden"), current_names
 
     character = target.get_by_name(name)
     if character is None:
         return err_tr("crud.char.not_found", name=name), current_names
+    if confirmed_id and confirmed_id != character.id:
+        raise CharacterProfileError(tr("crud.char.not_found", name=name))
     if is_self_persona(character):
-        return err_tr("crud.char.self_delete_forbidden"), current_names
-    if getattr(character, "undeletable", False):
+        if confirmed_id != SELF_PERSONA_ID:
+            return err_tr("crud.char.self_delete_forbidden"), current_names
+    elif getattr(character, "undeletable", False):
         return err_tr("crud.char.builtin_delete_forbidden", name=character.name), current_names
 
     if not target.delete_character_record(character):
@@ -432,10 +391,9 @@ def delete_character_and_assets(
     if not sprite_prefix:
         return tr("crud.char.deleted_unloaded"), new_names
 
-    for base_dir in (upload_dir, voice_dir, model_dir):
-        char_dir = Path(base_dir) / sprite_prefix
-        if char_dir.exists():
-            shutil.rmtree(char_dir)
+    from config.character_ops.self_persona_reset import _remove_asset_dirs
+
+    _remove_asset_dirs(sprite_prefix, target.list_all(), (upload_dir, voice_dir, model_dir))
     return tr("crud.char.deleted", name=name), new_names
 
 

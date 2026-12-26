@@ -49,13 +49,14 @@ interface UseCharacterIdentityAndAutoSaveOptions {
   inCreateMode: boolean;
   isCreatingRef: MutableRefObject<boolean>;
   isDraftSynced: boolean;
-  lockedSelectedPersona: boolean;
+  selectedIsPersona: boolean;
   nameDirty: boolean;
   nameError: string;
   pendingAiActionsRef: MutableRefObject<number>;
   pendingDelete: string | null;
   pronunciationText: string;
   queryClient: QueryClient;
+  restoreAutoSaveRef: MutableRefObject<(targetKey?: string) => void>;
   savePending: boolean;
   selected: Character | undefined;
   selectedCharacterKey: string;
@@ -87,13 +88,14 @@ export function useCharacterIdentityAndAutoSave({
   inCreateMode,
   isCreatingRef,
   isDraftSynced,
-  lockedSelectedPersona,
+  selectedIsPersona,
   nameDirty,
   nameError,
   pendingAiActionsRef,
   pendingDelete,
   pronunciationText,
   queryClient,
+  restoreAutoSaveRef,
   savePending,
   selected,
   selectedCharacterKey,
@@ -138,7 +140,7 @@ export function useCharacterIdentityAndAutoSave({
       return t("character.validation.nameRequired");
     }
     const duplicate =
-      (!lockedSelectedPersona && trimmed === SELF_PERSONA_NAME) ||
+      (!selectedIsPersona && trimmed === SELF_PERSONA_NAME) ||
       data.some(
         (item) =>
           item !== selected &&
@@ -146,7 +148,7 @@ export function useCharacterIdentityAndAutoSave({
           item.name.trim().toLowerCase() === trimmed.toLowerCase(),
       );
     return duplicate ? t("identity.error.duplicateName", { name: trimmed }) : "";
-  }, [data, draft.name, lockedSelectedPersona, nameDirty, nameError, selected, t]);
+  }, [data, draft.name, selectedIsPersona, nameDirty, nameError, selected, t]);
 
   const liveSpritePrefixError = useMemo(() => {
     if (!spritePrefixDirty || !selected) {
@@ -160,7 +162,7 @@ export function useCharacterIdentityAndAutoSave({
       return t("character.validation.spritePrefixAscii");
     }
     const duplicate =
-      trimmed.toLowerCase() === SELF_PERSONA_SPRITE_PREFIX ||
+      (!selectedIsPersona && trimmed.toLowerCase() === SELF_PERSONA_SPRITE_PREFIX) ||
       data.some(
         (item) =>
           item !== selected &&
@@ -168,7 +170,7 @@ export function useCharacterIdentityAndAutoSave({
           item.sprite_prefix.trim().toLowerCase() === trimmed.toLowerCase(),
       );
     return duplicate ? t("identity.error.duplicatePrefix", { prefix: trimmed }) : "";
-  }, [data, draft.sprite_prefix, selected, spritePrefixDirty, spritePrefixError, t]);
+  }, [data, draft.sprite_prefix, selectedIsPersona, selected, spritePrefixDirty, spritePrefixError, t]);
 
   const currentPronunciationMap = useMemo(() => pronunciationTextToMap(pronunciationText), [pronunciationText]);
   const baselineAutoSaveKey = useMemo(() => (selected ? serializeCharacterNonIdentity(selected) : ""), [selected]);
@@ -258,12 +260,12 @@ export function useCharacterIdentityAndAutoSave({
   });
   cancelAutoSaveRef.current = autoSave.cancel;
   discardAutoSaveRef.current = autoSave.discardPending;
+  restoreAutoSaveRef.current = autoSave.restore;
 
   const validateIdentityCommit = useCallback(
     (field: "name" | "sprite_prefix"): boolean => {
       if (
         !selected ||
-        (field === "sprite_prefix" && lockedSelectedPersona) ||
         identitySavingField !== null ||
         identityMutation.isPending ||
         identityPendingRef.current ||
@@ -292,7 +294,6 @@ export function useCharacterIdentityAndAutoSave({
       identitySavingField,
       liveNameError,
       liveSpritePrefixError,
-      lockedSelectedPersona,
       pendingAiActionsRef,
       selected,
       showToast,
@@ -328,7 +329,7 @@ export function useCharacterIdentityAndAutoSave({
         sprite_prefix: field === "sprite_prefix" ? draft.sprite_prefix.trim() : latestSelected.sprite_prefix,
       });
       identityMutation.mutate({
-        character: lockedSelectedPersona && field === "name" ? { ...committed, display_name: "" } : committed,
+        character: selectedIsPersona && field === "name" ? { ...committed, display_name: "" } : committed,
         field,
         originalName: latestSelected.name,
         sourceKey: selectedCharacterKey,
@@ -349,7 +350,7 @@ export function useCharacterIdentityAndAutoSave({
       identityMutation,
       identityMutationEpochRef,
       identityPendingRef,
-      lockedSelectedPersona,
+      selectedIsPersona,
       resolveLatestSelectedCharacter,
       selected,
       selectedCharacterKey,

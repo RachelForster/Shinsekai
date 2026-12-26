@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from application.media.resource_urls import ResourceUrls
-from config.character_assets import get_character_assets
+from config.sprites.assets import get_character_assets
 from config.config_manager import character_name_key
 from core.messaging.stage_effects import (
     character_motion_duration_ms,

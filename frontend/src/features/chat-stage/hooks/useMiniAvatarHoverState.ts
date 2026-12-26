@@ -3,14 +3,15 @@ import { useCallback, useEffect, useRef, useState, type FocusEvent } from "react
 import type { ChatToolConfirmation } from "../../../shared/platform/types";
 import { MINI_AVATAR_HOVER_HIDE_MS, MINI_AVATAR_IDLE_BUBBLE_HIDE_MS } from "../components/miniAvatarDisplay";
 
+const RESTING_STATUSES = new Set(["idle", "listening", "paused"]);
+
 interface UseMiniAvatarHoverStateOptions {
   canAdvance: boolean;
-  contentSignature: string;
   hasInteractiveOptions: boolean;
+  lineSignature: string;
   notificationVisible: boolean;
   onDesktopDragEnd?: () => void;
   plusMenuOpen: boolean;
-  reactionText: string;
   status: string;
   toolConfirmation?: ChatToolConfirmation | null;
   trimmedDialog: string;
@@ -19,12 +20,11 @@ interface UseMiniAvatarHoverStateOptions {
 
 export function useMiniAvatarHoverState({
   canAdvance,
-  contentSignature,
   hasInteractiveOptions,
+  lineSignature,
   notificationVisible,
   onDesktopDragEnd,
   plusMenuOpen,
-  reactionText,
   status,
   toolConfirmation,
   trimmedDialog,
@@ -45,12 +45,19 @@ export function useMiniAvatarHoverState({
 
   useEffect(() => clearHoverTimer, [clearHoverTimer]);
 
+  // Only a new line, or the same line being spoken again, reopens a line that was put away.
+  const speaking = status === "speaking";
   useEffect(() => {
     setIdleDismissed(false);
-  }, [contentSignature]);
+  }, [lineSignature]);
+  useEffect(() => {
+    if (speaking) {
+      setIdleDismissed(false);
+    }
+  }, [speaking]);
 
   const canAutoDismissBubble =
-    status === "idle" &&
+    RESTING_STATUSES.has(status) &&
     !typing &&
     !canAdvance &&
     !hasInteractiveOptions &&
@@ -58,7 +65,7 @@ export function useMiniAvatarHoverState({
     !notificationVisible &&
     !hovered &&
     !hoverBubblePreview &&
-    Boolean(trimmedDialog || reactionText);
+    Boolean(trimmedDialog);
 
   useEffect(() => {
     if (!canAutoDismissBubble || idleDismissed) {

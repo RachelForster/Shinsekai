@@ -32,6 +32,7 @@ from core.chat_history.storage import (
 )
 from core.document.repository import DOCUMENT_BINDING_FILENAME
 from core.storage.layout import StorageLayout
+from sdk.exception.types import AppError
 
 logger = logging.getLogger(__name__)
 
@@ -132,6 +133,12 @@ def update_conversation_settings(
                     )
                 except RuntimeError:
                     pass
+                except AppError as exc:
+                    if exc.error_code not in {
+                        "chat_session_not_connected",
+                        "chat_session_not_ready",
+                    }:
+                        raise
             if next_auto_outfit is not None:
                 state.chat_session = {
                     **state.chat_session,
@@ -147,6 +154,12 @@ def update_conversation_settings(
                     )
                 except RuntimeError:
                     pass
+                except AppError as exc:
+                    if exc.error_code not in {
+                        "chat_session_not_connected",
+                        "chat_session_not_ready",
+                    }:
+                        raise
     return details
 
 
@@ -179,7 +192,7 @@ def update_conversation_launch_fields(
 
 
 def _is_self_character_name(state: Any, name: str | None) -> bool:
-    from config.schema import is_self_persona, is_self_persona_id, is_self_persona_name
+    from config.models import is_self_persona, is_self_persona_id, is_self_persona_name
 
     cleaned = str(name or "").strip()
     if not cleaned:

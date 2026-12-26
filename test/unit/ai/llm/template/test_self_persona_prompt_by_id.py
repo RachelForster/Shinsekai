@@ -12,7 +12,7 @@ from ai.llm.template.dialog.sections.player import (
     strip_self_persona_block,
 )
 from ai.llm.template_generator import TemplateGenerator
-from config.schema import Character, SELF_PERSONA_ID, SELF_PERSONA_NAME, SELF_PERSONA_SPRITE_PREFIX
+from config.models import Character, SELF_PERSONA_ID, SELF_PERSONA_NAME, SELF_PERSONA_SPRITE_PREFIX
 
 
 def _fake_config_manager(*, locale: str, self_char: Character, characters: list[Character]) -> SimpleNamespace:
@@ -107,8 +107,8 @@ def test_renamed_self_persona_prompts_use_actual_name_and_identity_note(
         False,
         False,
     )
-    assert expected_bg_named in bg_template
-    assert "Observatory astronomy student." in bg_template
+    assert expected_bg_named not in bg_template
+    assert "Observatory astronomy student." not in bg_template
 
 
 def test_strip_self_persona_block_and_runtime_cast_override_across_locales() -> None:

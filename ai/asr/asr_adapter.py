@@ -78,7 +78,7 @@ def create_default_asr_adapter(
 ) -> ASRAdapter:
     """按 system_config.asr_provider 创建 ASR；Whisper 等由插件注册进 ASR ``AdapterRegistry``。"""
     from ai.asr.registry import get_asr_adapter_registry
-    from config.adapter_extra_kwargs import filter_kwargs_for_ctor
+    from config.providers.extra_kwargs import filter_kwargs_for_ctor
     from config.config_manager import ConfigManager
 
     active_registry = registry if registry is not None else get_asr_adapter_registry()

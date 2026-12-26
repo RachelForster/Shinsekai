@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import type { MessageKey } from "../../../shared/i18n";
+import { PERCEPTION_DEFAULTS } from "../../../shared/config/perceptionDefaults";
 import type { ToastPayload } from "../../../shared/ui";
 import type { ChatStageState } from "../chatState";
 import { useScreenShareCapture } from "../hooks/useScreenShareCapture";
@@ -32,9 +33,11 @@ export function useChatStageScreenShareController({
   const [videoCallChatExpanded, setVideoCallChatExpanded] = useState(false);
 
   const {
+    capturePaused,
     changeOcrScope,
     ocrScope,
     playbackAudio,
+    setCapturePaused,
     sharing: screenSharing,
     startSharing: startScreenShare,
     stream: screenShareStream,
@@ -42,10 +45,10 @@ export function useChatStageScreenShareController({
     stopSharing: stopScreenShare,
   } = useScreenShareCapture({
     captureRequestSeq: perceptionCaptureRequestSeq,
-    captureIntervalSec: perception?.captureIntervalSec ?? 0.5,
-    diffThreshold: perception?.diffThreshold ?? 0.035,
-    frameMaxSide: perception?.frameMaxSide ?? 512,
-    ocrIntervalSec: perception?.ocrIntervalSec ?? 1,
+    captureIntervalSec: perception?.captureIntervalSec ?? PERCEPTION_DEFAULTS.captureIntervalSec,
+    diffThreshold: perception?.diffThreshold ?? PERCEPTION_DEFAULTS.diffThreshold,
+    frameMaxSide: perception?.frameMaxSide ?? PERCEPTION_DEFAULTS.frameMaxSide,
+    ocrIntervalSec: perception?.ocrIntervalSec ?? PERCEPTION_DEFAULTS.ocrIntervalSec,
     ocrEnabled: perception?.ocrEnabled ?? false,
     proactiveEnabled: perception?.proactiveEnabled ?? true,
     playbackAudioSettings: perception?.screenPlaybackAudioSettings,
@@ -79,8 +82,8 @@ export function useChatStageScreenShareController({
   const videoCall = useVideoCallCapture({
     captureIntervalSec: perception?.captureIntervalSec ?? 0.8,
     captureRequestSeq: perceptionCaptureRequestSeq,
-    diffThreshold: perception?.diffThreshold ?? 0.035,
-    frameMaxSide: perception?.frameMaxSide ?? 512,
+    diffThreshold: perception?.diffThreshold ?? PERCEPTION_DEFAULTS.diffThreshold,
+    frameMaxSide: perception?.frameMaxSide ?? PERCEPTION_DEFAULTS.frameMaxSide,
     onError: (messageKey) => {
       showToast({
         kind: "error",
@@ -164,6 +167,7 @@ export function useChatStageScreenShareController({
   }, [videoCall.active]);
 
   return {
+    capturePaused,
     changeOcrScope,
     handleToggleScreenShare,
     handleToggleVideoCall,
@@ -176,6 +180,7 @@ export function useChatStageScreenShareController({
     screenShareStarting,
     screenShareStream,
     screenSharing,
+    setCapturePaused,
     setScreenSettingsOpen,
     setScreenSharePreflightOpen,
     setVideoCallChatExpanded,

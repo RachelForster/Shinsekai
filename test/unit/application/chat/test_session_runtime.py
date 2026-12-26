@@ -175,11 +175,11 @@ def test_factory_reports_missing_llm_as_initialization_failure(
 def test_config_error_is_reported_through_preparsed_transport(monkeypatch) -> None:
     transport = _Transport(streaming=False)
     monkeypatch.setattr(
-        "config.network_proxy.apply_network_proxy_environment_from_system_config",
+        "config.env.proxy.apply_network_proxy_environment_from_system_config",
         lambda: None,
     )
     monkeypatch.setattr(
-        "config.mirror_env.apply_mirror_environment_from_system_config",
+        "config.env.mirror.apply_mirror_environment_from_system_config",
         lambda: None,
     )
     monkeypatch.setattr(session_runtime, "_import_builtin_tools", lambda: None)
@@ -233,11 +233,11 @@ def test_argument_error_is_reported_through_preparsed_transport(monkeypatch) -> 
         )
     )
     monkeypatch.setattr(
-        "config.network_proxy.apply_network_proxy_environment_from_system_config",
+        "config.env.proxy.apply_network_proxy_environment_from_system_config",
         lambda: None,
     )
     monkeypatch.setattr(
-        "config.mirror_env.apply_mirror_environment_from_system_config",
+        "config.env.mirror.apply_mirror_environment_from_system_config",
         lambda: None,
     )
     monkeypatch.setattr(session_runtime, "_import_builtin_tools", lambda: None)
@@ -269,11 +269,11 @@ def test_argparse_system_exit_is_reported_as_failure(monkeypatch) -> None:
         )
     )
     monkeypatch.setattr(
-        "config.network_proxy.apply_network_proxy_environment_from_system_config",
+        "config.env.proxy.apply_network_proxy_environment_from_system_config",
         lambda: None,
     )
     monkeypatch.setattr(
-        "config.mirror_env.apply_mirror_environment_from_system_config",
+        "config.env.mirror.apply_mirror_environment_from_system_config",
         lambda: None,
     )
     monkeypatch.setattr(session_runtime, "_import_builtin_tools", lambda: None)
@@ -632,10 +632,12 @@ def test_streaming_shutdown_supplies_all_lifecycle_callbacks(monkeypatch) -> Non
         text_processor=None,
         opencc=None,
     )
-    runtime_asr = SimpleNamespace(close=Mock())
+    closed = []
+    runtime_asr = SimpleNamespace(close=Mock(side_effect=lambda: closed.append("asr")))
     session.streaming_bindings = SimpleNamespace(
         runtime_asr=runtime_asr,
     )
+    session.chat_turn_service = SimpleNamespace(close=Mock(side_effect=lambda: closed.append("turns")))
     session.ui_updates = SimpleNamespace(
         current_background_path="bg.png",
         current_bgm_path="bgm.mp3",
@@ -656,7 +658,9 @@ def test_streaming_shutdown_supplies_all_lifecycle_callbacks(monkeypatch) -> Non
     captured["emit_session_closed"]()
 
     assert captured["workflow"] is workflow
-    assert captured["pre_shutdown"] == runtime_asr.close
+    captured["pre_shutdown"]()
+    # The open turn ends as closed, then speech input closes.
+    assert closed == ["turns", "asr"]
     assert callable(captured["save_history"])
     assert captured["close_stream_sink"] == transport.close
     assert saved_background == [{"bg_path": "bg.png", "bgm_path": "bgm.mp3"}]
@@ -743,11 +747,11 @@ def test_parse_launch_options_and_install_app_runtime_wire_stores(monkeypatch) -
         config=SimpleNamespace(system_config=SimpleNamespace(ui_language="en")),
     )
     monkeypatch.setattr(
-        "config.network_proxy.apply_network_proxy_environment_from_system_config",
+        "config.env.proxy.apply_network_proxy_environment_from_system_config",
         lambda: None,
     )
     monkeypatch.setattr(
-        "config.mirror_env.apply_mirror_environment_from_system_config",
+        "config.env.mirror.apply_mirror_environment_from_system_config",
         lambda: None,
     )
     monkeypatch.setattr(session_runtime, "_import_builtin_tools", lambda: None)
@@ -801,11 +805,11 @@ def test_startup_errors_close_injected_stores_cleanly(monkeypatch) -> None:
         config=SimpleNamespace(system_config=SimpleNamespace(ui_language="en")),
     )
     monkeypatch.setattr(
-        "config.network_proxy.apply_network_proxy_environment_from_system_config",
+        "config.env.proxy.apply_network_proxy_environment_from_system_config",
         lambda: None,
     )
     monkeypatch.setattr(
-        "config.mirror_env.apply_mirror_environment_from_system_config",
+        "config.env.mirror.apply_mirror_environment_from_system_config",
         lambda: None,
     )
     monkeypatch.setattr(session_runtime, "_import_builtin_tools", lambda: None)

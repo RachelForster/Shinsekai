@@ -36,6 +36,11 @@ function FocusHarness({
 
   return (
     <section ref={stageRef}>
+      <div className="agent-question">
+        <button className="options-layer__button" type="button">
+          Approve
+        </button>
+      </div>
       <div role="list">
         {options.map((option, index) => {
           const label = typeof option === "string" ? option : option.label;

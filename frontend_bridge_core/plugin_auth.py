@@ -41,6 +41,7 @@ _ISSUED_TOKENS: OrderedDict[tuple[bytes, str], _IssuedPluginToken] = OrderedDict
 _SAFE_PLUGIN_GET_EXACT = frozenset(
     {
         "/api/health",
+        "/api/ai/capabilities",
         "/api/chat/snapshot",
         "/api/chat/runtime-status",
         "/api/chat/history",
@@ -51,6 +52,16 @@ _SAFE_PLUGIN_GET_EXACT = frozenset(
         "/api/avatar/file",
         "/api/avatar/runtime/file",
         *SDK_ASSET_PATHS,
+    }
+)
+_SAFE_PLUGIN_POST_EXACT = frozenset(
+    {
+        "/api/chat/behavior-command",
+        "/api/ai/llm/chat/completions",
+        "/api/ai/tts/synthesize",
+        "/api/ai/vision/describe",
+        "/api/ai/asr/transcribe",
+        "/api/ai/t2i/generate",
     }
 )
 _SELF_PLUGIN_POST_SUFFIXES = (
@@ -326,7 +337,7 @@ def is_plugin_route_allowed(method: str, path: str, plugin_id: str) -> bool:
         return _is_self_plugin_get_allowed(raw_path, plugin_id)
 
     if upper_method == "POST":
-        if normalized == "/api/chat/behavior-command":
+        if normalized in _SAFE_PLUGIN_POST_EXACT:
             return True
         return _is_self_plugin_post_allowed(raw_path, plugin_id)
 

@@ -71,4 +71,26 @@ describe("control artwork fallback", () => {
     unmount();
     expect(images.every((image) => image.onload === null)).toBe(true);
   });
+
+  it("loads a picture only a tier brings and hides that tier's fallback once it has loaded", () => {
+    const theme = resolveChatTheme(
+      {
+        schema: 1,
+        id: "tier-artwork",
+        name: { en: "Tier artwork" },
+        tokens: { tiers: { phone: { input: { microphoneImage: "phone-mic.png" } } } },
+      },
+      (rel) => `https://themes.example/${rel}`,
+    );
+    expect(theme.tierControlArtwork?.phone).toEqual({ microphone: "https://themes.example/phone-mic.png" });
+
+    const { result } = renderHook(() => useControlArtwork(theme));
+    expect(images.map((image) => image.src)).toEqual(["https://themes.example/phone-mic.png"]);
+    expect(result.current.tierStyles?.phone?.["--chat-input-microphone-icon-opacity"]).toBe("1");
+
+    load(images[0]);
+    expect(result.current.tierStyles?.phone?.["--chat-input-microphone-icon-opacity"]).toBe("0");
+    // The base has no microphone picture, so its fallback icon stays.
+    expect(result.current.style["--chat-input-microphone-icon-opacity"]).toBe("1");
+  });
 });

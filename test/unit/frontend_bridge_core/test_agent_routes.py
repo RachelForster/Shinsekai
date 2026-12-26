@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from application.agent.runtime import AgentRuntime, UI_ORIGIN
+from config.models import SystemConfig
 from frontend_bridge_core.routes.api import FrontendBridgeHandler
 from test.unit.application.agent.test_runtime import ModelConfig, mock_setup, wait_for
 
@@ -53,10 +54,27 @@ def live_agent(tmp_path):
         thread.join(3)
 
 
+def test_executor_settings_route_exposes_options_only_to_the_desktop(live_agent, monkeypatch):
+    runtime, request = live_agent
+    def settings(*, payload=None, refresh=False):
+        if payload:
+            return {"revision": payload.revision, "settings": payload.settings}
+        return {"settings": {"primary":"auto"}, "busy": ["codex"] if refresh else []}
+    monkeypatch.setattr(runtime, "executor_options", settings)
+    url = "/api/agent/executor-settings"
+    assert request("GET", url) == (200, {"settings":{"primary":"auto"}, "busy":[]})
+    assert request("POST", url, {"refresh":True})[1]["busy"] == ["codex"]
+    patch = {"revision":"r", "settings":{"primary":"codex"}}
+    assert request("POST", url, patch) == (200, patch)
+    assert request("POST", url, {"settings":{"primary":"codex"}})[0] == 400
+
+
 @pytest.mark.parametrize(
     "method,path",
     [
         ("GET", "/api/agent/runtime"),
+        ("GET", "/api/agent/executor-settings"),
+        ("POST", "/api/agent/executor-settings"),
         ("GET", "/api/agent/sessions"),
         ("POST", "/api/agent/sessions"),
     ],
@@ -160,3 +178,32 @@ def test_runtime_stop_rejects_new_tasks(live_agent):
     assert request("POST", "/api/agent/runtime/stop", {})[0] == 200
     assert runtime.snapshot()["status"] == "stopped"
     assert request("POST", "/api/agent/sessions", {})[0] == 503
+
+
+def test_full_access_needs_the_accepted_warning(live_agent):
+    runtime, request = live_agent
+    saved = []
+    manager = runtime.config_manager
+    manager.config = SimpleNamespace(**vars(manager.config), system_config=SystemConfig())
+    manager.save_system_config = lambda: saved.append(manager.config.system_config)
+    path = "/api/agent/approval-level"
+
+    for body in ({}, {"level": "all"}, {"level": "full"}, {"level": "full", "confirmed": "yes"}):
+        assert request("POST", path, body)[0] == 400
+    assert saved == []
+    assert request("POST", path, {"level": "auto"})[1]["approvalLevel"] == "auto"
+    status, body = request("POST", path, {"level": "full", "confirmed": True})
+    assert (status, body["approvalLevel"]) == (200, "full")
+    assert request("GET", "/api/agent/runtime")[1]["approvalLevel"] == "full"
+
+
+def test_saving_the_settings_page_keeps_the_permission_level():
+    from frontend_bridge_core.routes.system_routes import _save_system_config
+
+    manager = SimpleNamespace(
+        config=SimpleNamespace(system_config=SystemConfig(agent_approval_level="auto")),
+        save_system_config=lambda: None,
+    )
+    draft = SystemConfig(agent_approval_level="full").model_dump(mode="json")
+    _save_system_config(SimpleNamespace(state=SimpleNamespace(config_manager=manager), body=draft))
+    assert manager.config.system_config.agent_approval_level == "auto"

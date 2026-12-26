@@ -2,8 +2,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from config.character_manager import CharacterManager
-from config.schema import Character, ModelSprites
+from config.character_ops.manager import CharacterManager
+from config.models import Character, ModelSprites
 
 
 class FakeConfigManager:
@@ -31,7 +31,7 @@ def sprite_field(sprite, key):
 def test_upload_mixed_image_and_mp4_sprites_preserves_bytes_and_tag_order(tmp_path, monkeypatch):
     from pathlib import Path
 
-    monkeypatch.setattr("config.character_manager.UPLOAD_DIR", str(tmp_path / "uploaded"))
+    monkeypatch.setattr("config.character_ops.manager.UPLOAD_DIR", str(tmp_path / "uploaded"))
     sources = []
     for name in ("idle.png", "smile.gif", "wave.mp4"):
         source = tmp_path / name
@@ -55,8 +55,8 @@ def test_delete_all_sprites_rejects_shared_or_escaping_root(tmp_path, monkeypatc
     sprite_root.mkdir()
     sentinel = sprite_root / "other-character.png"
     sentinel.touch()
-    monkeypatch.setattr("config.character_manager.UPLOAD_DIR", str(sprite_root))
-    monkeypatch.setattr("config.character_manager.VOICE_DIR", str(tmp_path / "speech"))
+    monkeypatch.setattr("config.character_ops.manager.UPLOAD_DIR", str(sprite_root))
+    monkeypatch.setattr("config.character_ops.manager.VOICE_DIR", str(tmp_path / "speech"))
     character = Character(name="Mika", color="#fff", sprite_prefix=prefix)
     manager = build_manager([character])
     with pytest.raises((ValueError, PermissionError)):
@@ -237,7 +237,7 @@ def test_upload_voice_after_sprite_delete_does_not_overwrite_shifted_sprite_voic
     old_c.write_bytes(b"old-c")
     new_c = tmp_path / "new-c.wav"
     new_c.write_bytes(b"new-c")
-    monkeypatch.setattr("config.character_manager.VOICE_DIR", str(voice_dir))
+    monkeypatch.setattr("config.character_ops.manager.VOICE_DIR", str(voice_dir))
     character = Character(
         name="Mika",
         color="#66ccff",
@@ -271,7 +271,7 @@ def test_upload_voice_does_not_delete_original_voice_outside_character_voice_dir
     external_voice.write_bytes(b"external")
     new_voice = tmp_path / "new.wav"
     new_voice.write_bytes(b"new")
-    monkeypatch.setattr("config.character_manager.VOICE_DIR", str(voice_dir))
+    monkeypatch.setattr("config.character_ops.manager.VOICE_DIR", str(voice_dir))
     character = Character(
         name="Mika",
         color="#66ccff",

@@ -3,8 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import neonNightCityFrameDialogUrl from "../../../../../assets/chat_ui_themes/neon-night-city/frame-dialog.svg?url";
 import neonNightCityPreviewUrl from "../../../../../assets/chat_ui_themes/neon-night-city/preview.png?url";
 import ragingLoopSimplePreviewUrl from "../../../../../assets/chat_ui_themes/raging-loop-simple/preview.svg?url";
-import sakuraDreamPreviewUrl from "../../../../../assets/chat_ui_themes/sakura-dream/preview.png?url";
+import hydrogenStarglassPreviewUrl from "../../../../../assets/chat_ui_themes/gemini-hydrogen-starglass/preview.png?url";
+import kachouFuugetsuPreviewUrl from "../../../../../assets/chat_ui_themes/kachou-fuugetsu/preview.png?url";
 import spiritronCommandPreviewUrl from "../../../../../assets/chat_ui_themes/spiritron-command/preview.png?url";
+import werewolfMysteryPreviewUrl from "../../../../../assets/chat_ui_themes/werewolf-mystery/preview.png?url";
 import windborneAdventurePreviewUrl from "../../../../../assets/chat_ui_themes/windborne-adventure/preview.png?url";
 import { createBrowserPreviewPlatform } from "../../../shared/platform/browserPreviewPlatform";
 import { sampleConfig } from "../../../shared/platform/sampleData";
@@ -241,19 +243,23 @@ describe("browser preview platform chat themes", () => {
       "windborne-adventure",
       "neon-night-city",
       "raging-loop-simple",
-      "sakura-dream",
+      "gemini-hydrogen-starglass",
       "spiritron-command",
+      "kachou-fuugetsu",
+      "werewolf-mystery",
     ]);
     expect(themes.map((theme) => theme.previewUrl)).toEqual([
       windborneAdventurePreviewUrl,
       neonNightCityPreviewUrl,
       ragingLoopSimplePreviewUrl,
-      sakuraDreamPreviewUrl,
+      hydrogenStarglassPreviewUrl,
       spiritronCommandPreviewUrl,
+      kachouFuugetsuPreviewUrl,
+      werewolfMysteryPreviewUrl,
     ]);
 
     const windborneManifest = await platform.chat.getThemeManifest("windborne-adventure");
-    expect(windborneManifest.version).toBe("1.0.2");
+    expect(windborneManifest.version).toBe("1.0.3");
     expect(windborneManifest.tokens.global?.themeColor).toBe("#f3cf57");
     expect(windborneManifest.tokens.dialog?.chrome).toBe("none");
     expect(windborneManifest.tokens.input?.borderRadius).toBe("calc(var(--stage-input-height) / 2)");
@@ -268,7 +274,7 @@ describe("browser preview platform chat themes", () => {
     expect(neonManifest.tokens.dialog?.nameInputGapVh).toBe(20);
     expect(neonManifest.tokens.dialog?.offsetY).toBe(0);
     expect(neonManifest.tokens.dialog?.boxShadow).toContain("inset 0 1px 0");
-    expect(neonManifest.version).toBe("1.3.4");
+    expect(neonManifest.version).toBe("1.3.5");
     expect(neonManifest.tokens.dialog?.backgroundImage).toBe("frame-dialog.svg");
     expect(neonManifest.tokens.dialog?.frameImage).toBeUndefined();
     expect(neonManifest.tokens.dialog?.backgroundSlice).toBe(28);
@@ -285,20 +291,31 @@ describe("browser preview platform chat themes", () => {
     await expect(platform.chat.getActiveThemeId()).resolves.toBe("neon-night-city");
     await expect(platform.chat.getTheme()).resolves.toMatchObject({ themeColor: "#00f5ff" });
 
-    const sakuraManifest = await platform.chat.getThemeManifest("sakura-dream");
-    expect(sakuraManifest.name.zh_CN).toBe("樱色梦境");
-    expect(sakuraManifest.tokens.global?.themeColor).toBe("#d4788e");
-    expect(sakuraManifest.version).toBe("1.0.3");
-    expect(sakuraManifest.tokens.dialog?.backgroundImage).toBe("frame-dialog.svg");
-    expect(sakuraManifest.tokens.name?.backgroundImage).toBe("frame-name.svg");
-    expect(sakuraManifest.tokens.options?.backgroundImage).toBe("frame-option.svg");
-    expect(sakuraManifest.tokens.dialog?.frameImage).toBeUndefined();
-    expect(sakuraManifest.tokens.options?.frameImage).toBeUndefined();
-    await platform.chat.setActiveThemeId("sakura-dream");
-    await expect(platform.chat.getTheme()).resolves.toMatchObject({ themeColor: "#d4788e" });
+    const starglassManifest = await platform.chat.getThemeManifest("gemini-hydrogen-starglass");
+    expect(starglassManifest.name.zh_CN).toBe("星海琉璃");
+    expect(starglassManifest.author).toBe("Bumin");
+    expect(starglassManifest.version).toBe("1.5.4");
+    expect(starglassManifest.tokens.dialog?.backgroundImage).toBe("frame-dialog.svg");
+    expect(starglassManifest.tokens.name?.backgroundImage).toBe("frame-name.svg");
+    await platform.chat.setActiveThemeId("gemini-hydrogen-starglass");
+    await expect(platform.chat.getActiveThemeId()).resolves.toBe("gemini-hydrogen-starglass");
+
+    const ragingLoopManifest = await platform.chat.getThemeManifest("raging-loop-simple");
+    expect(ragingLoopManifest.name.zh_CN).toBe("人狼村简易");
+    expect(ragingLoopManifest.author).toBe("Shinsekai");
+    expect(ragingLoopManifest.version).toBe("1.0.0");
+    expect(ragingLoopManifest.preview).toBe("preview.svg");
+
+    const werewolfManifest = await platform.chat.getThemeManifest("werewolf-mystery");
+    expect(werewolfManifest.name.zh_CN).toBe("人狼之谜");
+    expect(werewolfManifest.author).toBe("Bumin");
+    expect(werewolfManifest.version).toBe("2.2.3");
+    expect(werewolfManifest.preview).toBe("preview.png");
+    await platform.chat.setActiveThemeId("werewolf-mystery");
+    await expect(platform.chat.getActiveThemeId()).resolves.toBe("werewolf-mystery");
 
     const spiritronManifest = await platform.chat.getThemeManifest("spiritron-command");
-    expect(spiritronManifest.version).toBe("1.0.1");
+    expect(spiritronManifest.version).toBe("1.0.2");
     expect(spiritronManifest.name.zh_CN).toBe("灵子指令");
     expect(spiritronManifest.tokens.global?.themeColor).toBe("#8eb9e8");
     expect(spiritronManifest.tokens.dialog?.frameImage).toBeUndefined();
@@ -662,8 +679,10 @@ describe("browser preview platform chat themes", () => {
     expect(saved.sprite_prefix).toBe("temp");
     expect((await resolvePreview(platform.templates.getSession()))?.selectedCharacters).toEqual(["Mika", "Other"]);
 
-    await resolvePreview(platform.characters.save({ ...saved, name: "Nana" }));
-    await expect(platform.characters.save({ ...saved, name: "Mika" }, "Nana")).rejects.toThrow("名称");
+    const copy = await resolvePreview(platform.characters.save({ ...saved, id: undefined, name: "Nana" }));
+    expect(copy.id).toBeTruthy();
+    expect(copy.id).not.toBe(saved.id);
+    await expect(platform.characters.save({ ...copy, name: "Mika" }, "Nana")).rejects.toThrow("名称");
 
     const withSprites = await resolvePreview(
       platform.characters.uploadSprites({
@@ -1061,6 +1080,35 @@ describe("browser preview platform chat themes", () => {
 
     const resumed = await resolvePreview(platform.chat.resumeLast());
     expect(resumed.historyPath).toBe(launched.historyPath);
+  });
+
+  it("resumes the started chat even when another one was set up but not started", async () => {
+    vi.useFakeTimers();
+    const platform = createBrowserPreviewPlatform();
+    const [first] = await resolvePreview(platform.characters.list());
+    const second = await resolvePreview(platform.characters.save({ ...structuredClone(first), id: "", name: "Mika" }));
+    await resolvePreview(
+      platform.templates.saveSession(templateSession({ background: "", selectedCharacters: [first.name] })),
+    );
+    const launched = await resolvePreview(
+      platform.chat.launch({
+        backgroundName: "",
+        characters: [first.name],
+        historyPath: "/tmp/first",
+        templateId: "default",
+        templateName: "Default",
+      }),
+    );
+    await resolvePreview(platform.templates.saveSetupDraft(templateSession({ selectedCharacters: [second.name] })));
+
+    const resumed = await resolvePreview(platform.chat.resumeLast());
+    expect(resumed).toMatchObject({ characterName: first.name, historyPath: launched.historyPath });
+
+    await resolvePreview(
+      platform.characters.save({ ...structuredClone(first), name: `${first.name} renamed` }, first.name),
+    );
+    const afterRename = await resolvePreview(platform.chat.resumeLast());
+    expect(afterRename.characterName).toBe(`${first.name} renamed`);
   });
 });
 

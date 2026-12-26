@@ -1,11 +1,20 @@
 import { createElement, useEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 
+import type { AvatarAttention } from "../../../modules/character-visual";
 import { Portrait } from "../../../shared/components/Portrait";
 import type { PlayerPortrait, PluginActionRunContext } from "../../../shared/platform/types";
 import { PluginSlot, type PluginPageTarget } from "../../../shared/plugin/PluginSlot";
 import { ThemeFrame } from "../../../shared/ui";
 import { layerClassName } from "../chatStageUtils";
+import {
+  DialogSpeakerPortrait,
+  isRenderableSpeakerPortrait,
+  type DialogSpeakerPortraitValue,
+} from "./DialogSpeakerPortrait";
+import { SolidUiResizeGrips } from "./SolidUiResizeGrips";
 import type { DialogHtmlNode, DialogHtmlStyleProperty } from "../dialogTypewriter";
+
+const DIALOG_RESIZE_CORNERS = ["nw", "ne"] as const;
 
 function closestDialogInteractiveElement(target: EventTarget | null) {
   if (!(target instanceof Element)) {
@@ -78,6 +87,8 @@ function renderDialogHtmlNodes(nodes: DialogHtmlNode[]) {
 export function DialogLayer({
   readOnly = false,
   playerPortrait,
+  speakerAttention = "idle",
+  speakerPortrait,
   canAdvance,
   characterName,
   hidden,
@@ -93,6 +104,9 @@ export function DialogLayer({
 }: {
   readOnly?: boolean;
   playerPortrait?: PlayerPortrait | null;
+  speakerAttention?: AvatarAttention;
+  /** The speaker's portrait (static sprite or Live2D/3D model); shown when the theme enables `dialog.speakerPortrait`. */
+  speakerPortrait?: DialogSpeakerPortraitValue | null;
   canAdvance: boolean;
   characterName?: string;
   hidden: boolean;
@@ -119,6 +133,11 @@ export function DialogLayer({
     }
   };
   const renderedDirection = textDirection === "rtl" ? "ltr" : textDirection;
+  const themedSpeakerPortrait = playerPortrait?.url
+    ? null
+    : isRenderableSpeakerPortrait(speakerPortrait)
+      ? speakerPortrait
+      : null;
 
   const bodyRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -131,7 +150,12 @@ export function DialogLayer({
   }, [htmlNodes, text]);
 
   return (
-    <div className="dialog-layer-shell" data-player-portrait={playerPortrait?.url ? "true" : undefined} hidden={hidden}>
+    <div
+      className="dialog-layer-shell"
+      data-player-portrait={playerPortrait?.url ? "true" : undefined}
+      data-speaker-portrait={themedSpeakerPortrait ? "true" : undefined}
+      hidden={hidden}
+    >
       <section
         aria-hidden={hidden}
         aria-live="polite"
@@ -142,6 +166,7 @@ export function DialogLayer({
         onClick={handleDialogClick}
       >
         <ThemeFrame prefix="chat-dialog" />
+        <SolidUiResizeGrips corners={DIALOG_RESIZE_CORNERS} />
         {playerPortrait?.url ? (
           <div className="dialog-layer__player-portrait">
             <Portrait
@@ -151,6 +176,9 @@ export function DialogLayer({
               active={!hidden}
             />
           </div>
+        ) : null}
+        {themedSpeakerPortrait ? (
+          <DialogSpeakerPortrait active={!hidden} attention={speakerAttention} portrait={themedSpeakerPortrait} />
         ) : null}
         {characterName ? (
           <p className="dialog-layer__name">

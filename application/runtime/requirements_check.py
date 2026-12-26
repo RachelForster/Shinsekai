@@ -14,13 +14,20 @@ from core.runtime_env.requirements import (
 )
 
 
+UNSATISFIED_REQUIREMENTS_PREFIX = "unsatisfied Python runtime requirements:"
+_LEGACY_DISTRIBUTION_PREFIXES = (
+    "missing Python runtime distributions:",
+    "unsatisfied Python runtime distributions:",
+)
+
+
 class RuntimeDistributionError(RuntimeError):
     """Raised when required Python distributions are missing or incompatible."""
 
     def __init__(self, checks: list[RequirementCheck]) -> None:
         self.distributions = list(dict.fromkeys(check.name for check in checks))
         detail = "; ".join(check.issue for check in checks)
-        super().__init__(f"unsatisfied Python runtime requirements: {detail}")
+        super().__init__(f"{UNSATISFIED_REQUIREMENTS_PREFIX} {detail}")
 
 
 def default_runtime_requirements_file(repo_root: Path, profile: str) -> str:
@@ -61,16 +68,27 @@ def check_required_distributions(requirements_path: Path) -> None:
 
 
 def missing_distributions_from_message(message: str) -> list[str]:
-    for prefix in (
-        "missing Python runtime distributions:",
-        "unsatisfied Python runtime distributions:",
-    ):
+    if UNSATISFIED_REQUIREMENTS_PREFIX in message:
+        tail = message.split(UNSATISFIED_REQUIREMENTS_PREFIX, 1)[1].splitlines()[0]
+        names: list[str] = []
+        for entry in tail.split(";", maxsplit=128):
+            cleaned = entry.strip()
+            if not cleaned:
+                continue
+            token = cleaned.split(maxsplit=1)[0]
+            name = requirement_name(token) or token
+            if name and name not in names:
+                names.append(name)
+        return names
+    for prefix in _LEGACY_DISTRIBUTION_PREFIXES:
         if prefix in message:
-            return [
-                item.strip()
-                for item in message.split(prefix, 1)[1].split(",", maxsplit=128)
-                if item.strip()
-            ]
+            tail = message.split(prefix, 1)[1].splitlines()[0]
+            names = []
+            for item in tail.split(",", maxsplit=128):
+                cleaned = item.strip()
+                if cleaned and cleaned not in names:
+                    names.append(cleaned)
+            return names
     return []
 
 

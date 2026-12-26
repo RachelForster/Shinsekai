@@ -30,8 +30,8 @@ from application.effects import (
     EffectRequest,
     EffectUseCase,
 )
-from config.character_manager import CharacterManager
-from config.schema import (
+from config.character_ops.manager import CharacterManager
+from config.models import (
     Background,
     Character,
     Effect,
@@ -42,8 +42,8 @@ from config.schema import (
     SpriteTransition,
     VoiceReference,
 )
-from config.sprite_files import sprite_fingerprint
-from config.sprite_mouth import correction
+from config.sprites.files import sprite_fingerprint
+from config.sprites.mouth import correction
 from core.media.avatar.registry import configure_builtin_formats
 from core.sprite.transitions import valid_transitions
 from tools import file_util

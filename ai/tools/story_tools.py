@@ -13,7 +13,11 @@ from types import MappingProxyType
 from typing import Any
 
 from core.story import SignalStrength, SpeechAct, StoryProgram
+from sdk.tool_effects import ToolEffects
 from sdk.tool_registry import iter_registered_tools, tool
+
+# The story runtime's stage directions.
+_STAGE = ToolEffects.of("state", subject="companion.stage")
 
 STORY_TOOL_GROUP = "story"
 
@@ -72,6 +76,7 @@ def _reject_direct_execution(name: str, **arguments: Any) -> dict[str, Any]:
         "intentId must be one of the allowedIntentIds for this turn. "
         "expectedNodeId and expectedRevision must match the current scene."
     ),
+    effects=_STAGE,
 )
 def perform_intent(
     intentId: str,
@@ -94,6 +99,7 @@ def perform_intent(
         "the application, not by the model. signalId, strength, and speechAct "
         "must be in this turn's allowlists."
     ),
+    effects=_STAGE,
 )
 def apply_semantic_signal(
     signalId: str,
@@ -121,6 +127,7 @@ def apply_semantic_signal(
         "Propose that a published character enter the active cast. "
         "characterId and reasonId must be in this turn's allowlists."
     ),
+    effects=_STAGE,
 )
 def request_character_entry(
     characterId: str,
@@ -144,6 +151,7 @@ def request_character_entry(
         "Propose that an active character leave the scene. "
         "characterId and reasonId must be in this turn's allowlists."
     ),
+    effects=_STAGE,
 )
 def request_character_exit(
     characterId: str,
@@ -167,6 +175,7 @@ def request_character_exit(
         "Propose replacing one active character with another published "
         "character. IDs and reasonId must be in this turn's allowlists."
     ),
+    effects=_STAGE,
 )
 def request_character_replace(
     outgoingCharacterId: str,

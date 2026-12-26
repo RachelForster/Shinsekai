@@ -62,6 +62,17 @@ export function resolveEffectiveRemoteBridge(): { apiBase: string; token: string
   return null;
 }
 
+/**
+ * Whether requests go to another computer right now. A P2P link knows that itself; a LAN address has no
+ * connection state, so there the caller's last request tells (`lastRequestFailed`).
+ */
+export function isRemoteBridgeLive(lastRequestFailed = false): boolean {
+  if (!resolveEffectiveRemoteBridge()) {
+    return false;
+  }
+  return getRemoteBridgeConfig().transportType === "iroh" || !lastRequestFailed;
+}
+
 export function resolvePlatformHttpUrl(pathOrUrl: string): string {
   if (!pathOrUrl.startsWith("/api/") || typeof window === "undefined") {
     return pathOrUrl;

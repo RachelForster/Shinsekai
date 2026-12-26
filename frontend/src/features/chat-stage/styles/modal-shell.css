@@ -4,29 +4,97 @@
   display: grid;
   place-items: center;
   padding: var(--stage-safe-top) var(--stage-safe-x);
-  background:
-    radial-gradient(circle at 78% 16%, color-mix(in oklch, var(--stage-accent) 12%, transparent), transparent 34%),
-    linear-gradient(180deg, rgba(5, 8, 12, 0.4), rgba(5, 8, 12, 0.58));
-  backdrop-filter: blur(14px) saturate(1.1);
+  /* No dimming or blur behind a panel: the stage stays as clear as it was. */
+  background: none;
 }
 
 .chat-stage-modal {
   --chat-stage-modal-accent: var(--stage-accent);
   --chat-stage-modal-color: var(--chat-dialog-color, #fffaf0);
-  --chat-stage-modal-surface: var(--chat-dialog-background, rgba(13, 18, 25, 0.9));
+  --chat-stage-modal-surface: var(--chat-dialog-background, rgba(13, 18, 25, 0.92));
+  /* Shared controls inside (switches, sliders, inputs, buttons) take the stage's colours, not the app's. */
+  --color-accent-primary: var(--chat-config-accent, var(--stage-accent));
+  --color-accent-bg: color-mix(in oklch, var(--color-accent-primary) 16%, transparent);
+  --color-accent-bg-hover: color-mix(in oklch, var(--color-accent-primary) 24%, transparent);
+  --color-accent-bg-intense: color-mix(in oklch, var(--color-accent-primary) 38%, transparent);
+  --color-accent-border: color-mix(in oklch, var(--color-accent-primary) 38%, transparent);
+  --color-accent-border-strong: color-mix(in oklch, var(--color-accent-primary) 64%, transparent);
+  --color-bg-input: color-mix(in oklch, var(--chat-stage-modal-color) 12%, transparent);
+  --color-border-hover: color-mix(in oklch, var(--chat-stage-modal-color) 34%, transparent);
+  --color-text-primary: var(--chat-stage-modal-color);
+  --color-text-secondary: color-mix(in oklch, var(--chat-stage-modal-color) 76%, transparent);
+  --color-text-muted: color-mix(in oklch, var(--chat-stage-modal-color) 54%, transparent);
   position: relative;
   overflow: hidden;
-  border: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 24px;
   color: var(--chat-stage-modal-color);
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.1), transparent 38%),
-    color-mix(in oklch, var(--chat-stage-modal-surface) 88%, transparent);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.1), transparent 38%), var(--chat-stage-modal-surface);
   box-shadow:
     0 34px 96px rgba(0, 0, 0, 0.48),
     0 8px 26px rgba(0, 0, 0, 0.2),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
   backdrop-filter: blur(28px) saturate(1.2);
+}
+
+/* Floating (non-modal) stage panels: decoupled from the dialog box, draggable,
+ * and without the dimming backdrop or the dark halo of blocking modals. */
+.chat-stage-modal-backdrop--floating {
+  place-items: start center;
+  padding-top: max(12px, var(--stage-safe-top));
+  background: none;
+  backdrop-filter: none;
+  pointer-events: none;
+}
+
+.chat-stage-modal--floating {
+  outline: none;
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  pointer-events: auto;
+  will-change: transform;
+}
+
+.chat-stage-modal--floating:focus-visible {
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.22),
+    0 0 0 2px color-mix(in oklch, var(--chat-stage-modal-accent) 60%, transparent);
+}
+
+/* The last-touched floating panel rises to the top of the drawer slot range
+ * (STAGE_SLOT_Z_BASE.drawer + 99) so overlapping panels can be brought forward. */
+.chat-stage__slot-layer:has(> .chat-stage-modal-backdrop > .chat-stage-modal--floating[data-floating-front="true"]) {
+  z-index: 1099 !important;
+}
+
+/* While a blocking drawer or modal is open, floating panels drop below every drawer slot
+ * (STAGE_SLOT_Z_BASE.drawer + 1) so they never cover it. */
+.chat-stage[data-blocking-overlay="true"]
+  .chat-stage__slot-layer:has(> .chat-stage-modal-backdrop > .chat-stage-modal--floating) {
+  z-index: 1001 !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .chat-stage-modal__header--draggable {
+    cursor: grab;
+    user-select: none;
+  }
+}
+
+.chat-stage-modal--floating[data-dragging="true"] .chat-stage-modal__header--draggable {
+  cursor: grabbing;
+}
+
+/* The history takes the room it can get: it is there to be read. */
+.chat-history-dialog.chat-stage-modal--floating {
+  width: min(1080px, calc(100vw - 24px));
+  max-height: min(90vh, 1080px);
+}
+
+.chat-config-dialog.chat-stage-modal--floating {
+  width: min(560px, calc(100vw - 24px));
+  max-height: min(74vh, 720px);
 }
 
 .screen-share-settings-backdrop {
@@ -47,6 +115,13 @@
 
 .screen-share-settings__modes {
   display: grid;
+  gap: 8px;
+}
+
+.screen-share-settings__pause {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 

@@ -12,7 +12,7 @@ from application.runtime.event_sink import (
     fold_event_into_snapshot,
     make_empty_chat_snapshot,
 )
-from config.schema import Character, PortraitCrop, Sprite
+from config.models import Character, PortraitCrop, Sprite
 from sdk.messages import PresentationMessage
 
 
@@ -116,15 +116,14 @@ class PlayerControlTests(unittest.TestCase):
         ), "")
 
         from ai.llm.template.dialog.sections.player import strip_self_persona_block
-        from config.schema import SELF_PERSONA_NAME
+        from config.models import SELF_PERSONA_NAME
         self_persona = SimpleNamespace(name=SELF_PERSONA_NAME, character_setting="自设背景")
         self_config = SimpleNamespace(get_character_by_name=lambda name: self_persona if name == SELF_PERSONA_NAME else None)
         bg_only_prompt = player_runtime_prompt(
             self_config, "", allow_dialogue=True, read_speech=False,
             media_selection_mode="indexed", character_names=["Mika"],
         )
-        self.assertIn("自设背景", bg_only_prompt)
-        self.assertIn("不要将「自设」作为独立台词角色输出", bg_only_prompt)
+        self.assertEqual(bg_only_prompt, "")
 
         cast_override = player_runtime_prompt(
             self_config, "", allow_dialogue=True, read_speech=False,

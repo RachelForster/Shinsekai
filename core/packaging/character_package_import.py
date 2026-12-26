@@ -22,7 +22,7 @@ from config.models import (
     SELF_PERSONA_NAME,
     SELF_PERSONA_SPRITE_PREFIX,
 )
-from config.sprite_voice import normalize_sprite_voice_types
+from config.sprites.voice import normalize_sprite_voice_types
 from core.packaging.character_package_export import RESERVED_CHARACTER_PACKAGE_FIELDS
 from core.packaging.character_voice_refs import (
     restore_voice_references_on_import,

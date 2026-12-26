@@ -107,12 +107,14 @@ def render_renpy_requirements(context: DialogFormatPromptContext) -> list[Requir
         (
             "r_sprite",
             30,
-            not context.uses_vibe,
+            not context.uses_vibe and not context.directed_lines,
             I18nSection(
                 "r_sprite",
                 key="dialog.renpy_r_full_sprite" if context.uses_full_sprite_ids else "dialog.renpy_r_sprite",
             ),
         ),
+        ("r_directed_lines", 30, context.directed_lines, I18nSection("r_directed_lines", key="dialog.r_directed_lines")),
+        ("r_act", 32, context.directed_lines, I18nSection("r_act", key="dialog.renpy_r_act")),
         ("r_vibe", 30, context.uses_vibe, I18nSection("r_vibe", key="dialog.renpy_r_vibe")),
         (
             "r_scene",
@@ -171,7 +173,16 @@ def render_renpy_requirements(context: DialogFormatPromptContext) -> list[Requir
         ("r_choice_format", 120, context.use_choice, I18nSection("r_choice_format", key="dialog.renpy_r_choice_format", params={"choice": CHOICE})),
         ("r_choice_balance", 130, context.use_choice, I18nSection("r_choice_balance", key="dialog.renpy_r_choice_balance")),
         ("r_stats", 140, context.use_stat, I18nSection("r_stats", key="dialog.renpy_r_stats", params={"stat": STAT})),
-        ("r_cg", 150, context.use_cg, I18nSection("r_cg", key="dialog.renpy_r_cg", params={"cg": CG})),
+        (
+            "r_cg",
+            150,
+            context.use_cg,
+            I18nSection(
+                "r_cg",
+                key="dialog.renpy_r_cg_scene" if context.cg_by_director else "dialog.renpy_r_cg",
+                params={"cg": CG},
+            ),
+        ),
         (
             "r_translate",
             160,
@@ -188,7 +199,12 @@ def render_renpy_requirements(context: DialogFormatPromptContext) -> list[Requir
         ),
         ("r_effect", 170, context.use_effect, I18nSection("r_effect", key="dialog.renpy_r_effect")),
         ("r_scene_transition", 172, context.has_real_background, I18nSection("r_scene_transition", key="dialog.renpy_r_scene_transition")),
-        ("r_character_motion", 174, True, I18nSection("r_character_motion", key="dialog.renpy_r_character_motion")),
+        (
+            "r_character_motion",
+            174,
+            not context.directed_lines,
+            I18nSection("r_character_motion", key="dialog.renpy_r_character_motion"),
+        ),
     )
     return [
         RequirementSpec(

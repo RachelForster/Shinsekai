@@ -145,10 +145,32 @@ export interface ImageAutoLabelResult {
   totalCount: number;
 }
 
+export interface ScreenCaptureRequest {
+  allScreens?: boolean;
+  bbox?: {
+    height: number;
+    width: number;
+    x: number;
+    y: number;
+  };
+  maxSide?: number;
+  point?: {
+    x: number;
+    y: number;
+  };
+}
+
+export type AssetFolderOpenRequest =
+  | { category: "sprites" | "voice_refs"; entityType: "character"; id?: string; name: string }
+  | { category: "images" | "bgm"; entityType: "background"; id?: string; name: string }
+  | { category: "audio" | "images" | "ambient"; entityType: "effect"; id?: string; name: string };
+
 export interface FilesPlatform {
+  openAssetFolder?: (request: AssetFolderOpenRequest) => Promise<{ path: string }>;
   openT2iWorkflowFolder: () => Promise<{ path: string }>;
   modelUrl: (modelPath: string, path: string) => string;
   browse: (options?: { path?: string; showHidden?: boolean }) => Promise<FileBrowserSnapshot>;
+  captureScreen?: (options?: ScreenCaptureRequest) => Promise<Blob>;
   stageUploads?: (files: File[]) => Promise<string[]>;
   fileUrl: (path: string) => string;
   thumbnailBatch?: (

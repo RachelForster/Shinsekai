@@ -9,41 +9,30 @@ import time
 from typing import Any
 
 from core.perception.cache.activity import (
-    apply_digest_decision,
-    build_activity_signals,
-    build_summary_job_payload,
-    record_screen_text_state,
-    reset_activity_tracking,
-    resolve_cache_policy,
-    resolve_cache_translator,
-    stage_live_window_to_episodes,
+    apply_digest_decision, build_activity_signals, build_summary_job_payload,
+    discard_live_window_state, record_screen_text_state, reset_activity_tracking,
+    resolve_cache_policy, resolve_cache_translator, stage_live_window_to_episodes,
     sweep_expired_live_window,
 )
 from core.perception.cache.episodes import EpisodeArchive
-from core.perception.cache.formatter import render_rp_context
+from core.perception.cache.strategy_render import (
+    StructuredContextRenderer,
+    collect_pending_proactive_candidates,
+    render_cache_locked,
+)
 from core.perception.cache.tracks import SubtitleTrack, VisualTrack
 from core.perception.cache.turn_snapshot import (
-    build_cache_status_dict,
-    build_proactive_trigger_prompt,
-    format_cache_rp_context,
-    has_recent_pending_observations_in_cache,
-    take_turn_context_snapshot,
+    build_cache_status_dict, build_proactive_trigger_prompt, format_cache_rp_context,
+    has_recent_pending_observations_in_cache, take_turn_context_snapshot,
 )
 from core.perception.models import (
-    CachedPerceptionEvent,
-    PerceptionConfig,
-    PerceptionDigestResult,
-    ReflexDecision,
-    SceneType,
-    TextObservationSource,
-    VisionEpisode,
+    CachedPerceptionEvent, PerceptionConfig, PerceptionDigestResult,
+    ReflexDecision, SceneType, TextObservationSource, VisionEpisode,
 )
-from core.perception.pacing import (
-    AdaptivePacingProfile,
-    SceneActivitySignals,
-    compute_adaptive_pacing,
-)
+from core.perception.pacing import AdaptivePacingProfile, SceneActivitySignals, compute_adaptive_pacing
 from core.perception.policy import PerceptionMemoryPolicy
+from core.perception.strategies.contracts import ProactiveCandidate, ResolvedStrategyBundle
+from core.perception.strategy_runtime import PerceptionStrategyRuntime
 from sdk.lang import Translator
 
 
@@ -62,10 +51,14 @@ class RPInputCache:
         notable_salience_floor: float | None = None,
         translator: Translator | None = None,
         translator_provider: Callable[[], Translator | None] | None = None,
+        strategy_runtime: PerceptionStrategyRuntime | None = None,
+        structured_renderer: StructuredContextRenderer | None = None,
     ) -> None:
         self._lock = threading.RLock()
         self._translator: Translator | None = translator
         self._translator_provider: Callable[[], Translator | None] | None = translator_provider
+        self._strategy_runtime: PerceptionStrategyRuntime | None = strategy_runtime
+        self._structured_renderer: StructuredContextRenderer | None = structured_renderer
         self.policy: PerceptionMemoryPolicy = resolve_cache_policy(
             policy=policy,
             max_recent_digests=max_recent_digests,
@@ -77,15 +70,16 @@ class RPInputCache:
         )
 
         self._visual = VisualTrack(max_beats=self.policy.max_visual_track_beats)
-        self._subtitles = SubtitleTrack(max_items=self.policy.max_subtitle_track_items)
+        self._subtitles = SubtitleTrack(max_items=self.policy.max_subtitle_track_items, ocr_policy=self.policy.ocr)
         self._episodes = EpisodeArchive(
-            max_episodes=self.policy.max_archived_episodes,
-            batch_size=self.policy.archive_batch_size,
+            max_episodes=self.policy.max_archived_episodes, batch_size=self.policy.archive_batch_size,
+            ocr_policy=self.policy.ocr,
         )
         self._max_notable_events = self.policy.max_notable_events
 
         self._next_seq: int = 0
         self._consumed_seq: int = 0
+        self._context_generation: int = 0
         self._frozen_turns: OrderedDict[str, str] = OrderedDict()
 
         self._current_mood: str = "unclear"
@@ -99,6 +93,7 @@ class RPInputCache:
         self._last_subtitle_observed_at: float = 0.0
         self._last_highlight_at: float = 0.0
         self._last_cursor_at: float = 0.0
+        self._topic_changed_since_summary: bool = False
         self._notable_events: deque[CachedPerceptionEvent] = deque(maxlen=self._max_notable_events)
         self._latest_salience: float = 0.0
         self._player_busy: bool = False
@@ -108,6 +103,63 @@ class RPInputCache:
         self._updated_at: float = 0.0
         self._last_latency_ms: float = 0.0
         self._digest_count: int = 0
+        if self._strategy_runtime is not None:
+            self._sync_strategy_limits_locked()
+
+    @property
+    def strategy_runtime(self) -> PerceptionStrategyRuntime | None:
+        return self._strategy_runtime
+
+    def attach_strategy_runtime(self, runtime: PerceptionStrategyRuntime | None) -> None:
+        with self._lock:
+            self._strategy_runtime = runtime
+            if runtime is not None:
+                self._sync_strategy_limits_locked()
+
+    def _sync_strategy_limits_locked(self) -> None:
+        if self._strategy_runtime is None:
+            return
+        spec = self._strategy_runtime.active_bundle.memory.policy_spec()
+        self._subtitles.max_items = spec.max_text_items
+        self._subtitles.max_chars = spec.max_text_chars
+        self._visual.max_beats = spec.max_visual_beats
+
+    def sync_active_strategy_limits(self) -> None:
+        with self._lock:
+            self._sync_strategy_limits_locked()
+
+    def resolve_active_strategy_bundle(
+        self, *, now: float | None = None, mono_now: float | None = None,
+        unanswered_proactive_count: int = 0, seconds_since_user_reply: float | None = None,
+    ) -> ResolvedStrategyBundle | None:
+        with self._lock:
+            if self._strategy_runtime is None:
+                return None
+            signals = self._activity_signals_locked(
+                now=time.time() if now is None else float(now),
+                unanswered_proactive_count=unanswered_proactive_count,
+                seconds_since_user_reply=seconds_since_user_reply,
+            )
+            _res, bundle = self._strategy_runtime.resolve(signals, now=mono_now)
+            self._sync_strategy_limits_locked()
+            return bundle
+
+    def active_memory_strategy(self) -> Any | None:
+        return None if self._strategy_runtime is None else self._strategy_runtime.active_bundle.memory
+
+    def effective_live_window_sec(self) -> float:
+        mem = self.active_memory_strategy()
+        return mem.policy_spec().live_window_sec if mem is not None else self.policy.live_window_sec
+
+    def pending_proactive_candidates(
+        self, *, now: float | None = None, max_age_sec: float = 0.0,
+        include_stopped_fallback: bool = False,
+    ) -> tuple[ProactiveCandidate, ...]:
+        ts = time.time() if now is None else float(now)
+        with self._lock:
+            return collect_pending_proactive_candidates(
+                self, now=ts, max_age_sec=max_age_sec, include_stopped_fallback=include_stopped_fallback,
+            )
 
     def _alloc_seq(self) -> int:
         self._next_seq += 1
@@ -116,6 +168,11 @@ class RPInputCache:
     def set_video_call_active(self, active: bool) -> None:
         with self._lock:
             self._video_call_active = bool(active)
+
+    def set_active_game_hint(self, game: str) -> None:
+        if clean := str(game or "").strip():
+            with self._lock:
+                self._active_game = self._active_game or clean
 
     @property
     def video_call_active(self) -> bool:
@@ -247,13 +304,20 @@ class RPInputCache:
     ) -> dict[str, Any]:
         """Store dual-stage Cloud LLM summaries and apply any returned adaptive guidance."""
         with self._lock:
+            mem = self.active_memory_strategy()
+            spec = mem.policy_spec() if mem is not None else None
+            minute_limit = spec.episode_max_chars if spec is not None else self.policy.minute_summary_max_chars
+            overall_limit = spec.overall_max_chars if spec is not None else self.policy.overall_summary_max_chars
             self._episodes.record_dual_summary(
                 minute_summary=minute_summary, overall_summary=overall_summary,
                 start_ts=start_ts, end_ts=end_ts, mood=mood or self._current_mood,
-                minute_max_chars=self.policy.minute_summary_max_chars,
-                overall_max_chars=self.policy.overall_summary_max_chars, alloc_seq=self._alloc_seq,
+                minute_max_chars=minute_limit,
+                overall_max_chars=overall_limit, alloc_seq=self._alloc_seq,
             )
-            return self.policy.apply_cloud_guidance(guidance)
+            applied = self.policy.apply_cloud_guidance(guidance)
+            if self._strategy_runtime is not None:
+                self.resolve_active_strategy_bundle()
+            return applied
 
     def needs_episode_compaction(self, *, min_items: int | None = None) -> bool:
         with self._lock:
@@ -326,41 +390,47 @@ class RPInputCache:
         with self._lock:
             self._translator_provider = provider
 
+    def set_structured_renderer(self, renderer: StructuredContextRenderer | None) -> None:
+        with self._lock:
+            self._structured_renderer = renderer
+
     def _resolve_translator(self, explicit: Translator | None = None) -> Translator | None:
         return resolve_cache_translator(self, explicit)
 
     def format_for_rp_context(
         self, *, consume: bool = True, max_age_sec: float = 300.0,
         include_recent_events: bool = False, pending_only: bool = False,
-        translate: Translator | None = None,
+        translate: Translator | None = None, user_query: str = "",
+        focus_recent_only: bool = False,
     ) -> str:
         return format_cache_rp_context(
             self, consume=consume, max_age_sec=max_age_sec,
             include_recent_events=include_recent_events, pending_only=pending_only,
-            translate=translate, now=time.time(),
+            translate=translate, now=time.time(), user_query=user_query,
+            focus_recent_only=focus_recent_only,
         )
 
     def _render_locked(
         self, *, now: float, max_age_sec: float, include_recent_events: bool,
         pending_only: bool, translate: Translator | None = None,
+        user_query: str = "", focus_recent_only: bool = False,
     ) -> tuple[str, int]:
-        return render_rp_context(
-            now=now, max_age_sec=max_age_sec, include_recent_events=include_recent_events,
-            pending_only=pending_only, consumed_seq=self._consumed_seq, active_game=self._active_game,
-            player_busy=self._player_busy, updated_at=self._updated_at,
-            visual_track=self._visual, subtitle_track=self._subtitles, episode_archive=self._episodes,
-            notable_events=tuple(self._notable_events), policy=self.policy, translate=translate,
-            video_call_active=self._video_call_active,
+        return render_cache_locked(
+            self, now=now, max_age_sec=max_age_sec, include_recent_events=include_recent_events,
+            pending_only=pending_only, translate=translate,
+            user_query=user_query, focus_recent_only=focus_recent_only,
         )
 
     def take_turn_context(
         self, *, turn_id: str = "", proactive: bool = False, salience_threshold: float = 0.0,
         allow_consumed_context: bool = False, translate: Translator | None = None,
+        user_query: str = "", focus_recent_only: bool = False,
     ) -> str:
         with self._lock:
             return take_turn_context_snapshot(
                 self, turn_id=turn_id, proactive=proactive, salience_threshold=salience_threshold,
                 allow_consumed_context=allow_consumed_context, translate=translate, now=time.time(),
+                user_query=user_query, focus_recent_only=focus_recent_only,
             )
 
     def has_recent_pending_observations(self, *, max_age_sec: float | None = None) -> bool:
@@ -375,10 +445,16 @@ class RPInputCache:
             self, consume=consume, translate=translate, now=time.time(),
         )
 
+    @property
+    def context_generation(self) -> int:
+        with self._lock:
+            return self._context_generation
+
     def clear(self) -> None:
         with self._lock:
             self._next_seq = 0
             self._consumed_seq = 0
+            self._context_generation += 1
             self._frozen_turns.clear()
             self._visual.clear()
             self._subtitles.clear()
@@ -392,14 +468,14 @@ class RPInputCache:
             self.mark_consumed()
             self._subtitles.reset_raw_tracking()
 
+    def discard_live_window_for_pause(self) -> None:
+        with self._lock:
+            discard_live_window_state(self, clear_staging=True)
+
     def reset_working_window_preserving_episodes(self) -> None:
         with self._lock:
             stage_live_window_to_episodes(self)
-            self._visual.clear()
-            self._subtitles.clear()
-            self._frozen_turns.clear()
-            reset_activity_tracking(self, preserve_episodes=True)
-            self.mark_consumed()
+            discard_live_window_state(self, clear_staging=False)
 
     def clear_screen_text(self, *, preserve_highlights: bool = False) -> None:
         with self._lock:

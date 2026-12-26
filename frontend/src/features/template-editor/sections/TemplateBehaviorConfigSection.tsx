@@ -2,8 +2,8 @@ import { useMemo } from "react";
 
 import { useI18n } from "../../../shared/i18n";
 import { pluginConfigGroupsToFormGroups } from "../../../shared/plugin/pluginConfigSchema";
-import { SchemaDrivenForm, type PageSectionProps } from "../../../shared/ui";
-import type { TemplateEditorContext } from "../templateContext";
+import { definePageSection, SchemaDrivenForm, type PageSectionProps } from "../../../shared/ui";
+import type { TemplateEditorContext, TemplateSectionSlot } from "../templateContext";
 
 export function TemplateBehaviorConfigSection({ ctx }: PageSectionProps<TemplateEditorContext>) {
   const { t } = useI18n();
@@ -30,3 +30,10 @@ export function TemplateBehaviorConfigSection({ ctx }: PageSectionProps<Template
     </section>
   );
 }
+
+export const pageSection = definePageSection<TemplateEditorContext, TemplateSectionSlot>({
+  Component: TemplateBehaviorConfigSection,
+  id: "behavior-config",
+  order: 5,
+  slot: "main",
+});

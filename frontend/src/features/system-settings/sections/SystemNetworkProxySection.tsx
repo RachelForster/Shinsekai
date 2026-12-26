@@ -2,7 +2,8 @@ import { RefreshCw } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
 import { resolveFormGroupTitle } from "../../../shared/form-schema";
-import { AsyncButton, SchemaFieldGrid, type PageSectionProps } from "../../../shared/ui";
+import { isDesktopOnlyFeaturesHidden } from "../../../shared/platform/runtimeTarget";
+import { AsyncButton, definePageSection, SchemaFieldGrid, type PageSectionProps } from "../../../shared/ui";
 import { systemNetworkProxyGroup, type SystemSettingsPageContext } from "../systemSettingsContext";
 
 export function SystemNetworkProxySection({ ctx }: PageSectionProps<SystemSettingsPageContext>) {
@@ -36,3 +37,12 @@ export function SystemNetworkProxySection({ ctx }: PageSectionProps<SystemSettin
     </section>
   );
 }
+
+export const pageSection = definePageSection<SystemSettingsPageContext>({
+  Component: SystemNetworkProxySection,
+  id: "system-network-proxy",
+  isVisible: () => Boolean(systemNetworkProxyGroup) && !isDesktopOnlyFeaturesHidden(),
+  navLabel: systemNetworkProxyGroup?.title,
+  navLabelKey: systemNetworkProxyGroup?.titleKey,
+  order: 60,
+});

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { normalizeVisualFraming, type VisualFraming } from "../../../modules/character-visual";
 import type { ChatCommand } from "../../../shared/platform/types";
 import { normalizeThemeColor } from "../../../shared/theme/appTheme";
-import { DEFAULT_TYPEWRITER_CPS } from "../../../shared/theme/chatTheme";
+import { DEFAULT_TYPEWRITER_CPS, type ChatThemeTierKey } from "../../../shared/theme/chatTheme";
 import type { ChatConfigDialog } from "../components/ChatConfigDialog";
 import { useMainThemeColor } from "../hooks/useMainThemeColor";
 import {
@@ -14,17 +14,28 @@ import {
   subscribeChatStageRuntimeConfig,
   writeChatStageRuntimeConfig,
 } from "../runtimeConfig";
+import { resetChatStageRuntimePanelSettings, restoreChatStageRuntimePanelSettings } from "../runtimeConfigReset";
 import { useOptionalChatTheme } from "../theme/ChatThemeProvider";
 
 export interface UseChatStageRuntimeConfigControllerOptions {
   sendCommand: (command: ChatCommand) => Promise<void>;
+  /** The stage's size tier, for themes that write different settings per tier. */
+  themeTier?: ChatThemeTierKey;
 }
 
-export function useChatStageRuntimeConfigController({ sendCommand }: UseChatStageRuntimeConfigControllerOptions) {
+export function useChatStageRuntimeConfigController({
+  sendCommand,
+  themeTier,
+}: UseChatStageRuntimeConfigControllerOptions) {
   const [runtimeConfig, setRuntimeConfig] = useState(readChatStageRuntimeConfig);
   const mainThemeColor = useMainThemeColor();
   const theme = useOptionalChatTheme();
-  const themeStyle = theme?.style ?? {};
+  const baseThemeStyle = theme?.style;
+  const tierThemeStyle = themeTier ? theme?.resolved?.tierStyles?.[themeTier] : undefined;
+  const themeStyle = useMemo(
+    () => (tierThemeStyle ? { ...baseThemeStyle, ...tierThemeStyle } : (baseThemeStyle ?? {})),
+    [baseThemeStyle, tierThemeStyle],
+  );
 
   useEffect(() => {
     writeChatStageRuntimeConfig(runtimeConfig);
@@ -61,6 +72,7 @@ export function useChatStageRuntimeConfigController({ sendCommand }: UseChatStag
   const dialogToolbarReveal: "hover" | "always" =
     themeStyle["--chat-dialog-toolbar-reveal"] === "hover" ? "hover" : "always";
   const inputLayout: "pill" | "default" = themeStyle["--chat-input-layout"] === "pill" ? "pill" : "default";
+  const speakerPortraitEnabled = themeStyle["--chat-dialog-speaker-portrait"] === "on";
   const dialogTextDirection = effectiveDialogText.direction ?? "ltr";
   const typewriterCps = runtimeConfig.typewriterCps ?? theme?.resolved?.typewriter.cps ?? DEFAULT_TYPEWRITER_CPS;
 
@@ -167,11 +179,18 @@ export function useChatStageRuntimeConfigController({ sendCommand }: UseChatStag
     }));
   };
 
+  const themeColorToken = (themeStyle as Record<string, unknown>)["--chat-theme-color"];
+  const currentThemeColor = typeof themeColorToken === "string" ? themeColorToken : mainThemeColor;
+
   const resetThemeAppearance = () => {
-    const themeColor = (themeStyle as Record<string, unknown>)["--chat-theme-color"];
-    setRuntimeConfig((current) =>
-      resetChatStageRuntimeThemeAppearance(current, typeof themeColor === "string" ? themeColor : mainThemeColor),
-    );
+    setRuntimeConfig((current) => resetChatStageRuntimeThemeAppearance(current, currentThemeColor));
+  };
+
+  /** Resets everything the settings panel can change; the returned function puts it back. */
+  const resetPanelSettings = () => {
+    const previous = runtimeConfig;
+    setRuntimeConfig((current) => resetChatStageRuntimePanelSettings(current, currentThemeColor));
+    return () => setRuntimeConfig((current) => restoreChatStageRuntimePanelSettings(current, previous));
   };
 
   const updateTextStyle: Parameters<typeof ChatConfigDialog>[0]["onTextStyleChange"] = (target, patch) => {
@@ -193,10 +212,12 @@ export function useChatStageRuntimeConfigController({ sendCommand }: UseChatStag
     effectiveNameText,
     inputLayout,
     mainThemeColor,
+    resetPanelSettings,
     resetThemeAppearance,
     runtimeConfig,
     setAuto,
     setRuntimeConfig,
+    speakerPortraitEnabled,
     themeStyle,
     toggleAuto,
     typewriterCps,

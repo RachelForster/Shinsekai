@@ -4,8 +4,8 @@
 
 .dialog-stage-controls__button--menu[data-has-active-overflow="true"]::after {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 4px;
+  right: 4px;
   width: 7px;
   height: 7px;
   border-radius: 999px;
@@ -13,6 +13,23 @@
   box-shadow: 0 0 8px color-mix(in oklch, var(--stage-accent) 70%, transparent);
   pointer-events: none;
   content: "";
+}
+
+/* An unlocked toolbar rests half transparent; not while a window is open from it, which is inside it. */
+.dialog-stage-controls:has(.dialog-stage-controls__chat-settings, .dialog-stage-controls__overflow-menu)
+  .dialog-stage-controls__surface {
+  opacity: 1;
+}
+
+/* Toolbar popovers: opened toward the roomier side and kept inside the stage (useStagePopoverPlacement). */
+:is(.dialog-stage-controls__chat-settings, .dialog-stage-controls__overflow-menu)[data-popover-side] {
+  max-height: var(--stage-popover-max-height, none);
+  overflow-y: auto;
+}
+
+:is(.dialog-stage-controls__chat-settings, .dialog-stage-controls__overflow-menu)[data-popover-side="down"] {
+  top: calc(100% + 8px);
+  bottom: auto;
 }
 
 .dialog-stage-controls__overflow-menu {
@@ -30,8 +47,8 @@
   border-radius: 14px;
   color: var(--chat-toolbar-color, #fffaf0);
   background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.1), transparent 52%),
-    color-mix(in oklch, var(--chat-dialog-actions-background) 92%, var(--stage-accent) 8%);
+    linear-gradient(145deg, rgba(255, 255, 255, 0.1), color-mix(in oklch, var(--stage-accent) 8%, transparent) 52%),
+    var(--chat-dialog-actions-background);
   box-shadow:
     0 18px 46px color-mix(in oklch, var(--stage-shadow-heavy) 82%, transparent),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);

@@ -229,7 +229,6 @@ describe("desktop API environment detection", () => {
     const config = { configThemeColor: "#336699" };
     const listener = vi.fn();
     const unlisten = vi.fn();
-    const tauriInvoke = vi.fn().mockResolvedValue(undefined);
     mockEmit.mockResolvedValue(undefined);
     mockListen.mockImplementation(async (eventName, callback) => {
       if (eventName === "shinsekai:chat-stage-runtime-config-change") {
@@ -237,20 +236,13 @@ describe("desktop API environment detection", () => {
       }
       return unlisten;
     });
-    window.__TAURI_INTERNALS__ = { invoke: tauriInvoke };
+    window.__TAURI_INTERNALS__ = {};
 
     await emitDesktopChatStageRuntimeConfigChange(config);
     const dispose = await onDesktopChatStageRuntimeConfigChange(listener);
     dispose();
 
-    expect(tauriInvoke).toHaveBeenCalledWith(
-      "plugin:event|emit",
-      {
-        event: "shinsekai:chat-stage-runtime-config-change",
-        payload: config,
-      },
-      undefined,
-    );
+    expect(mockEmit).toHaveBeenCalledWith("shinsekai:chat-stage-runtime-config-change", config);
     expect(mockListen).toHaveBeenCalledWith("shinsekai:chat-stage-runtime-config-change", expect.any(Function));
     expect(listener).toHaveBeenCalledWith(config);
     expect(unlisten).toHaveBeenCalledTimes(1);

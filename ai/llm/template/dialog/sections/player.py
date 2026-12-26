@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import re
 
 from ai.llm.formats import resolve_dialog_format
-from config.schema import (
+from config.models import (
     SELF_PERSONA_NAME,
     find_self_persona,
     is_self_persona,
@@ -111,11 +111,7 @@ class PlayerSection(Section[DialogTemplateContext]):
         name = str(context.player_name or "").strip()
         character = context.player_character
         if not name or character is None:
-            return format_self_persona_prompt(
-                context.self_persona_setting,
-                locale=context.locale,
-                name=context.self_persona_name,
-            )
+            return ""
 
         raw_setting = str(getattr(character, "character_setting", "") or "").strip()
         if is_self_persona(character):
@@ -189,14 +185,6 @@ def player_runtime_prompt(
                 locale=locale,
                 name=self_label,
             )
-        if self_char is not None and is_self_persona(self_char):
-            setting = str(getattr(self_char, "character_setting", "") or "").strip()
-            if setting:
-                return format_self_persona_prompt(
-                    setting,
-                    locale=locale,
-                    name=self_label,
-                )
         return ""
     getter = getattr(config, "get_character_by_name", None)
     character = getter(name) if callable(getter) else None

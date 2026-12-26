@@ -22,7 +22,8 @@ export function TemplatePageFooter({ ctx }: TemplatePageFooterProps) {
             ctx.catalogsPending ||
             ctx.runtimeClosing ||
             (!ctx.conversationId && ctx.runtimeLaunchDisabled) ||
-            ctx.initializationPending
+            ctx.initializationPending ||
+            ctx.smartSpritePending
           }
           icon={<Play aria-hidden className="button__icon" />}
           loading={ctx.launchPending}
@@ -40,7 +41,11 @@ export function TemplatePageFooter({ ctx }: TemplatePageFooterProps) {
         {!ctx.createOnly && !ctx.conversationId && (
           <Button
             disabled={
-              !ctx.sessionRestored || ctx.catalogsPending || ctx.runtimeLaunchDisabled || ctx.initializationPending
+              !ctx.sessionRestored ||
+              ctx.catalogsPending ||
+              ctx.runtimeLaunchDisabled ||
+              ctx.initializationPending ||
+              ctx.smartSpritePending
             }
             icon={<RotateCw aria-hidden className="button__icon" />}
             onClick={() => ctx.setQuickRestartOpen(true)}

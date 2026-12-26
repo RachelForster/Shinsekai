@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   prepareNovelLaunchPayload: vi.fn(),
   listCharacters: vi.fn(),
   listBackgrounds: vi.fn(),
+  listDialogFormats: vi.fn(),
   launchChat: vi.fn(),
 }));
 
@@ -40,6 +41,11 @@ vi.mock("../../../entities/chat/repository", () => ({
   chatQueryKey: ["chat"],
   conversationsQueryKey: ["chat", "conversations"],
   launchChat: mocks.launchChat,
+}));
+
+vi.mock("../../../entities/template/repository", () => ({
+  dialogFormatsQueryKey: ["templates", "dialog-formats"],
+  listDialogFormats: mocks.listDialogFormats,
 }));
 
 function renderWizard(props: { onLaunchStarted?: () => void; onLaunched?: () => void } = {}) {
@@ -82,6 +88,11 @@ describe("NovelTheaterWizardPage", () => {
     mocks.getNovelDocument.mockResolvedValue(sampleDoc);
     mocks.listCharacters.mockResolvedValue([{ name: "Alice", sprites: [] }]);
     mocks.listBackgrounds.mockResolvedValue([{ name: "Harbor" }]);
+    mocks.listDialogFormats.mockResolvedValue([
+      { id: "json_v1", label: "JSON", builtin: true },
+      { id: "xml_v1", label: "XML / HTML Tags", builtin: true },
+      { id: "renpy_v1", label: "Ren'Py Script DSL", builtin: true },
+    ]);
     mocks.launchChat.mockResolvedValue({ sessionId: "sess-1" });
     mocks.prepareNovelLaunchPayload.mockResolvedValue({
       behaviorId: "novel_theater",
@@ -184,5 +195,28 @@ describe("NovelTheaterWizardPage", () => {
     );
     await waitFor(() => expect(mocks.launchChat).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(onLaunched).toHaveBeenCalledTimes(1));
+  });
+
+  it("lets step 3 choose outputFormat and forwards it in prepareNovelLaunchPayload", async () => {
+    renderWizard();
+
+    expect(await screen.findByText("Mist Harbor")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Skip casting (pure dialogue)" }));
+
+    const formatSelect = await screen.findByRole("combobox", { name: "Output format" });
+    expect(formatSelect).toHaveTextContent("JSON");
+    fireEvent.click(formatSelect);
+    fireEvent.click(await screen.findByRole("option", { name: "XML / HTML Tags" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Start Novel Theater" }));
+    await waitFor(() =>
+      expect(mocks.prepareNovelLaunchPayload).toHaveBeenCalledWith(
+        expect.objectContaining({
+          docId: "doc-abc",
+          outputFormat: "xml_v1",
+        }),
+      ),
+    );
   });
 });

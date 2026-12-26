@@ -135,6 +135,7 @@ function renderMiniStage(overrides: Partial<ComponentProps<typeof MiniAvatarStag
           options={[]}
           optionsVisible={false}
           previousMessages={["Earlier message"]}
+          sessionId="session-a"
           sprites={[mioSprite, aoiSprite]}
           standaloneDesktopWindow={false}
           status="idle"
@@ -168,6 +169,15 @@ function mockJsonResponse(body: unknown, ok = true) {
 }
 
 describe("resolveMiniAvatarSpeaker", () => {
+  it("shows the lasting watching notice only when the bubble would be empty", () => {
+    const notice = "Nobody is watching";
+    const speaking = renderMiniStage({ dialogText: "Hello there", dialogVisible: true, watchingNotice: notice });
+    expect(screen.queryByText(notice)).toBeNull();
+    speaking.unmount();
+    renderMiniStage({ dialogText: "", dialogVisible: false, watchingNotice: notice });
+    expect(screen.getByText(notice)).toBeInTheDocument();
+  });
+
   it("selects only the current speaker sprite and preserves the previous speaker across user turns", () => {
     expect(
       resolveMiniAvatarSpeaker({
@@ -278,6 +288,7 @@ describe("MiniAvatarStage component", () => {
           options={[]}
           optionsVisible={false}
           previousMessages={[]}
+          sessionId="session-a"
           sprites={[mioSprite, aoiSprite]}
           standaloneDesktopWindow={false}
           status="idle"
@@ -321,6 +332,7 @@ describe("MiniAvatarStage component", () => {
           options={[]}
           optionsVisible={false}
           previousMessages={[]}
+          sessionId="session-a"
           sprites={[mioSprite, aoiSprite]}
           standaloneDesktopWindow={false}
           status="idle"
@@ -370,7 +382,7 @@ describe("MiniAvatarStage component", () => {
     fireEvent.click(screen.getByRole("button", { name: "More input actions" }));
     expect(screen.getByRole("button", { name: "Image" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "File" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Share Screen" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Share screen" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Image" }));
     expect(onPickAttachments).toHaveBeenCalledWith("image");
@@ -500,6 +512,7 @@ describe("MiniAvatarStage component", () => {
           options={[]}
           optionsVisible={false}
           previousMessages={[]}
+          sessionId="session-a"
           sprites={[mioSprite]}
           standaloneDesktopWindow={false}
           status="idle"
@@ -544,6 +557,7 @@ describe("MiniAvatarStage component", () => {
           options={[]}
           optionsVisible={false}
           previousMessages={[]}
+          sessionId="session-a"
           sprites={[mioSprite]}
           standaloneDesktopWindow={false}
           status="idle"
@@ -909,6 +923,7 @@ describe("MiniAvatarStage component", () => {
           options={[]}
           optionsVisible={false}
           previousMessages={[]}
+          sessionId="session-a"
           sprites={[mioVideoIdle]}
           standaloneDesktopWindow={false}
           status="speaking"
@@ -962,6 +977,7 @@ describe("MiniAvatarStage component", () => {
           options={[]}
           optionsVisible={false}
           previousMessages={[]}
+          sessionId="session-a"
           sprites={[mioVideoSmile]}
           standaloneDesktopWindow={false}
           status="speaking"
@@ -1012,6 +1028,7 @@ describe("MiniAvatarStage component", () => {
           options={[]}
           optionsVisible={false}
           previousMessages={[]}
+          sessionId="session-a"
           sprites={[croppedMio]}
           standaloneDesktopWindow={false}
           status="speaking"
@@ -1066,6 +1083,7 @@ describe("MiniAvatarStage component", () => {
             url: "http://127.0.0.1:8787/api/media?path=ritsuka.png",
           }}
           previousMessages={[]}
+          sessionId="session-a"
           sprites={[croppedMio]}
           standaloneDesktopWindow={false}
           status="speaking"
@@ -1203,14 +1221,14 @@ describe("MiniAvatarStage component", () => {
     fireEvent.drop(hub, { dataTransfer: { files: [droppedFile], types: ["Files"] } });
     expect(onDropFiles).toHaveBeenCalledWith([droppedFile]);
 
-    // Plus menu actions: File, Share Screen, AutoPlay.
+    // Plus menu actions: File, Share screen, AutoPlay.
     fireEvent.pointerEnter(hub);
     fireEvent.click(screen.getByRole("button", { name: "More input actions" }));
     fireEvent.click(screen.getByRole("button", { name: "File" }));
     expect(onPickAttachments).toHaveBeenCalledWith("file");
 
     fireEvent.click(screen.getByRole("button", { name: "More input actions" }));
-    fireEvent.click(screen.getByRole("button", { name: "Share Screen" }));
+    fireEvent.click(screen.getByRole("button", { name: "Share screen" }));
     expect(onToggleScreenShare).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole("button", { name: "More input actions" }));

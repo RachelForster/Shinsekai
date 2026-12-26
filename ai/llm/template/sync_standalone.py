@@ -41,6 +41,7 @@ STANDALONE_SESSION_KEYS: tuple[str, ...] = (
     "standalone_checkpoint_context",
 )
 STANDALONE_GENERATION_KEYS: tuple[str, ...] = (
+    "agent_image_description",
     "character_brief_system",
     "character_brief_user_header",
     "character_brief_empty_setting",

@@ -8,8 +8,9 @@ import { ChatStageRootOverlays } from "./components/ChatStageRootOverlays";
 import { ChatWindowTopBarSlot, type ChatWindowTopBarSlotRenderContext } from "./components/ChatWindowTopBarSlot";
 import { StandaloneDesktopResizeHandles } from "./components/StageLayers";
 import { useChatStagePageController } from "./controllers/useChatStagePageController";
-import { buildBuiltinOverlayLayers } from "./layers/builtinOverlayLayers";
-import { buildBuiltinSceneLayers } from "./layers/builtinSceneLayers";
+import { usePhoneKeyboardInset } from "./hooks/usePhoneKeyboardInset";
+import { useSpeakerPortraitCharacters } from "./hooks/useSpeakerPortraitCharacters";
+import { buildBuiltinStageLayers } from "./layers/builtinRegistry";
 import { resolveStageLayers } from "./layers/resolver";
 import { StageLayerProvider, useRegisteredStageLayers } from "./layers/StageLayerContext";
 import { StageLayerHost } from "./layers/StageLayerHost";
@@ -28,6 +29,8 @@ function ChatStagePageInner({ renderWindowTopBarSlot, windowTopBar }: Omit<ChatS
   const controller = useChatStagePageController({ registeredExtraLayers, windowTopBar });
   const { composer, desktop, dialogPlayback, historyReplay, layers, pluginOverlay, runtime, stage, state, viewModel } =
     controller;
+  usePhoneKeyboardInset(composer.stageRef, stage.phoneLayoutActive);
+  const speakerPortraitCharacters = useSpeakerPortraitCharacters(runtime.speakerPortraitEnabled);
 
   const layerManager =
     layers.managedPluginLayers.length > 0 ? (
@@ -46,17 +49,26 @@ function ChatStagePageInner({ renderWindowTopBarSlot, windowTopBar }: Omit<ChatS
     () =>
       resolveStageLayers(
         [
-          ...buildBuiltinSceneLayers(controller, {
+          ...buildBuiltinStageLayers({
+            controller,
             layerManager,
             layerManagerOpen: layers.layerManagerOpen,
+            speakerPortraitCharacters,
             t,
           }),
-          ...buildBuiltinOverlayLayers(controller, t),
           ...layers.nonBuiltinLayers,
         ],
         layers.resolveCtx,
       ),
-    [controller, layerManager, layers.layerManagerOpen, layers.nonBuiltinLayers, layers.resolveCtx, t],
+    [
+      controller,
+      layerManager,
+      layers.layerManagerOpen,
+      layers.nonBuiltinLayers,
+      layers.resolveCtx,
+      speakerPortraitCharacters,
+      t,
+    ],
   );
 
   return (
@@ -83,14 +95,19 @@ function ChatStagePageInner({ renderWindowTopBarSlot, windowTopBar }: Omit<ChatS
           ref={composer.stageRef}
           className="chat-stage"
           data-background={stage.transparentBackground ? "transparent" : "media"}
+          data-blocking-overlay={stage.modalOpen ? "true" : undefined}
           data-click-through={desktop.clickThroughEnabled ? "true" : "false"}
+          data-desktop-dock={stage.desktopDockActive ? "true" : "false"}
+          data-desktop-window={desktop.standaloneDesktopWindow ? "true" : "false"}
           data-mini-avatar={stage.miniAvatarActive ? "true" : "false"}
           data-mobile-stage={stage.mobileStageActive ? "true" : "false"}
+          data-phone-layout={stage.phoneLayoutActive ? "true" : "false"}
           data-plugin-stage={stage.pluginStageEmbedded ? "true" : "false"}
           data-replay-recording={historyReplay.capturingReplay ? "true" : undefined}
           data-replaying={historyReplay.replaying ? "true" : undefined}
           data-sprite-slots={stage.spriteSlotCount}
           data-stage-layered="true"
+          data-stage-tier={stage.stageTier}
           data-standalone={stage.standalone ? "true" : "false"}
           data-stat-visible={stage.statsVisible && !stage.miniAvatarActive ? "true" : "false"}
           data-token-visible={stage.tokenUsageVisible && !stage.miniAvatarActive ? "true" : "false"}

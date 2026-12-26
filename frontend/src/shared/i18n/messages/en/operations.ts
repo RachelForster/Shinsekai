@@ -4,6 +4,7 @@ export const operationsEnMessages: Record<OperationsMessageKey, string> = {
   "ops.api.extra.providerTitle": "{provider} extra options",
   "ops.api.extra.thinkingUnsupported": "This model does not support thinking mode.",
   "ops.api.extra.title": "Extra options",
+  "ops.api.extra.advanced": "Advanced settings",
   "ops.api.llm.baseUrlNoQuotes": "LLM API base URL must not contain quotes.",
   "ops.api.tts.default.pathDesc":
     "Required when the TTS service URL points to localhost to auto-start the local TTS service.",

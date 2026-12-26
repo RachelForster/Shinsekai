@@ -47,7 +47,11 @@ export function ChatStageScene({ controller }: ChatStageSceneProps) {
             : undefined
         }
         onCloseDesktopWindow={desktop.closeSurface}
-        onEnterMiniAvatar={stage.remoteMobileAccess || stage.standalone ? undefined : desktop.enterMiniAvatarMode}
+        onEnterMiniAvatar={
+          (stage.remoteMobileAccess || stage.standalone) && !desktop.androidFloatingAvailable
+            ? undefined
+            : desktop.enterMiniAvatarMode
+        }
         onOpenNovelChapters={novelHud ? () => modals.setNovelDrawerOpen(true) : undefined}
         onOpenPluginPage={pluginOverlay.openPluginPage}
         onOpenRuntimeMode={
@@ -68,7 +72,7 @@ export function ChatStageScene({ controller }: ChatStageSceneProps) {
         standaloneDesktopWindow={desktop.standaloneDesktopWindow}
         status={historyReplay.activeReplay ? "replaying" : viewModel.statusText}
         themePickerOpen={modals.themePickerOpen}
-        tokenUsageAvailable={Boolean(viewModel.tokenUsageText)}
+        tokenUsageAvailable
         tokenUsageOpen={modals.tokenUsageOpen}
         transportMode={viewModel.transportMode}
         transportState={viewModel.transportState}
@@ -110,6 +114,7 @@ export function ChatStageScene({ controller }: ChatStageSceneProps) {
         onDragStart={desktop.standaloneDesktopWindow ? desktop.handleWindowDrag : undefined}
         runtimeScaleForSprite={(sprite, index) => runtimeSpriteScale(runtime.runtimeConfig, sprite, index)}
         runtimeFramingForSprite={(sprite, index) => runtimeSpriteFraming(runtime.runtimeConfig, sprite, index)}
+        slotCount={stage.spriteSlotCount}
         speaker={viewModel.dialogCharacterName}
         responding={viewModel.status === "speaking" || viewModel.status === "streaming" || dialogPlayback.typingDialog}
         spriteMotions={viewModel.spriteMotions}
@@ -128,16 +133,26 @@ export function ChatStageScene({ controller }: ChatStageSceneProps) {
           dialogPlayback.typingDialog
         }
         reaction={viewModel.spriteReaction}
+        slotCount={stage.spriteSlotCount}
         sprites={stage.stageSprites}
       />
       {!stage.miniAvatarActive ? <StatLayer stats={viewModel.stats} /> : null}
       {!stage.miniAvatarActive ? <StoryDebugPanel story={viewModel.story} /> : null}
-      <TokenUsageLayer hidden={!stage.tokenUsageVisible || stage.miniAvatarActive} text={viewModel.tokenUsageText} />
-      <BusyLayer hidden={!viewModel.layers.busy || stage.miniAvatarActive} text={viewModel.busyText} />
+      <TokenUsageLayer
+        hidden={!stage.tokenUsageVisible || stage.miniAvatarActive}
+        onClose={() => modals.setTokenUsageOpen(false)}
+        text={viewModel.tokenUsageText}
+      />
+      <BusyLayer
+        hidden={!viewModel.layers.busy || stage.miniAvatarActive}
+        kind={viewModel.busyKind}
+        text={viewModel.busyText}
+      />
       <NotificationLayer
-        hidden={!viewModel.layers.notification || stage.miniAvatarActive}
+        hidden={!(viewModel.layers.notification || viewModel.watchingNotice) || stage.miniAvatarActive}
+        kind={viewModel.notificationText ? viewModel.notificationKind : "error"}
         spritesVisible={viewModel.layers.sprites && stage.stageSprites.length > 0}
-        text={viewModel.notificationText}
+        text={viewModel.notificationText || viewModel.watchingNotice}
       />
     </>
   );

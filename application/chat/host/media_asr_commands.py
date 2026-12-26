@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from sdk.exception import AppError
 from sdk.host.path_utils import reject_control_chars
 
 if TYPE_CHECKING:
@@ -75,7 +76,11 @@ def dismiss_plugin_page(ctx: CommandContext) -> dict[str, Any]:
         raise ValueError("Plugin page dismissal identifiers are too long.")
     body["payload"] = {"pluginId": plugin_id, "presentationId": presentation_id}
     if not session_id or chat_stream is None:
-        raise RuntimeError("当前聊天会话未连接到实时流。")
+        raise AppError(
+            "chat_session_not_connected",
+            fallback_message="The current chat session is not connected to the live stream.",
+            http_status=400,
+        )
     if not chat_stream.publish_event(
         session_id,
         {
@@ -84,7 +89,11 @@ def dismiss_plugin_page(ctx: CommandContext) -> dict[str, Any]:
             "presentationId": presentation_id,
         },
     ):
-        raise RuntimeError("无法关闭插件页面展示。")
+        raise AppError(
+            "chat_plugin_page_dismiss_failed",
+            fallback_message="Could not dismiss the plugin page display.",
+            http_status=400,
+        )
     return ctx.snapshot(state, ctx.current_status())
 
 
@@ -111,9 +120,17 @@ def voice_archive_command(ctx: CommandContext) -> dict[str, Any]:
     payload = ctx.body.get("payload")
     if ctx.command == "set-voice-archive":
         if not isinstance(payload, bool):
-            raise ValueError("语音存档设置无效")
+            raise AppError(
+                "chat_voice_archive_setting_invalid",
+                fallback_message="Voice archive setting is invalid.",
+                http_status=400,
+            )
     elif not isinstance(payload, str):
-        raise ValueError("语音记录无效")
+        raise AppError(
+            "chat_voice_record_invalid",
+            fallback_message="Voice record is invalid.",
+            http_status=400,
+        )
     return ctx.forward(ctx.current_status())
 
 
@@ -145,7 +162,11 @@ def audio_playback(ctx: CommandContext) -> dict[str, Any]:
 
 
 def skip_speech(ctx: CommandContext) -> dict[str, Any]:
-    return ctx.forward("idle", "已跳过当前语音。")
+    return ctx.forward(
+        "idle",
+        "Skipped current speech.",
+        message_key="chat.command.speechSkipped",
+    )
 
 
 def advance(ctx: CommandContext) -> dict[str, Any]:
@@ -156,7 +177,11 @@ def voice_language(ctx: CommandContext) -> dict[str, Any]:
     body = ctx.body
     voice_language = str(body.get("payload") or "").strip().lower()
     if not voice_language:
-        raise ValueError("语音语言不能为空。")
+        raise AppError(
+            "chat_voice_language_empty",
+            fallback_message="Voice language cannot be empty.",
+            http_status=400,
+        )
     return ctx.forward(
         "idle",
         session_patch={"voiceLanguage": voice_language},
@@ -168,14 +193,22 @@ def pause_asr(ctx: CommandContext) -> dict[str, Any]:
     normalized = _normalize_asr_pause_payload(ctx.body.get("payload"))
     if normalized is not None:
         ctx.body["payload"] = normalized
-    return ctx.forward("paused", "语音识别已暂停。")
+    return ctx.forward(
+        "paused",
+        "Speech recognition paused.",
+        message_key="chat.command.asrPaused",
+    )
 
 
 def resume_asr(ctx: CommandContext) -> dict[str, Any]:
     normalized = _normalize_asr_start_payload(ctx.body.get("payload"))
     if normalized is not None:
         ctx.body["payload"] = normalized
-    return ctx.forward("listening", "语音识别已恢复。")
+    return ctx.forward(
+        "listening",
+        "Speech recognition resumed.",
+        message_key="chat.command.asrResumed",
+    )
 
 
 def begin_asr_hold(ctx: CommandContext) -> dict[str, Any]:
@@ -186,4 +219,8 @@ def begin_asr_hold(ctx: CommandContext) -> dict[str, Any]:
 
 
 def reroll(ctx: CommandContext) -> dict[str, Any]:
-    return ctx.forward("generating", "正在请求重新生成。")
+    return ctx.forward(
+        "generating",
+        "Requesting regeneration…",
+        message_key="chat.command.rerollRequested",
+    )

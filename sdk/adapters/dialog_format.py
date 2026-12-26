@@ -39,6 +39,11 @@ class DialogFormatPromptContext:
     removed_optional_fields: tuple[str, ...] = ()
     translate: Callable[..., str] | None = field(default=None, repr=False, compare=False)
     translation_mandatory: bool = False
+    directed_lines: bool = False
+    """Replies leave ordinary characters' expression and motion to the stage director."""
+    cg_by_director: bool = False
+    """With ``use_cg``: the reply describes the CG scene in plain words and the stage director
+    writes the image prompt, so the CG rule and example ask for a description, not a tag list."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +57,8 @@ class DialogOutfitHintContext:
     example_target_group: str = ""
     example_vibe: str = ""
     example_speech: str = ""
+    directed_lines: bool = False
+    """The stage director picks the character's expression: the example line carries no sprite."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,6 +112,9 @@ class DialogOutputFormat(ABC):
     label: ClassVar[str] = ""
     order: ClassVar[int] = 100
     api_response_format: ClassVar[dict[str, str] | None] = None
+    writes_directed_lines: ClassVar[bool] = False
+    """Whether replies in this format can leave ordinary characters' expression and motion to the
+    stage director: its prompt then asks for an ``act`` note instead, and it parses that note."""
 
     @abstractmethod
     def create_stream_parser(self) -> DialogStreamParser:

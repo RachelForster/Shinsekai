@@ -94,7 +94,6 @@ def test_mobile_in_process_chat_startup_succeeds_without_numpy_in_isolated_subpr
             "onnxruntime",
             "plugin_system",
             "plugin_system.host",
-            "pygame",
             "sherpa_onnx",
             "torch",
         ):

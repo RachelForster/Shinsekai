@@ -136,12 +136,12 @@ export const visualHandlers: Pick<StageEventHandlerMap, VisualEventType> = {
         : null,
     });
   },
-  "player.portrait.show": (state, event) => ({
+  "player.portrait.show": (state, event, ctx) => ({
     ...state,
-    eventSeq: event.seq,
+    eventSeq: ctx.eventSeq,
     playerPortrait: { characterName: event.characterName, url: event.url, crop: event.crop },
   }),
-  "presentation.restore": (state, event) => {
+  "presentation.restore": (state, event, ctx) => {
     const resetsDialog =
       "dialogHtml" in event.presentation ||
       "dialogText" in event.presentation ||
@@ -157,7 +157,7 @@ export const visualHandlers: Pick<StageEventHandlerMap, VisualEventType> = {
             dialogMessageParams: event.presentation.dialogMessageParams,
           }
         : {}),
-      eventSeq: event.seq,
+      eventSeq: ctx.eventSeq,
       replaySelectedIndex: null,
       sprites: event.presentation.sprites
         ? normalizeChatStageSprites(event.presentation.sprites.map((sprite) => ({ ...sprite, applyMode: "restore" })))

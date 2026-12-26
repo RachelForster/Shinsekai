@@ -9,7 +9,7 @@ import threading
 from types import MappingProxyType
 from typing import Any, Generic, TypeVar
 
-from config.adapter_extra_kwargs import filter_kwargs_for_ctor
+from config.providers.extra_kwargs import filter_kwargs_for_ctor
 
 T = TypeVar("T")
 

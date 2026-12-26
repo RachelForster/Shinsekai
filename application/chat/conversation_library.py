@@ -12,7 +12,9 @@ from pathlib import Path
 from typing import Any
 
 from application.chat.history.paths import resolve_history_path_for_project
+from application.chat.regenerate_launch_system import launch_system_mode_stale
 from core.chat_history.models import MEMORY_MODE_ISOLATED, normalize_memory_mode
+from core.chat_history.models import without_synthetic_internal_messages
 from core.chat_history.sqlite_session_store import (
     borrow_session_store_for_dir,
     read_session_preferences_readonly,
@@ -287,7 +289,7 @@ def _details(record: dict) -> dict:
     path = Path(record["historyPath"])
     active = chat_history_active_path(path)
     messages = _history_messages(active)
-    turns = chat_history_to_turns(messages) if messages else []
+    turns = chat_history_to_turns(without_synthetic_internal_messages(messages)) if messages else []
     launch = record.get("launch")
     launch = launch if isinstance(launch, dict) else {}
     candidates = launch.get("characters") or [
@@ -426,7 +428,7 @@ def conversation_launch_payload(state: Any, conversation_id: str) -> dict:
             "outputFormat": "json_v1",
         }
     launch_copy = dict(launch)
-    if launch_copy.get("systemStale"):
+    if launch_copy.get("systemStale") or launch_system_mode_stale(state, launch_copy):
         from application.chat.conversation_mutations import regenerate_launch_system
 
         regenerate_launch_system(state, launch_copy)
@@ -467,7 +469,7 @@ def saved_conversation_launch(state: Any, history_path: Path) -> dict | None:
         return None
     details = _details(record)
     launch_copy = dict(record["launch"])
-    if launch_copy.get("systemStale"):
+    if launch_copy.get("systemStale") or launch_system_mode_stale(state, launch_copy):
         from application.chat.conversation_mutations import regenerate_launch_system
 
         regenerate_launch_system(state, launch_copy)

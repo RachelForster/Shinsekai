@@ -19,7 +19,7 @@ from ai.vision.moondream_adapter import (
 )
 from ai.vision.prepared_input import PreparedChatInput, _prepared_input
 from ai.vision.vision_manager import VisionManager
-from config.vision_defaults import (
+from config.providers.vision import (
     resolve_vision_api_key,
     resolve_vision_base_url,
     resolve_vision_model,

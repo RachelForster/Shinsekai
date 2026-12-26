@@ -37,8 +37,8 @@ def check_runtime(
     from sdk.logging import configure_logging
 
     configure_logging("frontend-bridge", project_root=Path(resolved_project_root))
-    from config.mirror_env import apply_mirror_environment_from_system_config
-    from config.network_proxy import apply_network_proxy_environment_from_system_config
+    from config.env.mirror import apply_mirror_environment_from_system_config
+    from config.env.proxy import apply_network_proxy_environment_from_system_config
 
     apply_network_proxy_environment_from_system_config()
     apply_mirror_environment_from_system_config()

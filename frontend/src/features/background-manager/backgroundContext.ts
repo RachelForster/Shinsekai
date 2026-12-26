@@ -13,6 +13,8 @@ export interface BackgroundPageContext {
   autoSaveError: string;
   autoSavePhase: AutoSavePhase;
   autoSaveRetry: () => void;
+  batchDeleteBackgrounds?: (targets: Background[]) => Promise<string[]>;
+  batchExportBackgrounds?: (targets: Background[]) => Promise<void>;
   cancelCreatingBackground: () => void;
   cancelDeleteBackground: () => void;
   cancelIdentityField: (field: "name" | "sprite_prefix") => void;
@@ -25,6 +27,7 @@ export interface BackgroundPageContext {
   exportCurrentBackground: () => void;
   exportDisabled: boolean;
   exportPending: boolean;
+  identityPending?: boolean;
   identitySavingField: "name" | "sprite_prefix" | null;
   importBackgrounds: (paths: string[]) => void;
   importPending: boolean;

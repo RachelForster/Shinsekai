@@ -11,6 +11,7 @@ from sdk.adapters.asr import (
 from sdk.adapters.avatar import (
     AvatarFormatContribution,
     ModelAssetAdapter,
+    ModelBootstrapState,
     ModelCapabilities,
     ModelFiles,
     ModelRuntimeInstaller,
@@ -109,6 +110,7 @@ __all__ = [
     "ResponseCodec",
     "ResponseDelta",
     "ModelAssetAdapter",
+    "ModelBootstrapState",
     "ModelCapabilities",
     "ModelFiles",
     "ModelRuntimeInstaller",

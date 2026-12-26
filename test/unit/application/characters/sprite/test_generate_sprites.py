@@ -9,8 +9,8 @@ from PIL import Image
 
 from application.characters.sprite import generate_sprites as generation
 from application.runtime.tasks import _create_task, _update_task
-from config.character_manager import CharacterManager
-from config.schema import Character
+from config.character_ops.manager import CharacterManager
+from config.models import Character
 from application.characters.sprite import animate_sprites, generate_sprites as bridge
 
 
@@ -260,7 +260,7 @@ def test_invalid_sprite_resolution_is_rejected_before_starting_the_adapter(
 @pytest.fixture
 def sprite_state(tmp_path, monkeypatch):
     monkeypatch.setattr(
-        "config.character_manager.UPLOAD_DIR", str(tmp_path / "sprites")
+        "config.character_ops.manager.UPLOAD_DIR", str(tmp_path / "sprites")
     )
     character = Character(
         name="Mika",

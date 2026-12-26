@@ -96,6 +96,10 @@ class AgentErrorCode(str, Enum):
     LIMIT_EXCEEDED = "LIMIT_EXCEEDED"
     WORKER_LOST = "WORKER_LOST"
     PROTOCOL_MISMATCH = "PROTOCOL_MISMATCH"
+    CONFIRMATION_REQUIRED = "CONFIRMATION_REQUIRED"
+    """Only the real user can answer this request, on the task card."""
+    INPUT_STALE = "INPUT_STALE"
+    """The answer names a question the task no longer waits on."""
 
 
 class AgentError(AgentContract):
@@ -117,6 +121,10 @@ class AgentRequestError(RuntimeError):
 
 class AgentBackendCapabilities(AgentContract):
     host_tools: StrictBool = False
+    host_tool_names: tuple[_Identifier, ...] | None = None
+    """None allows the host's profile set. A tuple limits it to named tools."""
+    native_permission_scope: _Identifier | None = None
+    cost_reporting: StrictBool = False
     tool_policy_enforcement: StrictBool = False
     streaming_text: StrictBool = False
     native_session_resume: StrictBool = False
@@ -131,6 +139,7 @@ class AgentBackendDescriptor(AgentContract):
     """Backend IDs are open identifiers, not a closed list of provider names."""
 
     backend_id: _Identifier
+    executor_id: _Identifier | None = None
     version: _Identifier
     capabilities: AgentBackendCapabilities = Field(default_factory=AgentBackendCapabilities)
     availability: Literal["ready", "not_installed", "unavailable"] = "unavailable"

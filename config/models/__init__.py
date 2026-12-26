@@ -1,6 +1,6 @@
 """Pure in-memory domain and settings Pydantic models."""
 
-from config.models.api_settings import ApiConfig, normalize_api_config_dict
+from config.models.api_settings import ApiConfig, normalize_api_config_dict, normalize_saved_api_config_dict
 from config.models.app_config import AppConfig
 from config.models.character import (
     Character,
@@ -89,6 +89,7 @@ __all__ = [
     "is_self_persona_name",
     "normalize_api_config_dict",
     "normalize_applied_presets_list",
+    "normalize_saved_api_config_dict",
     "normalize_system_config_dict",
     "normalize_user_prompt_presets_dict",
 ]

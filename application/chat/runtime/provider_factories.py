@@ -161,7 +161,7 @@ def build_t2i_manager(
     """Build the optional T2I manager, degrading gracefully on configuration/init errors."""
     if not args.t2i:
         return None
-    from config.t2i_defaults import is_cloud_t2i_provider
+    from config.providers.t2i import is_cloud_t2i_provider
 
     t2i_factory = getattr(runtime, "T2IAdapterFactory", None)
     t2i_manager_cls = getattr(runtime, "T2IManager", None)
@@ -213,7 +213,9 @@ def build_t2i_manager(
                 adapter_name=adapter_name,
                 **factory_kwargs,
             )
-            return t2i_manager_cls(adapter)
+            # The manager keeps the name it was really built with: a launch argument
+            # can make it differ from the saved provider.
+            return t2i_manager_cls(adapter, provider=adapter_name)
         except Exception:
             init_service.report(
                 phase="t2i.init",
@@ -240,7 +242,7 @@ def build_tts_manager(
     adapter_name = str(args.tts or "").strip() or str(config_provider or "")
     if not adapter_name or adapter_name.casefold() == "none":
         return None, adapter_name
-    from config.tts_cloud_defaults import cloud_tts_requires_api_key
+    from config.providers.tts_cloud import cloud_tts_requires_api_key
 
     tts_factory = getattr(runtime, "TTSAdapterFactory", None)
     tts_manager_cls = getattr(runtime, "TTSManager", None)
@@ -348,15 +350,20 @@ def build_llm_manager(
     if not llm_provider:
         raise MissingLlmProviderError("No language model provider is configured.")
 
+    from application.chat.runtime.feature_llm_adapters import with_main_service_tier
+
     llm_adapter = llm_factory.create_adapter(
-        **config.merged_llm_factory_kwargs(
-            llm_provider,
-            {
-                "llm_provider": llm_provider,
-                "api_key": api_key,
-                "base_url": base_url,
-                "model": llm_model,
-            },
+        **with_main_service_tier(
+            config,
+            config.merged_llm_factory_kwargs(
+                llm_provider,
+                {
+                    "llm_provider": llm_provider,
+                    "api_key": api_key,
+                    "base_url": base_url,
+                    "model": llm_model,
+                },
+            ),
         )
     )
     llm_manager = llm_manager_cls(
@@ -386,13 +393,24 @@ def build_llm_manager(
         ),
         output_format=str(getattr(args, "output_format", "json_v1") or "json_v1"),
         locale=lambda: resolve_template_locale(config),
+        characters_need_media=not _leaves_expressions_to_director(args),
         **(
             {"use_current_template_for_history": True}
             if getattr(args, "use_current_template_for_history", False)
             else {}
         ),
     )
+    from application.chat.runtime.feature_llm_adapters import bind_feature_llm_adapters
+
+    bind_feature_llm_adapters(config, llm_manager, factory=llm_factory)
     return llm_adapter, llm_manager
+
+
+def _leaves_expressions_to_director(args: Any) -> bool:
+    from application.chat.dialog_media.director_mode import director_mode_of
+
+    mode = director_mode_of(args)
+    return mode is not None and mode.directed_lines
 
 
 def load_chat_inputs(

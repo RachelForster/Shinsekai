@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from config.perception import DEFAULT_SALIENCE_THRESHOLD
+from config.providers.perception import DEFAULT_SALIENCE_THRESHOLD
 from core.perception.models import (
     PerceptionConfig,
     SceneType,
@@ -63,8 +63,6 @@ class AdaptivePacingProfile:
     allow_without_audio: bool = False
     require_subtitle_lull_without_audio_sec: float = 0.0
     reflex_cooldown_sec: float = 15.0
-    ambient_reflex_cooldown_sec: float = 15.0
-    allow_ambient_reflex: bool = True
     unanswered_backoff_factor: float = 1.0
     rapport_boost_active: bool = False
 
@@ -79,8 +77,6 @@ class AdaptivePacingProfile:
             "pendingEventMaxAgeSec": round(self.pending_event_max_age_sec, 1),
             "allowWithoutAudio": self.allow_without_audio,
             "reflexCooldownSec": round(self.reflex_cooldown_sec, 1),
-            "ambientReflexCooldownSec": round(self.ambient_reflex_cooldown_sec, 1),
-            "allowAmbientReflex": self.allow_ambient_reflex,
             "unansweredBackoffFactor": round(self.unanswered_backoff_factor, 2),
             "rapportBoostActive": self.rapport_boost_active,
         }
@@ -159,7 +155,7 @@ def resolve_effective_scene(signals: SceneActivitySignals) -> SceneType:
     if explicit == "reading_work":
         return "reading_work"
 
-    if explicit in {"story_media", "casual_media", "combat", "exploration"}:
+    if explicit in {"story_media", "casual_media", "knowledge_video", "combat", "exploration"}:
         if explicit == "casual_media" and mood in {"sad", "serious"} and signals.subtitle_count_30s >= 4:
             return "story_media"
         return explicit  # type: ignore[return-value]
@@ -243,8 +239,6 @@ def compute_adaptive_pacing(
     allow_without_audio = recent_highlight
     subtitle_lull_sec = 0.0
     reflex_cd_mult = 1.0
-    ambient_reflex_mult = 1.0
-    allow_ambient = True
 
     if scene == "story_media":
         heavy_mood = mood in {"sad", "serious"}
@@ -255,8 +249,6 @@ def compute_adaptive_pacing(
         allow_without_audio = True
         subtitle_lull_sec = 3.5
         reflex_cd_mult = 1.35
-        ambient_reflex_mult = 1.85
-        allow_ambient = True
     elif scene == "camera_call":
         salience_delta = -0.14
         proactive_cd_mult = 0.72
@@ -265,8 +257,14 @@ def compute_adaptive_pacing(
         allow_without_audio = True
         subtitle_lull_sec = 0.0
         reflex_cd_mult = 0.75
-        ambient_reflex_mult = 1.45
-        allow_ambient = True
+    elif scene == "knowledge_video":
+        salience_delta = -0.10
+        proactive_cd_mult = 1.15
+        quiet_cd_mult = 0.65
+        event_max_age = 15.0
+        allow_without_audio = True
+        subtitle_lull_sec = 2.5
+        reflex_cd_mult = 1.40
     elif scene in {"casual_media", "video_call"}:
         lively_mood = mood in {"joyful", "hyped"}
         salience_delta = -0.17 if lively_mood else -0.15
@@ -278,8 +276,6 @@ def compute_adaptive_pacing(
         allow_without_audio = True
         subtitle_lull_sec = 2.6
         reflex_cd_mult = 0.78
-        ambient_reflex_mult = 1.60
-        allow_ambient = True
     elif scene == "combat":
         if post_combat_breather:
             salience_delta = -0.18
@@ -289,8 +285,6 @@ def compute_adaptive_pacing(
             allow_without_audio = True
             subtitle_lull_sec = 0.0
             reflex_cd_mult = 0.80
-            ambient_reflex_mult = 1.50
-            allow_ambient = False
         else:
             salience_delta = 0.0
             proactive_cd_mult = 1.0
@@ -299,8 +293,6 @@ def compute_adaptive_pacing(
             allow_without_audio = True
             subtitle_lull_sec = 0.0
             reflex_cd_mult = 0.65
-            ambient_reflex_mult = 2.0
-            allow_ambient = False
     elif scene == "exploration":
         salience_delta = -0.12
         proactive_cd_mult = 0.92
@@ -309,8 +301,6 @@ def compute_adaptive_pacing(
         allow_without_audio = True
         subtitle_lull_sec = 1.5
         reflex_cd_mult = 0.90
-        ambient_reflex_mult = 1.40
-        allow_ambient = True
     elif scene == "reading_work":
         if recent_highlight:
             salience_delta = -0.22
@@ -324,8 +314,6 @@ def compute_adaptive_pacing(
         allow_without_audio = True
         subtitle_lull_sec = 0.0
         reflex_cd_mult = 1.55
-        ambient_reflex_mult = 2.40
-        allow_ambient = True
     elif scene == "idle":
         idle_extra = min(2.0, max(0.0, (signals.static_duration_sec - STATIC_IDLE_THRESHOLD_SEC) / 45.0))
         salience_delta = 0.07
@@ -335,8 +323,6 @@ def compute_adaptive_pacing(
         allow_without_audio = False
         subtitle_lull_sec = 0.0
         reflex_cd_mult = 2.20
-        ambient_reflex_mult = 3.0
-        allow_ambient = False
 
     backoff_factor, backoff_salience_add = _unanswered_backoff(signals.unanswered_proactive_count)
 
@@ -373,10 +359,6 @@ def compute_adaptive_pacing(
 
     reflex_backoff = 1.0 + max(0.0, backoff_factor - 1.0) * 0.35 if signals.unanswered_proactive_count >= 3 else 1.0
     effective_reflex_cd = max(0.5, min(120.0, base_reflex_cd * reflex_cd_mult * reflex_backoff))
-    effective_ambient_cd = max(
-        effective_reflex_cd,
-        min(180.0, base_reflex_cd * ambient_reflex_mult * reflex_backoff),
-    )
 
     return AdaptivePacingProfile(
         scene=scene,
@@ -389,8 +371,6 @@ def compute_adaptive_pacing(
         allow_without_audio=allow_without_audio,
         require_subtitle_lull_without_audio_sec=subtitle_lull_sec,
         reflex_cooldown_sec=effective_reflex_cd,
-        ambient_reflex_cooldown_sec=effective_ambient_cd,
-        allow_ambient_reflex=allow_ambient,
         unanswered_backoff_factor=backoff_factor,
         rapport_boost_active=rapport_boost,
     )
@@ -422,6 +402,8 @@ def proactive_scene_delivery_hint(
         key = "perception.delivery_story_media"
     elif profile.scene == "casual_media":
         key = "perception.delivery_casual_media"
+    elif profile.scene == "knowledge_video":
+        key = "perception.delivery_reading_quiet"
     elif profile.scene == "exploration":
         key = "perception.delivery_exploration"
     elif profile.scene == "reading_work":

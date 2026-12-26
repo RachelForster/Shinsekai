@@ -59,10 +59,18 @@ class AgentActivityUpdated(AgentContract):
     name: Annotated[str, StringConstraints(strict=True, min_length=1, max_length=128)]
     status: Literal["running", "succeeded", "failed"]
     target: Annotated[str, StringConstraints(strict=True, max_length=512)] = ""
+    operation_id: _Identifier | None = None
+    """A confirmed native operation with the same ID as its optional permission checks."""
 
 
 class AgentInputResolved(AgentContract):
     answer: AgentInputAnswer
+
+
+class AgentInputExpired(AgentContract):
+    """Nobody answered in time; the task went on without the answer."""
+
+    input_request_id: _Identifier
 
 
 class AgentArtifactCreated(AgentContract):
@@ -73,11 +81,13 @@ class AgentEventType(str, Enum):
     TASK_STATUS = "task.status"
     MESSAGE_DELTA = "message.delta"
     MESSAGE_COMPLETED = "message.completed"
+    THINKING_DELTA = "thinking.delta"
     TOOL_STARTED = "tool.started"
     TOOL_COMPLETED = "tool.completed"
     ACTIVITY_UPDATED = "activity.updated"
     INPUT_REQUESTED = "input.requested"
     INPUT_RESOLVED = "input.resolved"
+    INPUT_EXPIRED = "input.expired"
     ARTIFACT_CREATED = "artifact.created"
     USAGE_UPDATED = "usage.updated"
     TASK_COMPLETED = "task.completed"
@@ -92,6 +102,7 @@ AgentEventPayload = Union[
     AgentActivityUpdated,
     AgentInputRequest,
     AgentInputResolved,
+    AgentInputExpired,
     AgentArtifactCreated,
     AgentUsage,
     AgentTaskCompletion,
@@ -101,11 +112,13 @@ _EVENT_PAYLOAD_TYPES: dict[AgentEventType, type[AgentContract]] = {
     AgentEventType.TASK_STATUS: AgentStatusPayload,
     AgentEventType.MESSAGE_DELTA: AgentMessageDelta,
     AgentEventType.MESSAGE_COMPLETED: AgentMessageCompleted,
+    AgentEventType.THINKING_DELTA: AgentMessageDelta,
     AgentEventType.TOOL_STARTED: AgentToolStarted,
     AgentEventType.TOOL_COMPLETED: AgentToolCompleted,
     AgentEventType.ACTIVITY_UPDATED: AgentActivityUpdated,
     AgentEventType.INPUT_REQUESTED: AgentInputRequest,
     AgentEventType.INPUT_RESOLVED: AgentInputResolved,
+    AgentEventType.INPUT_EXPIRED: AgentInputExpired,
     AgentEventType.ARTIFACT_CREATED: AgentArtifactCreated,
     AgentEventType.USAGE_UPDATED: AgentUsage,
     AgentEventType.TASK_COMPLETED: AgentTaskCompletion,

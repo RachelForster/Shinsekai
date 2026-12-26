@@ -16,7 +16,8 @@ export function useChatStageKeyboardShortcuts({
       const target = event.target instanceof HTMLElement ? event.target : null;
       if (
         target?.isContentEditable ||
-        target?.closest("a, button, input, textarea, select, summary, [role='button'], [role='link']")
+        // Keys pressed inside a floating panel (history, UI settings) belong to that panel.
+        target?.closest("a, button, input, textarea, select, summary, [role='button'], [role='link'], [role='dialog']")
       ) {
         return;
       }

@@ -7,7 +7,7 @@ from ai.tts.adapters.fish_audio_gguf import FishAudioGgufAdapter
 from ai.tts.adapters.fish_audio_local import FishAudioLocalAdapter
 from ai.tts.registry import create_tts_adapter
 from config.models.api_settings import ApiConfig
-from config.tts_provider_config import (
+from config.providers.tts_server import (
     FISH_AUDIO_GGUF_DEFAULT_URL,
     FISH_AUDIO_LOCAL_DEFAULT_URL,
     normalize_tts_provider,

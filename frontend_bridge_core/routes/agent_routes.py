@@ -4,9 +4,12 @@ from __future__ import annotations
 
 from functools import wraps
 from http import HTTPStatus
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictStr, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr, ValidationError
 
+from application.agent.delegation.list_chat_tasks import current_chat_scope, list_chat_tasks
+from application.agent.delegation.replay_chat_task import chat_task_replay_ready, replay_chat_task
 from application.agent.runtime import UI_ORIGIN
 from sdk.agent import (
     AgentError,
@@ -27,6 +30,19 @@ class _SubmitTask(BaseModel):
 class _CancelTask(BaseModel):
     model_config = ConfigDict(extra="forbid")
     reason: StrictStr = Field(default="", max_length=1000)
+
+
+class _ExecutorSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    revision: StrictStr = Field(min_length=1, max_length=256)
+    settings: dict
+
+
+class _ApprovalLevel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    level: Literal["manual", "auto", "full"]
+    confirmed: StrictBool = False
+    """The user accepted the warning; required for ``full``."""
 
 
 def _invalid(message="Invalid Agent request"):
@@ -98,6 +114,25 @@ def _resume(request, runtime):
     if request.body:
         raise _invalid()
     runtime.resume_queue()
+    return JsonResponse(runtime.snapshot())
+
+
+@_endpoint
+def _executor_settings(request, runtime):
+    if not request.is_local_desktop or request.auth_plugin_id or request.auth_delegation:
+        raise AgentRequestError(AgentError(code="AUTH_REQUIRED", message="Desktop settings are required"))
+    if request.method == "GET":
+        return JsonResponse(runtime.executor_options())
+    if request.body == {"refresh": True}:
+        return JsonResponse(runtime.executor_options(refresh=True))
+    payload = _ExecutorSettings.model_validate(request.body)
+    return JsonResponse(runtime.executor_options(payload=payload))
+
+
+@_endpoint
+def _approval_level(request, runtime):
+    body = _ApprovalLevel.model_validate(request.body)
+    runtime.set_approval_level(body.level, confirmed=body.confirmed)
     return JsonResponse(runtime.snapshot())
 
 
@@ -193,6 +228,32 @@ def _tasks(request, runtime):
 
 
 @_endpoint
+def _chat_tasks(request, runtime):
+    """Read-only: the current role chat's tasks for its stage cards."""
+    if request.query:
+        raise _invalid()
+    scope = current_chat_scope(request.state)
+    with runtime.access() as client:
+        tasks = list_chat_tasks(client, scope)
+    return JsonResponse(
+        {
+            "scope": scope.to_wire() if scope else None,
+            "tasks": [task.to_wire() for task in tasks],
+            "replay": chat_task_replay_ready(request.state, scope),
+        }
+    )
+
+
+@_endpoint
+def _chat_task_replay(request, runtime):
+    """The user asks, on the task's card, to hear its result from the role again."""
+    if request.body:
+        raise _invalid()
+    replay_chat_task(request.state, runtime, request.params["taskId"])
+    return JsonResponse({"accepted": True}, HTTPStatus.ACCEPTED)
+
+
+@_endpoint
 def _task(request, runtime):
     with runtime.access() as client:
         return JsonResponse(client.get_task(request.params["taskId"]).to_wire())
@@ -259,14 +320,18 @@ AGENT_ROUTES = tuple(
     )
     for methods, path, handler, name in (
         (("GET",), "/runtime", _status, "runtime"),
+        (("GET", "POST"), "/executor-settings", _executor_settings, "executor_settings"),
         (("POST",), "/runtime/start", _start, "start"),
         (("POST",), "/runtime/stop", _stop, "stop"),
         (("POST",), "/queue/resume", _resume, "resume"),
+        (("POST",), "/approval-level", _approval_level, "approval_level"),
         (("GET",), "/backends", _backends, "backends"),
         (("GET", "POST"), "/sessions", _sessions, "sessions"),
         (("POST",), "/sessions/{sessionId}/tasks", _submit, "submit"),
         (("POST",), "/sessions/{sessionId}/close", _close_session, "close_session"),
         (("GET",), "/tasks", _tasks, "tasks"),
+        (("GET",), "/chat/tasks", _chat_tasks, "chat_tasks"),
+        (("POST",), "/chat/tasks/{taskId}/replay", _chat_task_replay, "chat_task_replay"),
         (("GET",), "/tasks/{taskId}", _task, "task"),
         (("GET",), "/tasks/{taskId}/events", _events, "events"),
         (("POST",), "/tasks/{taskId}/cancel", _cancel, "cancel"),

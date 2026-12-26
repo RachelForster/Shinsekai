@@ -29,7 +29,7 @@ from config.models import (
     is_self_persona,
     is_self_persona_name,
 )
-from config.sprite_voice import normalize_sprite_voice_types
+from config.sprites.voice import normalize_sprite_voice_types
 from core.storage.codecs import PydanticJsonCodec, PydanticYamlCodec
 from core.storage.file_store import FileDocumentStore
 from core.storage.layout import StorageLayout
@@ -39,6 +39,7 @@ from core.storage.migrations.self_persona_migration import (
 )
 from core.storage.sqlite_engine import SqliteEngine, SqliteMigration
 from core.storage.stores.conversation_store import ConversationRecord
+from core.storage.stores.usage_store import ensure_usage_events_schema
 from sdk.adapters.storage import BackendStatus
 from sdk.host.file_io import durable_mkdir
 
@@ -195,6 +196,11 @@ MAIN_DB_MIGRATIONS: tuple[SqliteMigration, ...] = (
         version=2,
         description="Promote built-in self-persona display_name into canonical name",
         up=migrate_v2_self_persona_display_name,
+    ),
+    SqliteMigration(
+        version=3,
+        description="Add usage_events cast attribution columns and index",
+        up=ensure_usage_events_schema,
     ),
 )
 

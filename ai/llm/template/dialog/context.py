@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from config.character_assets import get_character_assets
+from config.sprites.assets import get_character_assets
 from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID
 from sdk.types import OutputContractPatch
 
@@ -33,8 +33,6 @@ class DialogTemplateContext(TemplateContext):
     json_reminder: str
     player_name: str = ""
     player_character: Any = None
-    self_persona_setting: str = ""
-    self_persona_name: str = ""
     read_player_speech: bool = False
     allow_player_dialogue: bool = True
     effect_catalog: EffectCatalogContext | None = field(default=None, kw_only=True)
@@ -45,6 +43,7 @@ class DialogTemplateContext(TemplateContext):
     output_contract_patches: tuple[OutputContractPatch, ...] = ()
     use_effect: bool = False
     use_cg: bool = False
+    cg_by_director: bool = False
     use_llm_translation: bool = False
     use_cot: bool = False
     use_choice: bool = True
@@ -56,6 +55,8 @@ class DialogTemplateContext(TemplateContext):
     include_character_profiles: bool = True
     output_format_id: str = DEFAULT_DIALOG_FORMAT_ID
     translation_mandatory: bool = False
+    directed_lines: bool = False
+    """Replies leave ordinary characters' expression and motion to the stage director."""
 
     @property
     def names(self) -> str:
@@ -64,6 +65,15 @@ class DialogTemplateContext(TemplateContext):
     @property
     def uses_vibe(self) -> bool:
         return self.media_selection_mode == "semantic"
+
+    @property
+    def leaves_sprites_to_director(self) -> bool:
+        """Director mode in a format that can write it (``writes_directed_lines``), sprites by number."""
+        if not self.directed_lines or self.uses_vibe:
+            return False
+        from core.messaging.formats import resolve_dialog_format
+
+        return resolve_dialog_format(self.output_format_id).writes_directed_lines is True
 
     @property
     def uses_full_sprite_ids(self) -> bool:

@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from functools import wraps
+import os
 from threading import RLock
 from typing import Any, Protocol, TypeVar, runtime_checkable
 
 from config.character_ops.target import _sync_pydantic_model_in_place
-from config.schema import Background
+from config.models import Background, Sprite
 
 _F = TypeVar("_F", bound=Callable[..., Any])
 
@@ -202,10 +203,41 @@ class ConfigManagerBackgroundTarget:
         return True
 
 
-__all__ = [
-    "BACKGROUND_MUTATION_LOCK",
-    "BackgroundPersistenceTarget",
-    "BackgroundProfileError",
-    "ConfigManagerBackgroundTarget",
-    "_with_background_lock",
-]
+def _sprite_path(sprite: Sprite | dict[str, Any]) -> str:
+    return sprite.path if isinstance(sprite, Sprite) else str(sprite.get("path", "") or "")
+
+
+def _other_backgrounds_sharing_prefix(
+    target: BackgroundPersistenceTarget,
+    sprite_prefix: str,
+    *,
+    exclude_id: str | None = None,
+    exclude_name: str = "",
+) -> list[Background]:
+    normalized = str(sprite_prefix or "").strip().lower()
+    if not normalized:
+        return []
+    others: list[Background] = []
+    for item in target.list_all():
+        if exclude_id and getattr(item, "id", None) == exclude_id:
+            continue
+        if exclude_name and item.name == exclude_name:
+            continue
+        if str(getattr(item, "sprite_prefix", "") or "").strip().lower() == normalized:
+            others.append(item)
+    return others
+
+
+def _unlink_unshared_files(paths: list[str], retained_paths: set[str]) -> None:
+    retained_norm = {os.path.normcase(os.path.abspath(p)) for p in retained_paths if p}
+    for raw in paths:
+        if not raw:
+            continue
+        norm = os.path.normcase(os.path.abspath(raw))
+        if norm in retained_norm:
+            continue
+        if os.path.isfile(raw):
+            try:
+                os.remove(raw)
+            except OSError:
+                pass

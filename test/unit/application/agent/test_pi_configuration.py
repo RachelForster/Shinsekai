@@ -42,6 +42,30 @@ def test_existing_compatible_provider_configuration(provider):
     assert "test-private-key" not in repr(binding)
 
 
+@pytest.mark.parametrize("suffix", ["", "/openai", "/openai/"])
+def test_googles_own_endpoint_uses_its_native_api(suffix):
+    host = "https://generativelanguage.googleapis.com/v1beta"
+    binding = resolve_pi_model(ModelConfig("Gemini", url=host + suffix))
+
+    assert binding.model["api"] == "google-generative-ai"
+    assert binding.model["baseUrl"] == host
+    assert "compat" not in binding.model
+
+
+@pytest.mark.parametrize("provider", ["ChatGPT", "Deepseek", "Gemini", "豆包", "通义千问", "Ollama"])
+def test_only_openai_itself_is_sent_the_store_field(provider):
+    assert resolve_pi_model(ModelConfig(provider)).model["compat"]["supportsStore"] is False
+    assert "compat" not in resolve_pi_model(ModelConfig(url="https://api.openai.com/v1")).model
+
+
+def test_gemini_may_write_a_whole_file_in_one_call():
+    config = ModelConfig("Gemini")
+    config.config.api_config.max_context_tokens = 1_000_000
+    assert resolve_pi_model(config).model["maxTokens"] == 32768
+    config.config.api_config.max_context_tokens = 128_000
+    assert resolve_pi_model(config).model["maxTokens"] == 32_000
+
+
 def test_claude_uses_existing_url_normalizer():
     binding = resolve_pi_model(
         ModelConfig("Claude", url="https://example.com/v1/messages")
@@ -144,3 +168,23 @@ def test_explicit_empty_skill_mapping_disables_bundled_defaults(tmp_path):
         skill_paths={},
     )
     assert setup.backend.options["skills"] == {}
+
+
+def test_installed_agents_are_independent_of_pi_models(monkeypatch, tmp_path):
+    import application.agent.executor_registry as module
+    from application.agent.pi_configuration import prepare_executors
+
+    programs = {"claude": tmp_path / "claude.exe", "codex": tmp_path / "codex.exe"}
+    for path in programs.values():
+        path.touch()
+    monkeypatch.setattr(module, "find_external_agent", programs.get)
+    setup = prepare_executors(ModelConfig(), root=tmp_path, update_task=lambda **_: None,
+                              is_interrupted=lambda: False)
+    assert set(setup.model_refs) == {"basic", "quick", "deep"}
+    assert setup.backend.runtime_ref is None
+    assert all("executor" not in model for model in setup.backend.options["models"].values())
+    assert setup.registry.bind("claude").executable == programs["claude"]
+    assert setup.registry.bind("codex").executable == programs["codex"]
+    assert "agent:external" in setup.backend.options["policies"]
+    assert "test-private-key" not in setup.backend.model_dump_json()
+    assert setup.worker_environment() == {"SHINSEKAI_PI_API_KEY": "test-private-key"}

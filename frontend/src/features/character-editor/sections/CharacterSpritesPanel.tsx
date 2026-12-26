@@ -1,11 +1,11 @@
 import { PortraitCropDialog } from "../../../shared/components/PortraitCropDialog";
 import { useI18n } from "../../../shared/i18n";
-import { AlertDialog, type PageSectionProps } from "../../../shared/ui";
+import { AlertDialog, definePageSection, type PageSectionProps } from "../../../shared/ui";
 import { MediaAutoLabelProgressDialog } from "../../media-auto-label/MediaAutoLabelProgressDialog";
 import { CharacterSpritesSection } from "../CharacterSpritesSection";
 import { SmartOutfitGroupDialog } from "../SmartOutfitGroupDialog";
 import { SpriteTagsDialog } from "../SpriteTagsDialog";
-import type { CharacterPageContext } from "../characterContext";
+import type { CharacterPageContext, CharacterSectionSlot } from "../characterContext";
 import { useCharacterSpritesController } from "../controllers/useCharacterSpritesController";
 
 export function CharacterSpritesPanel({ ctx, id }: PageSectionProps<CharacterPageContext>) {
@@ -103,3 +103,12 @@ export function CharacterSpritesPanel({ ctx, id }: PageSectionProps<CharacterPag
     </>
   );
 }
+
+export const pageSection = definePageSection<CharacterPageContext, CharacterSectionSlot>({
+  Component: CharacterSpritesPanel,
+  id: "character-sprites",
+  isVisible: (ctx) => ctx.draft.avatar_type === "static",
+  navLabelKey: "character.section.sprites",
+  order: 40,
+  slot: "body",
+});

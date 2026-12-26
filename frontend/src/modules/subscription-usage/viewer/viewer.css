@@ -1,0 +1,185 @@
+:root {
+  color-scheme: light dark;
+  --viewer-ink: light-dark(#212636, #f1f3fc);
+  --viewer-muted: light-dark(#646b7f, #a9b1c5);
+  --viewer-surface: light-dark(#fff, #22252f);
+  --viewer-line: light-dark(#dfe2ec, #383d4b);
+  --viewer-accent: light-dark(#5353d3, #b1b4ff);
+  font:
+    14px/1.5 "Segoe UI",
+    "Microsoft YaHei",
+    "Yu Gothic UI",
+    sans-serif;
+}
+
+body {
+  margin: 0;
+  color: var(--viewer-ink);
+  background: light-dark(#f6f7fb, #17191f);
+}
+
+.viewer {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 24px 28px 28px;
+}
+
+.viewer__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.viewer h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+}
+
+.viewer :is(.viewer__top, .viewer-sheet footer) > button {
+  display: inline-flex;
+  min-height: 36px;
+  box-sizing: border-box;
+  align-items: center;
+  padding: 7px 14px;
+  border: 1px solid var(--viewer-line);
+  border-radius: 9px;
+  color: var(--viewer-ink);
+  background: var(--viewer-surface);
+  font: 500 13px/1.4 inherit;
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.viewer :is(.viewer__top, .viewer-sheet footer) > button:hover:not(:disabled) {
+  border-color: var(--viewer-accent);
+  color: var(--viewer-accent);
+}
+
+.viewer :is(.viewer__top, .viewer-sheet footer) > button:focus-visible {
+  outline: 2px solid var(--viewer-accent);
+  outline-offset: 2px;
+}
+
+.viewer :is(.viewer__top, .viewer-sheet footer) > button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.viewer .viewer-sheet footer > button.viewer-main {
+  border-color: var(--viewer-accent);
+  color: light-dark(#fff, #191d33);
+  background: var(--viewer-accent);
+}
+
+.viewer .viewer-sheet footer > button.viewer-main:hover:not(:disabled) {
+  color: light-dark(#fff, #191d33);
+  background: color-mix(in srgb, var(--viewer-accent), var(--viewer-ink) 15%);
+}
+
+.viewer-sheet {
+  width: min(560px, calc(100vw - 32px));
+  box-sizing: border-box;
+  padding: 22px 24px;
+  border: 1px solid var(--viewer-line);
+  border-radius: 16px;
+  color: inherit;
+  background: var(--viewer-surface);
+}
+
+.viewer-sheet::backdrop {
+  background: rgb(15 18 30 / 45%);
+}
+
+.viewer-sheet h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 14px;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.viewer-sheet .subscription-brand {
+  border-color: var(--viewer-line);
+}
+
+.viewer-sheet dl {
+  margin: 0;
+  font-size: 13px;
+}
+
+.viewer-sheet dl > div {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--viewer-line);
+}
+
+.viewer-sheet dt {
+  color: var(--viewer-muted);
+}
+
+.viewer-sheet dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.viewer-sheet__status {
+  margin: 12px 0 0;
+  color: var(--viewer-muted);
+}
+
+.viewer-sheet__problem {
+  margin: 0;
+  color: light-dark(#a65f00, #f2b04a);
+}
+
+.viewer-sheet__progress {
+  position: relative;
+  height: 6px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--viewer-accent) 16%, var(--viewer-surface));
+}
+
+.viewer-sheet__progress::after {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 35%;
+  border-radius: 3px;
+  background: var(--viewer-accent);
+  content: "";
+  animation: viewer-run 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes viewer-run {
+  to {
+    left: 65%;
+  }
+}
+
+.viewer-sheet footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+@media (max-width: 620px) {
+  .viewer {
+    padding: 18px 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .viewer-sheet__progress::after {
+    width: 100%;
+    animation: none;
+  }
+}

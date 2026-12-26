@@ -14,7 +14,7 @@ from ai.llm.template.integrations.localization import (
     resolve_template_locale,
     translate_template,
 )
-from config.schema import (
+from config.models import (
     SELF_PERSONA_NAME,
     find_self_persona,
     is_self_persona,
@@ -124,36 +124,36 @@ class ChatLaunchPreparation:
             output_format=resolved_output_format,
         )
         effective_system = system_template or ""
-        if has_self_in_cast or self_as_player:
-            stripped_system = strip_self_persona_block(effective_system)
-            if stripped_system != effective_system:
-                effective_system = stripped_system
-                if self_as_npc_cast and self_char is not None:
-                    self_label = self_char_name or SELF_PERSONA_NAME
-                    setting = str(getattr(self_char, "character_setting", "") or "").strip()
-                    identity_note = translate_template(
-                        "self_persona_identity_note",
-                        locale=locale,
-                    ).strip()
-                    if (setting and setting not in effective_system) or (
-                        not setting and identity_note and identity_note not in effective_system
-                    ):
-                        body_lines = [identity_note] if identity_note else []
-                        if setting:
-                            body_lines.append(setting)
-                        profile_header = (
-                            translate_template(
-                                "profile_for",
-                                locale=locale,
-                                name=self_label,
-                            )
-                            + "\n".join(body_lines)
+        # Old generated templates may contain a background persona even with no player.
+        stripped_system = strip_self_persona_block(effective_system)
+        if stripped_system != effective_system:
+            effective_system = stripped_system
+            if self_as_npc_cast and self_char is not None:
+                self_label = self_char_name or SELF_PERSONA_NAME
+                setting = str(getattr(self_char, "character_setting", "") or "").strip()
+                identity_note = translate_template(
+                    "self_persona_identity_note",
+                    locale=locale,
+                ).strip()
+                if (setting and setting not in effective_system) or (
+                    not setting and identity_note and identity_note not in effective_system
+                ):
+                    body_lines = [identity_note] if identity_note else []
+                    if setting:
+                        body_lines.append(setting)
+                    profile_header = (
+                        translate_template(
+                            "profile_for",
+                            locale=locale,
+                            name=self_label,
                         )
-                        effective_system = (
-                            f"{effective_system}\n\n{profile_header}"
-                            if effective_system
-                            else profile_header
-                        )
+                        + "\n".join(body_lines)
+                    )
+                    effective_system = (
+                        f"{effective_system}\n\n{profile_header}"
+                        if effective_system
+                        else profile_header
+                    )
         if player_rules and player_rules.strip() not in effective_system:
             effective_system = effective_system + "\n" + player_rules
         template = _compose_runtime_template(

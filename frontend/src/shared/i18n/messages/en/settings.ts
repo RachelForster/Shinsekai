@@ -1,6 +1,8 @@
 import type { SettingsMessageKey } from "../zh_CN/settings";
+import { ttsDoubaoEnMessages } from "./ttsDoubao";
 
 export const settingsEnMessages: Record<SettingsMessageKey, string> = {
+  ...ttsDoubaoEnMessages,
   "api.memory.checkModel": "Check",
   "api.memory.cachedNotLoaded": "Long-term memory is ready",
   "api.memory.checking": "Checking",
@@ -301,8 +303,11 @@ export const settingsEnMessages: Record<SettingsMessageKey, string> = {
     "Kaggle mode connects over a remote Notebook HTTP URL and does not use a local directory.",
   "api.tts.cloud.extra.reuseLlmKey": "Reuse matching LLM API key",
   "api.tts.cloud.extra.apiKey": "TTS API Key",
+  "api.tts.cloud.extra.sampleRate": "Sample rate",
   "api.tts.cloud.extra.baseUrl": "API Base URL",
   "api.tts.cloud.extra.model": "TTS Model",
+  "api.tts.cloud.extra.doubaoModelDesc":
+    "seed-tts-2.0: official 2.0 voices; seed-icl-2.0: voices cloned for 2.0; doubao-seed-tts-3.0: 3.0 (official 3.0 voices and voices cloned for 3.0; reads Doubao emotion tags). “Find usable models” shows which ones this voice can use.",
   "api.tts.cloud.extra.voice": "Default Voice ID",
   "api.tts.cloud.extra.voiceDesc":
     "Default voice preset or ID; overridden by per-character voice mappings when matched.",
@@ -314,6 +319,14 @@ export const settingsEnMessages: Record<SettingsMessageKey, string> = {
   "api.tts.cloud.extra.responseFormat": "Audio Format",
   "api.tts.cloud.extra.enableZeroShot": "Enable zero-shot voice cloning with character reference audio",
   "api.tts.cloud.extra.enableVoiceInstruction": "Send emotion tags as speech style instructions",
+  "api.tts.cloud.extra.emotionCueStyle": "Emotion cue style",
+  "api.tts.cloud.extra.emotionCueStyleDesc":
+    "Only the styles the current model can use are listed. Written by a separate request, not by the main reply.",
+  "api.tts.cloud.extra.emotionCueStyle.inline_tags":
+    "Doubao emotion tags (like [sighs] or [happy], placed in the line; one request)",
+  "api.tts.cloud.extra.emotionCueStyle.voice_instruction":
+    "Voice direction (one phrase on the tone, like “soft chuckle”)",
+  "api.tts.cloud.extra.emotionCueStyle.off": "None",
   "api.tts.cloud.extra.stability": "Voice Stability",
   "api.tts.cloud.extra.stabilityDesc":
     "Controls ElevenLabs voice consistency (0.0-1.0); higher values produce steadier delivery with less variation.",

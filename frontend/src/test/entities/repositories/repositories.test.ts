@@ -51,6 +51,7 @@ describe("entity repositories", () => {
         }),
         downloadTtsBundle: vi.fn().mockResolvedValue({ path: "/runtime", provider: "genie-tts" }),
         fetchLlmModels: vi.fn().mockResolvedValue([{ id: "deepseek-chat", tags: ["chat"] }]),
+        fetchTtsModels: vi.fn().mockResolvedValue([{ id: "seed-icl-2.0", tags: [] }]),
         testLlmConnection: vi.fn().mockResolvedValue({ message: "ok" }),
         testComfyuiConnection: vi.fn().mockResolvedValue({ ok: true, code: "connected" as const }),
         get: vi.fn().mockResolvedValue(sampleConfig),
@@ -82,12 +83,16 @@ describe("entity repositories", () => {
         save: vi.fn().mockResolvedValue(template),
         savePresets: vi.fn().mockResolvedValue({ groups: [], presets: [] }),
         saveSession: vi.fn().mockResolvedValue({ characterNames: ["Nanami"], templateId: "default" }),
+        saveSetupDraft: vi.fn().mockResolvedValue({ characterNames: ["Nanami"], templateId: "default" }),
       },
     };
     const { config, files, template: templates } = await loadRepositories(platform);
 
     await expect(config.getAppConfig()).resolves.toBe(sampleConfig);
     await config.fetchLlmModels({ apiKey: "key", baseUrl: "https://api.example.test", provider: "Deepseek" });
+    await expect(
+      config.fetchTtsModels({ config: { api_key: "key", voice: "S_1" }, provider: "doubao-tts" }),
+    ).resolves.toEqual([{ id: "seed-icl-2.0", tags: [] }]);
     await config.testComfyuiConnection({ baseUrl: "http://localhost:8189" });
     await config.testLlmConnection({
       apiKey: "key",
@@ -153,6 +158,10 @@ describe("entity repositories", () => {
       apiKey: "key",
       baseUrl: "https://api.example.test",
       provider: "Deepseek",
+    });
+    expect(platform.config.fetchTtsModels).toHaveBeenCalledWith({
+      config: { api_key: "key", voice: "S_1" },
+      provider: "doubao-tts",
     });
     expect(platform.config.testLlmConnection).toHaveBeenCalledWith({
       apiKey: "key",
@@ -300,6 +309,7 @@ describe("entity repositories", () => {
       backgrounds: {
         autoLabelImages: vi.fn().mockResolvedValue({}),
         delete: vi.fn().mockResolvedValue(undefined),
+        resetSelfPersona: vi.fn(),
         deleteAllBgm: vi.fn().mockResolvedValue(background),
         deleteAllImages: vi.fn().mockResolvedValue(background),
         deleteBgm: vi.fn().mockResolvedValue(background),
@@ -315,8 +325,10 @@ describe("entity repositories", () => {
         uploadImages: vi.fn().mockResolvedValue(background),
       },
       characters: {
+        deletionGuard: vi.fn(),
         importModel: vi.fn().mockResolvedValue(character),
         importModelStates: vi.fn().mockResolvedValue(character),
+        bootstrapModelStates: vi.fn().mockResolvedValue(character),
         deleteModelStates: vi.fn().mockResolvedValue(character),
         saveModelState: vi.fn().mockResolvedValue(character),
         autoLabelSprites: vi.fn().mockResolvedValue({}),
@@ -336,6 +348,7 @@ describe("entity repositories", () => {
         removeSpriteBackground: vi.fn().mockResolvedValue({}),
         importGeneratedSprites: vi.fn().mockResolvedValue(character),
         delete: vi.fn().mockResolvedValue(undefined),
+        resetSelfPersona: vi.fn(),
         deleteAllSprites: vi.fn().mockResolvedValue(character),
         deleteMemory: vi.fn().mockResolvedValue({ agentId: "Nanami", count: 0, memories: [] }),
         deleteMemories: vi.fn().mockResolvedValue({ agentId: "Nanami", count: 0, memories: [] }),
@@ -435,6 +448,13 @@ describe("entity repositories", () => {
     await characters.saveCharacter(character, "Old Nanami");
     const modelImport = { name: "Nanami", avatar_type: "l2d", source_path: "/tmp/alice.model3.json" };
     await expect(characters.importCharacterModel(modelImport)).resolves.toBe(character);
+    await expect(
+      characters.bootstrapCharacterModelStates({
+        name: "Nanami",
+        avatar_type: "l2d",
+        model_path: "/tmp/alice.model3.json",
+      }),
+    ).resolves.toBe(character);
     const modelState = {
       name: "Nanami",
       avatar_type: "l2d",
@@ -576,6 +596,7 @@ describe("entity repositories", () => {
       },
       effects: {
         delete: vi.fn().mockResolvedValue(undefined),
+        resetSelfPersona: vi.fn(),
         deleteAllAudio: vi.fn().mockResolvedValue(effect),
         deleteAudio: vi.fn().mockResolvedValue(effect),
         deleteImage: vi.fn().mockResolvedValue(effect),

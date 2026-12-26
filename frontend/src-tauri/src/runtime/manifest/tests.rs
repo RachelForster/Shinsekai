@@ -208,3 +208,41 @@ fn runtime_requirements_preserve_profile_metadata_when_imports_use_manifest_fall
     assert_eq!(requirements.imports, vec!["yaml", "requests"]);
     assert_eq!(requirements.requirements_file, DEFAULT_REQUIREMENTS_FILE);
 }
+
+#[test]
+fn load_manifest_supports_packaged_root_and_dev_source_layout() {
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let root = std::env::temp_dir().join(format!("shinsekai-manifest-layout-{nonce}"));
+    let dev_root = root.join("dev");
+    let dev_manifest = dev_root
+        .join("frontend")
+        .join("src-tauri")
+        .join(MANIFEST_FILE);
+    fs::create_dir_all(dev_manifest.parent().unwrap()).unwrap();
+    fs::write(&dev_manifest, r#"{"version":"dev-layout"}"#).unwrap();
+
+    let pkg_root = root.join("packaged");
+    fs::create_dir_all(&pkg_root).unwrap();
+    fs::write(pkg_root.join(MANIFEST_FILE), r#"{"version":"pkg-layout"}"#).unwrap();
+
+    assert_eq!(load_manifest(&dev_root).unwrap().version, "dev-layout");
+    assert_eq!(load_manifest(&pkg_root).unwrap().version, "pkg-layout");
+
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn default_manifest_fallbacks_exclude_aliyun_and_cap_python_below_314() {
+    assert!(!CHINA_PIP_INDEX_URLS
+        .iter()
+        .any(|url| url.contains("aliyun")));
+    let requirements = runtime_requirements(Path::new("."), None, DEFAULT_PROFILE);
+    assert_eq!(
+        requirements.python.as_deref(),
+        Some(DEFAULT_PYTHON_REQUIREMENT)
+    );
+    assert_eq!(DEFAULT_PYTHON_REQUIREMENT, ">=3.10,<3.14");
+}

@@ -1,7 +1,8 @@
 import { useI18n } from "../../../shared/i18n";
-import { type PageSectionProps } from "../../../shared/ui";
+import { definePageSection, type PageSectionProps } from "../../../shared/ui";
+import { SmartSpriteRecommendBanner } from "../SmartSpriteRecommendBanner";
 import { resolveDialogFormatLabel, SystemPromptDialog } from "../SystemPromptDialog";
-import type { TemplateEditorContext } from "../templateContext";
+import type { TemplateEditorContext, TemplateSectionSlot } from "../templateContext";
 import { TemplateSummaryBar } from "./TemplateSummaryBar";
 
 export function TemplateSystemPromptSection({ ctx }: PageSectionProps<TemplateEditorContext>) {
@@ -33,6 +34,13 @@ export function TemplateSystemPromptSection({ ctx }: PageSectionProps<TemplateEd
         </div>
       </TemplateSummaryBar>
 
+      <SmartSpriteRecommendBanner
+        characters={ctx.highSpriteCharacters}
+        onEnable={ctx.enableSmartSpriteFromBanner}
+        pending={ctx.smartSpritePending}
+        visible={ctx.showSmartSpriteBanner}
+      />
+
       <SystemPromptDialog
         canAutoSync={
           ctx.selectedCharacters.length > 0 && (ctx.selectedCharacters.length <= 4 || Boolean(ctx.characterPromptMode))
@@ -62,3 +70,10 @@ export function TemplateSystemPromptSection({ ctx }: PageSectionProps<TemplateEd
     </>
   );
 }
+
+export const pageSection = definePageSection<TemplateEditorContext, TemplateSectionSlot>({
+  Component: TemplateSystemPromptSection,
+  id: "system-prompt",
+  order: 30,
+  slot: "main",
+});

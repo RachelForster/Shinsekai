@@ -1,3 +1,5 @@
+import { isMobileUserAgent, isTauriWebview } from "../desktop/tauriEnv";
+
 export type RuntimeTarget = "desktop" | "mobile" | "toy" | "web";
 export type MobileConnectionMode = "standalone" | "remote-pc";
 export type RemoteTransportType = "iroh" | "lan";
@@ -73,25 +75,6 @@ function hasToyContainer(): boolean {
   return Boolean((window as Window & { toy?: unknown }).toy);
 }
 
-function isMobileUserAgent(): boolean {
-  if (typeof navigator === "undefined") {
-    return false;
-  }
-  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent ?? "");
-}
-
-function hasTauriInternals(): boolean {
-  if (typeof window === "undefined") {
-    return false;
-  }
-  return (
-    Boolean(window.__TAURI_INTERNALS__) ||
-    window.location.protocol === "shinsekai:" ||
-    window.location.protocol === "tauri:" ||
-    window.location.hostname === "tauri.localhost"
-  );
-}
-
 export function getRuntimeTarget(): RuntimeTarget {
   const explicit = import.meta.env.VITE_SHINSEKAI_TARGET?.trim().toLowerCase();
   if (explicit === "toy" || explicit === "mobile" || explicit === "desktop" || explicit === "web") {
@@ -100,7 +83,7 @@ export function getRuntimeTarget(): RuntimeTarget {
   if (hasToyContainer()) {
     return "toy";
   }
-  if (hasTauriInternals()) {
+  if (isTauriWebview()) {
     return isMobileUserAgent() ? "mobile" : "desktop";
   }
   return "web";

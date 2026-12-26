@@ -23,6 +23,7 @@ export function useSemanticMediaController({ checked, onChange, verifyOnMount = 
   const { t } = useI18n();
   const { showToast } = useToast();
   const [pending, setPending] = useState(false);
+  const pendingRef = useRef(false);
   const mountedRef = useRef(true);
   const ensuredCheckedRef = useRef(verifyOnMount ? false : checked);
   const checkedRef = useRef(checked);
@@ -55,7 +56,11 @@ export function useSemanticMediaController({ checked, onChange, verifyOnMount = 
     return status;
   };
 
-  const enableSemanticMedia = async () => {
+  const enableSemanticMedia = async (): Promise<boolean> => {
+    if (pendingRef.current) {
+      return false;
+    }
+    pendingRef.current = true;
     setPending(true);
     try {
       let status = await getMemoryStatus({ startLoading: true });
@@ -70,7 +75,7 @@ export function useSemanticMediaController({ checked, onChange, verifyOnMount = 
           if (mountedRef.current) {
             onChangeRef.current(false);
           }
-          return;
+          return false;
         }
         await installMissingRuntimeDependency({ moduleName: status.moduleName || "mem0" });
         status = await getMemoryStatus({ startLoading: true });
@@ -81,7 +86,9 @@ export function useSemanticMediaController({ checked, onChange, verifyOnMount = 
       }
       if (mountedRef.current) {
         onChangeRef.current(true);
+        return true;
       }
+      return false;
     } catch (error) {
       if (mountedRef.current) {
         if (checkedRef.current) {
@@ -93,11 +100,22 @@ export function useSemanticMediaController({ checked, onChange, verifyOnMount = 
           title: t("template.semanticMedia.label"),
         });
       }
+      return false;
     } finally {
+      pendingRef.current = false;
       if (mountedRef.current) {
         setPending(false);
       }
     }
+  };
+
+  const enable = async (): Promise<boolean> => {
+    ensuredCheckedRef.current = true;
+    const ok = await enableSemanticMedia();
+    if (!ok) {
+      ensuredCheckedRef.current = false;
+    }
+    return ok;
   };
 
   useEffect(() => {
@@ -118,11 +136,10 @@ export function useSemanticMediaController({ checked, onChange, verifyOnMount = 
       onChangeRef.current(false);
       return;
     }
-    ensuredCheckedRef.current = true;
-    void enableSemanticMedia();
+    void enable();
   };
 
-  return { pending, toggle };
+  return { enable, pending, toggle };
 }
 
 export function SemanticMediaSwitch({ checked, onChange, verifyOnMount = true }: SemanticMediaSwitchProps) {

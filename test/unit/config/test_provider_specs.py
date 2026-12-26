@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
-from config.llm_defaults import llm_provider_requires_api_key
+from config.providers.llm import llm_provider_requires_api_key
 from config.specs import (
     ASR_COMPUTE_TYPES,
     ASR_PROVIDER_SPECS,
@@ -36,14 +36,14 @@ from config.specs.sync import (
     build_frontend_provider_specs_payload,
     sync_provider_specs,
 )
-from config.tts_cloud_defaults import cloud_tts_requires_api_key
-from config.tts_provider_config import (
+from config.providers.tts_cloud import cloud_tts_requires_api_key
+from config.providers.tts_server import (
     normalize_tts_provider,
     requires_tts_work_path,
     supports_tts_work_path,
     uses_shared_tts_server_config,
 )
-from config.vision_defaults import vision_provider_requires_api_key
+from config.providers.vision import vision_provider_requires_api_key
 
 
 def test_frontend_provider_specs_json_is_in_sync_with_python_specs() -> None:

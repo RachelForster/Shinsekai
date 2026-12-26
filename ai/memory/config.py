@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     import numpy as np
 
 from config.config_manager import ConfigManager
-from config.llm_defaults import extract_llm_api_credentials
+from config.providers.llm import extract_llm_api_credentials
 from config.models import ApiConfig
 from core.model_assets.service import ModelAssetSpec, find_cached_huggingface_snapshot
 from core.storage.layout import StorageLayout

@@ -22,6 +22,9 @@ from sdk.agent import (
     AgentHostToolResult,
     AgentInputAnswer,
     AgentInputRequest,
+    AgentNativeToolCheck,
+    AgentNativeToolSettlement,
+    AgentNativeToolVerdict,
     AgentSessionConfig,
     AgentTaskCompletion,
     AgentTaskExecution,
@@ -59,6 +62,33 @@ class _HostPort:
         )
         return AgentInputAnswer.model_validate(result)
 
+    async def check_native_tool(
+        self, request: AgentNativeToolCheck
+    ) -> AgentNativeToolVerdict:
+        result = await asyncio.to_thread(
+            self.peer.request,
+            "host.native.check",
+            {
+                "taskId": self.task.task_id,
+                "attemptId": self.task.attempt_id,
+                "check": request.to_wire(),
+            },
+            timeout=3600,
+        )
+        return AgentNativeToolVerdict.model_validate(result)
+
+    async def settle_native_tool(self, request: AgentNativeToolSettlement) -> None:
+        await asyncio.to_thread(
+            self.peer.request,
+            "host.native.settle",
+            {
+                "taskId": self.task.task_id,
+                "attemptId": self.task.attempt_id,
+                "settlement": request.to_wire(),
+            },
+            timeout=60,
+        )
+
 
 class Worker:
     def __init__(self) -> None:
@@ -66,6 +96,7 @@ class Worker:
         self.sessions = {}
         self.active: asyncio.Task | None = None
         self.attempt_id: str | None = None
+        self.cancelling: asyncio.Task | None = None
         self.loop = asyncio.new_event_loop()
         self.stop = threading.Event()
         self.peer = JsonRpcPeer(
@@ -102,10 +133,11 @@ class Worker:
                 )
             config = AgentBackendConfig.model_validate(params["config"])
             # Explicit registration. No backend implementation is imported by the host.
+            from ai.agent.backends.external.router import ExecutorRouter
             from ai.agent.backends.mock import MockAgentBackend
-            from ai.agent.backends.pi import PiAgentBackend
 
-            factories = {"mock": MockAgentBackend, "pi": PiAgentBackend}
+            # ``pi`` runs Pi, or an installed coding agent for a profile that chose one.
+            factories = {"mock": MockAgentBackend, "pi": ExecutorRouter}
             if config.backend_id not in factories or config.backend_version != "1":
                 raise fault(
                     "BACKEND_UNAVAILABLE",
@@ -134,6 +166,8 @@ class Worker:
             if session is not None:
                 await self.backend.close_session(session)
             return None
+        if method in ("task.start", "worker.shutdown") and self.cancelling is not None:
+            await self.cancelling
         if method == "task.start":
             if self.active is not None:
                 raise fault("SESSION_BUSY", "Worker already has an active task")
@@ -144,10 +178,12 @@ class Worker:
             self.active = asyncio.create_task(self._run(task))
             return {"accepted": True}
         if method == "task.cancel":
-            if self.active is not None and params["attemptId"] == self.attempt_id:
-                active = self.active
-                await self.backend.cancel(self.attempt_id)
-                active.cancel()
+            if (
+                self.active is not None and params["attemptId"] == self.attempt_id
+                and (self.cancelling is None or self.cancelling.done())
+            ):
+                # Acknowledge promptly. The active run still owns the final completion.
+                self.cancelling = asyncio.create_task(self._cancel(self.active, self.attempt_id))
             return {"accepted": True}
         if method == "task.respond":
             answer = AgentInputAnswer.model_validate(params["answer"])
@@ -161,6 +197,18 @@ class Worker:
             self.stop.set()
             return None
         raise fault("INVALID_REQUEST", "Unknown Agent worker method")
+
+    async def _cancel(self, active: asyncio.Task, attempt_id: str) -> None:
+        if active is not self.active or active.done():
+            return
+        try:
+            await self.backend.cancel(attempt_id)
+        except Exception:
+            # The dispatcher still enforces a hard deadline on the worker process.
+            pass
+        finally:
+            if self.active is active and not active.done():
+                active.cancel()
 
     async def _run(self, task: AgentTaskExecution) -> None:
         seq = 0

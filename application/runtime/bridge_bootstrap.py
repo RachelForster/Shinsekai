@@ -32,8 +32,8 @@ def create_bridge_state(
     from application.runtime.services import ApplicationServices
     from application.runtime.state import BridgeState
     from application.runtime.stores import build_app_stores
-    from config.background_manager import BackgroundManager
-    from config.character_manager import CharacterManager
+    from config.background_ops.manager import BackgroundManager
+    from config.character_ops.manager import CharacterManager
     from config.config_manager import ConfigManager
     from core.media.avatar.registry import configure_builtin_formats
     from i18n import init_i18n
@@ -68,8 +68,8 @@ def verify_bridge_application_state(project_root: str | Path) -> None:
     from ai.llm.template_generator import TemplateGenerator
     from application.runtime.state import BridgeState  # noqa: F401
     from application.runtime.stores import build_app_stores
-    from config.background_manager import BackgroundManager
-    from config.character_manager import CharacterManager
+    from config.background_ops.manager import BackgroundManager
+    from config.character_ops.manager import CharacterManager
     from config.config_manager import ConfigManager
     from i18n import init_i18n
 

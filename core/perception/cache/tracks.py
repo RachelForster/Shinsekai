@@ -8,16 +8,19 @@ import re
 from unicodedata import normalize
 
 from core.perception.models import SubtitleItem, TextObservationSource, VisualBeat
+from core.perception.policy import DEFAULT_SCREEN_OCR_POLICY, ScreenOcrPolicy
 
 TEXT_SOURCE_PRIORITY: dict[str, int] = {
     "highlight": 3,
     "subtitle": 2,
     "cursor": 1,
+    "page": 1,
 }
 TEXT_SOURCE_LABELS: dict[str, str] = {
     "highlight": "高亮",
     "subtitle": "字幕",
     "cursor": "手边文字",
+    "page": "屏幕文字",
 }
 
 
@@ -151,20 +154,56 @@ def dedupe_incremental_visual_clauses(
     return "".join(kept).strip(" ，,；;\n")
 
 
+def _page_line_keys(
+    page: str,
+    *,
+    separator: str = DEFAULT_SCREEN_OCR_POLICY.page_line_separator,
+) -> set[str]:
+    return {key for line in page.split(separator) if (key := observation_key(line))}
+
+
 class SubtitleTrack:
     """Chronological OCR subtitle / highlight / cursor-text buffer with priority merging."""
 
-    def __init__(self, *, max_items: int) -> None:
+    def __init__(
+        self,
+        *,
+        max_items: int,
+        max_chars: int = 0,
+        ocr_policy: ScreenOcrPolicy = DEFAULT_SCREEN_OCR_POLICY,
+    ) -> None:
         self.max_items = max(4, int(max_items))
+        self.max_chars = max(0, int(max_chars))
+        self.ocr_policy = ocr_policy
         self.items: list[SubtitleItem] = []
         self.last_raw_text: str = ""
         self.last_raw_by_source: dict[str, str] = {}
+
+    def total_chars(self) -> int:
+        return sum(len(item.text) for item in self.items)
+
+    def evict_excess_chars(
+        self,
+        max_chars: int,
+        on_evict: Callable[[float, str, str], None],
+    ) -> int:
+        limit = max(0, int(max_chars))
+        if limit <= 0:
+            return 0
+        evicted_count = 0
+        total = self.total_chars()
+        while len(self.items) > 1 and total > limit:
+            evicted = self.items.pop(0)
+            total -= len(evicted.text)
+            on_evict(evicted.timestamp, text_source_label(evicted.source), evicted.text)
+            evicted_count += 1
+        return evicted_count
 
     def subtitle_keys(self, *, recent: int = 12) -> set[str]:
         return {
             key
             for item in self.items[-recent:]
-            if len(key := observation_key(item.text)) >= 4
+            if item.source != "page" and len(key := observation_key(item.text)) >= 4
         }
 
     def record_text(
@@ -176,6 +215,10 @@ class SubtitleTrack:
         on_evict: Callable[[float, str, str], None],
         source: TextObservationSource = "subtitle",
     ) -> bool:
+        if source == "page":
+            return self._record_page(
+                raw_text, captured_at=captured_at, alloc_seq=alloc_seq, on_evict=on_evict
+            )
         trimmed = str(raw_text or "").strip()[:320]
         if not trimmed:
             self.last_raw_by_source[source] = ""
@@ -201,6 +244,39 @@ class SubtitleTrack:
             ):
                 changed = True
         return changed
+
+    def _record_page(
+        self,
+        raw_text: str,
+        *,
+        captured_at: float,
+        alloc_seq: Callable[[], int],
+        on_evict: Callable[[float, str, str], None],
+    ) -> bool:
+        """Keep only the latest page: a page read again replaces itself instead of piling up."""
+        ocr_policy = self.ocr_policy
+        separator = ocr_policy.page_line_separator
+        lines = [" ".join(line.split()) for line in str(raw_text or "").splitlines()]
+        text = separator.join(dict.fromkeys(filter(None, lines)))[: ocr_policy.page_text_max_chars]
+        keys = _page_line_keys(text, separator=separator)
+        if not keys:
+            return False
+        previous = next((item for item in reversed(self.items) if item.source == "page"), None)
+        shared = 0.0
+        if previous is not None:
+            if previous.timestamp > captured_at:
+                return False
+            old_keys = _page_line_keys(previous.text, separator=separator)
+            shared = len(keys & old_keys) / max(1, len(keys | old_keys))
+            self.items.remove(previous)
+            if shared < ocr_policy.page_evict_similarity:
+                on_evict(previous.timestamp, text_source_label("page"), previous.text)
+        # A clock or one misread character is not news; a scrolled or different page is.
+        same_page = previous is not None and shared >= ocr_policy.page_same_similarity
+        seq = previous.seq if same_page and previous is not None else alloc_seq()
+        self.items.append(SubtitleItem(seq=seq, timestamp=captured_at, text=text, source="page"))
+        self.items.sort(key=lambda item: (item.timestamp, item.seq))
+        return not same_page
 
     def _insert_line(
         self,
@@ -266,11 +342,15 @@ class SubtitleTrack:
         while len(self.items) > self.max_items:
             evicted = self.items.pop(0)
             on_evict(evicted.timestamp, text_source_label(evicted.source), evicted.text)
+        if self.max_chars > 0:
+            self.evict_excess_chars(self.max_chars, on_evict)
         return True
 
     def recent_lines(self, *, now: float, limit: int = 4, max_age_sec: float = 45.0) -> list[str]:
         cutoff = now - max_age_sec if max_age_sec > 0 else 0.0
-        matching = [item.text for item in self.items if item.timestamp >= cutoff]
+        matching = [
+            item.text for item in self.items if item.source != "page" and item.timestamp >= cutoff
+        ]
         return matching[-max(1, int(limit)) :]
 
     def evict_older_than(
@@ -323,10 +403,11 @@ class VisualTrack:
         alloc_seq: Callable[[], int],
         on_evict: Callable[[float, str, str], None],
     ) -> None:
-        if visual_change == "none" or not cleaned_visual:
-            if self.scene_anchor and not cleaned_visual and visual_change == "none":
+        if not cleaned_visual:
+            if self.scene_anchor and visual_change == "none":
                 self.scene_anchor_at = max(self.scene_anchor_at, now)
             return
+        beat_kind = "detail" if visual_change == "none" else visual_change
 
         matched = next(
             (
@@ -360,7 +441,7 @@ class VisualTrack:
         beat = VisualBeat(
             seq=seq,
             timestamp=now,
-            kind=visual_change,
+            kind=beat_kind,
             summary=cleaned_visual,
             salience=salience,
         )

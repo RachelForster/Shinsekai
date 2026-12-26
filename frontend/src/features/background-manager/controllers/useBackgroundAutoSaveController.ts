@@ -39,6 +39,7 @@ interface UseBackgroundAutoSaveControllerOptions {
   nameError: string;
   pendingBackgroundDelete: string | null;
   queryClient: QueryClient;
+  restoreAutoSaveRef: MutableRefObject<(targetKey?: string) => void>;
   savePending: boolean;
   selected: Background | undefined;
   selectedBackgroundKey: string;
@@ -70,6 +71,7 @@ export function useBackgroundAutoSaveController({
   nameError,
   pendingBackgroundDelete,
   queryClient,
+  restoreAutoSaveRef,
   savePending,
   selected,
   selectedBackgroundKey,
@@ -196,6 +198,7 @@ export function useBackgroundAutoSaveController({
   });
   cancelAutoSaveRef.current = autoSave.cancel;
   discardAutoSaveRef.current = autoSave.discardPending;
+  restoreAutoSaveRef.current = autoSave.restore;
 
   const confirmIdentityField = useCallback(
     (field: "name" | "sprite_prefix") => {

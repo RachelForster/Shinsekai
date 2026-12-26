@@ -134,7 +134,7 @@ describe("BackgroundManagerPage export safety & prefix path updates", () => {
 
     await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("School"));
     pickerState.paths = ["D:/backgrounds/school/hall.png"];
-    fireEvent.click(screen.getByRole("button", { name: "Upload images / videos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Upload background" }));
     fireEvent.click(
       within(screen.getByRole("dialog", { name: "Select images or MP4 / WebM videos" })).getByText(
         "Choose mocked paths",

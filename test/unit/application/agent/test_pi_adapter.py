@@ -7,7 +7,9 @@ from pathlib import Path
 import pytest
 
 import ai.agent.backends.pi as adapter
+from ai.agent.backends.pi_events import PiEventMapper
 from ai.agent.backends.pi_rpc import PiRpcProcess
+from sdk.logging.redaction import redact_text
 from sdk.agent import (
     AgentBackendConfig,
     AgentHostToolResult,
@@ -60,7 +62,7 @@ def run():
         emit({'type':'auto_retry_end','success':True})
         emit({'type':'compaction_start','reason':'threshold'})
         emit({'type':'compaction_end','aborted':False,'result':{'summary':'unrequested-compaction-summary'}})
-    emit({'type':'message_update','assistantMessageEvent':{'type':'thinking_delta','delta':'unrequested-internal-reasoning'}})
+    emit({'type':'message_update','assistantMessageEvent':{'type':'thinking_delta','delta':'first look at fixture-api-key'}})
     if scenario == 'input':
         emit({'type':'extension_ui_request','method':'confirm','id':'dialog-1','title':'Confirm','message':'Continue?'})
         answered.wait(5)
@@ -304,13 +306,30 @@ def test_native_activity_is_bounded_redacted_and_separate_from_host_tools(
             "private-command-password",
             "unrequested-file-content",
             "unrequested-compaction-summary",
-            "unrequested-internal-reasoning",
         ):
             assert secret not in wire
+        thinking = [event.payload.delta for event in events if event.type == "thinking.delta"]
+        assert thinking == ["first look at <redacted>"]
         assert not host.calls
         assert events[-1].payload.status == "succeeded"
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize("secret", [
+    "login password: hunter2fake", "Authorization: Bearer abc.def", "the api key is k-123", "token = 一abc二",
+    '{"password": "two fake words"}', "{'access_token':'fake 一 word'}", '{\\"client_secret\\": \\"fake one\\"}',
+])
+@pytest.mark.parametrize("size", [1, 7, 90])
+def test_thinking_never_splits_a_secret(secret, size):
+    mapper = PiEventMapper("a1", {})
+    text = f"{'look at the saved settings first. ' * 4}{secret}, then go on. {'More words follow here. ' * 5}"
+    pieces = [text[i : i + size] for i in range(0, len(text), size)]
+    events = [event for piece in pieces for event in mapper._think(piece)] + list(mapper._think(done=True))
+    shown = "".join(event.payload.delta for event in events)
+    assert shown == redact_text(text)
+    assert not any(word in shown for word in ("hunter2", "abc", "k-123", "fake"))
+    assert len(events) > 1
 
 
 def test_cancel_confirms_pi_child_exit(monkeypatch, tmp_path):

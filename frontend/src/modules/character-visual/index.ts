@@ -4,7 +4,14 @@ export { SpriteMouthMedia } from "./SpriteMouthMedia";
 export { TransitionMedia } from "./TransitionMedia";
 export { avatarAssetUrl, avatarRuntimeAssetUrl } from "./assetUrl";
 export { avatarFormat, registeredAvatarFormats, registerAvatarFormat } from "./registry";
-export { routeAvatarVoice, routeAvatarSpeechEvent } from "./voiceRoute";
+export { routeAvatarVoice, routeAvatarMouthVisemes, routeAvatarSpeechEvent } from "./voiceRoute";
+export {
+  MOUTH_VISEME_KEYS,
+  NEUTRAL_MOUTH_VISEMES,
+  capMouthVisemes,
+  smoothMouthVisemes,
+  sumMouthVisemes,
+} from "./mouthVisemes";
 export { STATIC_AVATAR_TYPE } from "./contracts";
 export {
   defaultVisualFraming,
@@ -13,6 +20,13 @@ export {
   visualFramingMinRatio,
 } from "./framing";
 export type { VisualFraming } from "./framing";
+export {
+  FULL_HORIZONTAL_BOUNDS,
+  horizontalTrimSurfaceStyle,
+  isHorizontalTrimmed,
+  measureAlphaHorizontalBounds,
+} from "./spriteHorizontalBounds";
+export type { HorizontalBounds } from "./spriteHorizontalBounds";
 export type {
   ApplyMode,
   AvatarAttention,
@@ -24,4 +38,6 @@ export type {
   AvatarMount,
   AvatarSession,
   CharacterVisualAsset,
+  MouthVisemes,
+  SuggestedAvatarState,
 } from "./contracts";

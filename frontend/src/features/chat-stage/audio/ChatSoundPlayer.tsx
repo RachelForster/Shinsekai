@@ -8,7 +8,8 @@ import { stageAssetUrl } from "../chatStageUtils";
 import type { ChatAudioCommand } from "../state/types";
 import { SoundPlayer, type VoicePlaybackSignal } from "./soundPlayer";
 import type { RecordingAudio } from "./stageAudioMixer";
-import { routeAvatarVoice, routeAvatarSpeechEvent } from "../../../modules/character-visual";
+import { VoiceMeter } from "./VoiceMeter";
+import { routeAvatarMouthVisemes, routeAvatarSpeechEvent, routeAvatarVoice } from "../../../modules/character-visual";
 
 export interface ChatSoundPlayerHandle {
   recordAudio: () => RecordingAudio;
@@ -31,15 +32,24 @@ export const ChatSoundPlayer = forwardRef<ChatSoundPlayerHandle, ChatSoundPlayer
   const playerRef = useRef<SoundPlayer | null>(null);
   const processedCommandIdsRef = useRef(new Set<string>());
   const [locked, setLocked] = useState(false);
+  const [player, setPlayer] = useState<SoundPlayer | null>(null);
   const { t } = useI18n();
 
   useEffect(() => {
     if (typeof Audio === "undefined") return;
-    const player = new SoundPlayer(undefined, routeAvatarVoice, routeAvatarSpeechEvent);
+    const player = new SoundPlayer(
+      undefined,
+      routeAvatarVoice,
+      routeAvatarSpeechEvent,
+      undefined,
+      routeAvatarMouthVisemes,
+    );
     playerRef.current = player;
+    setPlayer(player);
     return () => {
       player.dispose();
       playerRef.current = null;
+      setPlayer(null);
       processedCommandIdsRef.current.clear();
     };
   }, []);
@@ -118,6 +128,9 @@ export const ChatSoundPlayer = forwardRef<ChatSoundPlayerHandle, ChatSoundPlayer
         case "voice-stop":
           player.stopVoice(command.playbackId);
           break;
+        case "voice-prefetch":
+          player.prefetchVoice(stageAssetUrl(command.url));
+          break;
         case "effect-play":
           player.playEffect(stageAssetUrl(command.url));
           break;
@@ -140,6 +153,7 @@ export const ChatSoundPlayer = forwardRef<ChatSoundPlayerHandle, ChatSoundPlayer
   return (
     <>
       <span aria-hidden data-bgm-src={stageAssetUrl(bgmPath)} data-chat-stage-audio-player hidden />
+      <VoiceMeter player={player} />
       {locked ? (
         <aside className="chat-stage__audio-unlock" data-chat-stage-hitbox="true" role="status">
           <p>{t("chat.audio.unlockHint")}</p>

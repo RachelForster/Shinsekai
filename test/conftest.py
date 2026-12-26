@@ -64,7 +64,7 @@ from test.mocks import MockLLMAdapter, MockTTSAdapter, MockT2IAdapter, MockASRAd
 # Test Data Factories — create valid Pydantic model instances with defaults
 # =========================================================================
 
-from config.schema import (
+from config.models import (
     Sprite,
     Character,
     Background,

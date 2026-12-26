@@ -29,15 +29,13 @@ from ai.memory.extraction import (
 from ai.memory.hooks import MemoryAutoHooks
 from ai.memory.orchestrator import MemoryOrchestrator
 from ai.memory.queue import MemoryWriteQueue
-from application.chat.capabilities.outfit import (
-    OutfitBeforeChatProvider,
-    OutfitRuntimeController,
-)
+from application.chat.capabilities.outfit import OutfitRuntimeController
+from application.chat.capabilities.outfit_session import OutfitBeforeChatProvider
 from application.chat.capabilities.relation import RelationTurnContextProvider
 from application.knowledge.hooks import KnowledgeHooks
 from application.story.scene import ConfigSceneModel
-from config.feature_flags import FeatureFlag, FeatureFlagConfigManager
-from config.schema import Character, Sprite
+from config.env.feature_flags import FeatureFlag, FeatureFlagConfigManager
+from config.models import Character, Sprite
 from core.chat_history.models import (
     build_compact_summary_message,
     extract_summary_body,

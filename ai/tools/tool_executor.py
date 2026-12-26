@@ -75,7 +75,7 @@ class ToolExecutor:
 
         # 1. 冷却期：仍做探活执行（模型可能已加载完），但缩短超时
         in_cooldown = self._is_in_cooldown(group)
-        timeout = 5.0 if in_cooldown else self._default_timeout
+        timeout = 5.0 if in_cooldown else self._tm.get_tool_timeout(name) or self._default_timeout
         started = time.perf_counter()
         logger.info(
             "Tool execution started",

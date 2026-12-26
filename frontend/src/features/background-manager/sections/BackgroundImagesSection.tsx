@@ -1,5 +1,5 @@
 import { useI18n } from "../../../shared/i18n";
-import { AlertDialog, type PageSectionProps } from "../../../shared/ui";
+import { AlertDialog, definePageSection, type PageSectionProps } from "../../../shared/ui";
 import { MediaAutoLabelProgressDialog } from "../../media-auto-label/MediaAutoLabelProgressDialog";
 import { BackgroundSpriteGallery } from "../BackgroundSpriteGallery";
 import { BackgroundTagsDialog } from "../BackgroundTagsDialog";
@@ -66,3 +66,10 @@ export function BackgroundImagesSection({ ctx, id }: PageSectionProps<Background
     </>
   );
 }
+
+export const pageSection = definePageSection<BackgroundPageContext>({
+  Component: BackgroundImagesSection,
+  id: "background-images",
+  navLabelKey: "background.section.images",
+  order: 20,
+});

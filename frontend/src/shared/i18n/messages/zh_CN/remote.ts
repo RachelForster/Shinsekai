@@ -1,5 +1,6 @@
 export const remoteZhCNMessages = {
   "error.remote_config_invalid": "远程连接配置无效，请检查中继服务器地址或端口设置。",
+  "error.remote_desktop_only": "此远程访问管理操作仅支持在桌面端本地执行。",
   "error.remote_device_not_found": "未找到已配对设备：{endpointId}",
   "error.remote_invalid_endpoint_id": "设备端点 ID 格式无效。",
   "error.remote_pairing_uri_invalid": "配对二维码或配对链接格式无效。",

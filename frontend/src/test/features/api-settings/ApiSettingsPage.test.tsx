@@ -213,6 +213,7 @@ describe("ApiSettingsPage", () => {
       "资料检索",
       "图像生成",
       "语音输入",
+      "任务助手",
       "资源与说明",
     ]);
 
@@ -807,6 +808,18 @@ describe("ApiSettingsPage", () => {
 
     expect(screen.getByRole("checkbox", { name: "使用 Q4 GGUF" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "本地 OCR" })).toBeChecked();
+  });
+
+  it("leaves expressions and bubbles off by default and says who reacts to the screen", async () => {
+    mocks.getAppConfig.mockResolvedValue(validAppConfig());
+    renderPage();
+
+    await screen.findByRole("heading", { name: "AI 服务设置" });
+    fireEvent.click(screen.getByText("实时感知与游戏反应", { selector: "summary" }));
+
+    const reflexSwitch = screen.getByRole("checkbox", { name: "表情与气泡" });
+    expect(reflexSwitch).not.toBeChecked();
+    expect(reflexSwitch).toHaveAccessibleDescription(/关闭后屏幕反应统一由角色本人说/);
   });
 
   it("translates structured PlatformRequestError codes in save error toasts", async () => {

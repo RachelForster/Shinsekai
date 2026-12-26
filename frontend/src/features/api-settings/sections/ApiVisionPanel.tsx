@@ -1,4 +1,5 @@
-import type { PageSectionProps } from "../../../shared/ui";
+import { isDesktopOnlyFeaturesHidden } from "../../../shared/platform/runtimeTarget";
+import { definePageSection, type PageSectionProps } from "../../../shared/ui";
 import { VisionSettingsSection } from "../VisionSettingsSection";
 import type { ApiSettingsPageContext } from "../apiSettingsContext";
 import { useApiVisionController } from "../controllers/useApiVisionController";
@@ -30,3 +31,11 @@ export function ApiVisionPanel({ ctx, id }: PageSectionProps<ApiSettingsPageCont
     />
   );
 }
+
+export const pageSection = definePageSection<ApiSettingsPageContext>({
+  Component: ApiVisionPanel,
+  id: "api-vision",
+  isVisible: () => !isDesktopOnlyFeaturesHidden(),
+  navLabelKey: "api.vision.title",
+  order: 40,
+});

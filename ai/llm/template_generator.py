@@ -10,13 +10,15 @@ from typing import Any
 
 from ai.llm.formats import resolve_dialog_format
 from config.config_manager import ConfigManager, character_name_key
-from config.schema import (
+from config.providers.llm_features import stage_director_enabled
+from core.messaging.formats import writes_directed_lines
+from config.models import (
     SELF_PERSONA_NAME,
-    find_self_persona,
     is_self_persona,
     is_self_persona_id,
     is_self_persona_name,
 )
+from config.providers.llm_features import stage_director_enabled
 from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID
 from sdk.types import OutputContractPatch
 
@@ -204,7 +206,9 @@ class TemplateGenerator:
         output_format: str = DEFAULT_DIALOG_FORMAT_ID,
         include_character_profiles: bool = True,
         character_entries: Sequence[tuple[str, str]] | None = None,
+        stage_director: bool | None = None,
     ):
+        """Render the system prompt; ``stage_director`` defaults to the director switch as it is now."""
         if character_entries is not None:
             resolved_pairs: list[tuple[str, Any]] = []
             seen_display: set[str] = set()
@@ -291,30 +295,17 @@ class TemplateGenerator:
             ]
         if not characters and player is None:
             raise NoValidCharactersError()
-        has_self_in_cast = any(is_self_persona(character) for _name, character in characters)
-        self_persona_setting = ""
-        self_persona_name = ""
-        if (
-            include_character_profiles
-            and not cleaned_player_arg
-            and player is None
-            and not has_self_in_cast
-        ):
-            getter_self = getattr(config_manager, "get_self_persona", None)
-            self_char = getter_self() if callable(getter_self) else None
-            if self_char is None:
-                chars = getattr(getattr(config_manager, "config", None), "characters", None)
-                if chars is not None:
-                    self_char = find_self_persona(chars)
-            if self_char is None:
-                getter = getattr(config_manager, "get_character_by_name", None)
-                self_char = getter(SELF_PERSONA_NAME) if callable(getter) else None
-            if self_char is not None and is_self_persona(self_char):
-                self_persona_setting = str(getattr(self_char, "character_setting", "") or "").strip()
-                self_persona_name = str(getattr(self_char, "name", "") or "").strip()
         has_background = bool(bg_name) and not is_transparent_background(bg_name)
         resolved_locale = resolve_template_locale(config_manager)
         resolved_format = resolve_dialog_format(output_format).format_id
+        resolved_media_mode = "semantic" if media_selection_mode == "semantic" else "indexed"
+        directed_lines = writes_directed_lines(
+            director_enabled=(
+                stage_director_enabled(config_manager) if stage_director is None else stage_director is True
+            ),
+            output_format=resolved_format,
+            media_selection_mode=resolved_media_mode,
+        )
         voice_characters = list(characters)
         if (
             player is not None
@@ -339,8 +330,6 @@ class TemplateGenerator:
             locale=resolved_locale,
             player_name=resolved_player_name,
             player_character=player,
-            self_persona_setting=self_persona_setting,
-            self_persona_name=self_persona_name,
             read_player_speech=bool(read_player_speech and player is not None),
             allow_player_dialogue=allow_player_dialogue,
             primary_character_names=(
@@ -363,6 +352,8 @@ class TemplateGenerator:
             output_contract_patches=tuple(self._get_output_contract_patches()),
             use_effect=use_effect,
             use_cg=use_cg,
+            # The director writes the image prompt, so the reply only describes the scene.
+            cg_by_director=bool(use_cg) and stage_director_enabled(config_manager),
             use_llm_translation=effective_translation,
             translation_mandatory=translation_mandatory,
             use_cot=use_cot,
@@ -371,10 +362,9 @@ class TemplateGenerator:
             use_stat=use_stat,
             max_speech_chars=max_speech_chars,
             max_dialog_items=max_dialog_items,
-            media_selection_mode=(
-                "semantic" if media_selection_mode == "semantic" else "indexed"
-            ),
+            media_selection_mode=resolved_media_mode,
             include_character_profiles=include_character_profiles,
             output_format_id=resolved_format,
+            directed_lines=directed_lines,
         )
         return DialogTemplateSection().render(context), ""

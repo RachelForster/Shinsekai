@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  blinkClosure,
   defaultCamera,
   detectBindings,
+  detectVisemeBindings,
   neutralState,
   parseState,
   validateControls,
@@ -75,7 +75,22 @@ describe("MMD morph state", () => {
     });
   });
 
-  it("drives a smooth automatic blink envelope", () => {
-    expect([0, 50, 100, 150, 225, 300].map(blinkClosure)).toEqual([0, 0.5, 1, 1, 0.5, 0]);
+  it("detects Japanese and English 5-vowel viseme morphs without duplicate aliasing", () => {
+    expect(
+      detectVisemeBindings([
+        { name: "あ", englishName: "a", category: 3 },
+        { name: "い", englishName: "i", category: 3 },
+        { name: "う", englishName: "u", category: 3 },
+        { name: "え", englishName: "e", category: 3 },
+        { name: "お", englishName: "o", category: 3 },
+      ]),
+    ).toEqual({ aa: "あ", ih: "い", ou: "う", ee: "え", oh: "お" });
+    expect(
+      detectVisemeBindings([
+        { name: "custom_mouth", englishName: "aa", category: 3 },
+        { name: "v_oh", englishName: "oh", category: 3 },
+      ]),
+    ).toEqual({ aa: "custom_mouth", oh: "v_oh" });
+    expect(detectVisemeBindings([{ name: "lip_only", englishName: "", category: 3 }])).toEqual({ aa: "lip_only" });
   });
 });

@@ -19,6 +19,10 @@ class TurnAdmissionRequest:
     text: str = ""
     attachment_count: int = 0
     runtime: Any = None
+    turn_id: int | None = None
+    """``TurnHandle.id`` of the pipeline turn being admitted."""
+    turn_key: str | None = None
+    """Dedupe key the turn was scheduled with (a task report's attempt ID), if any."""
 
 
 @dataclass(frozen=True, slots=True)

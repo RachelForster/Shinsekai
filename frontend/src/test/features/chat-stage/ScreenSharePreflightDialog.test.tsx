@@ -1,14 +1,18 @@
 /// <reference types="vitest/jsdom" />
 
 import { useState } from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as perceptionRepo from "../../../entities/perception/repository";
 import { ChatStagePage } from "../../../features/chat-stage/ChatStagePage";
 import { ScreenSharePreflightDialog } from "../../../features/chat-stage/components/ScreenSharePreflightDialog";
-import { useScreenSharePreflight } from "../../../features/chat-stage/hooks/useScreenSharePreflight";
+import { canStartStoppedLocalServer } from "../../../features/chat-stage/hooks/screenSharePreflightPolicy";
+import {
+  type PerceptionPreflightMode,
+  useScreenSharePreflight,
+} from "../../../features/chat-stage/hooks/useScreenSharePreflight";
 import { I18nProvider } from "../../../shared/i18n/I18nProvider";
 import type {
   PerceptionHealthProbe,
@@ -67,9 +71,16 @@ const makeStatus = (o: Partial<PerceptionStatusResponse> = {}): PerceptionStatus
   ...o,
 });
 
-function HookHarness({ onStartSharing }: { onStartSharing: () => Promise<void> | void }) {
+function HookHarness({
+  mode = "screen_share",
+  onStartSharing,
+}: {
+  mode?: PerceptionPreflightMode;
+  onStartSharing: (mode?: PerceptionPreflightMode) => Promise<void> | void;
+}) {
   const [open, setOpen] = useState(false);
   const preflight = useScreenSharePreflight({
+    mode,
     onOpenChange: setOpen,
     onStartSharing,
     open,
@@ -87,6 +98,7 @@ function HookHarness({ onStartSharing }: { onStartSharing: () => Promise<void> |
         errorKind={preflight.errorKind}
         health={preflight.health}
         localServer={preflight.localServer}
+        mode={mode}
         onCancel={preflight.close}
         onPrepareAndStart={() => void preflight.prepareAndStart()}
         onProceedToShare={preflight.proceedToShare}
@@ -231,7 +243,33 @@ describe("ScreenSharePreflightDialog", () => {
     expect(statusSpy).toHaveBeenCalledTimes(1);
   });
 
-  it("allows bypassing a pending check and times out hung probes into error state", async () => {
+  it.each([
+    ["screen_share", "仅共享屏幕", "先选择共享窗口"],
+    ["video_call", "直接开始视频", "先进入视频通话"],
+  ] as const)("lets %s go ahead without the service in every phase but the check", (mode, skip, whileLoading) => {
+    const buttons = (props: Partial<Parameters<typeof ScreenSharePreflightDialog>[0]>) => {
+      const { unmount } = render(
+        <I18nProvider language="zh_CN">
+          <ScreenSharePreflightDialog {...baseProps} mode={mode} {...props} />
+        </I18nProvider>,
+      );
+      const actions = document.querySelector<HTMLElement>(".screen-share-preflight__actions")!;
+      const names = within(actions)
+        .getAllByRole("button")
+        .map((button) => button.textContent);
+      unmount();
+      return names;
+    };
+
+    expect(buttons({ phase: "checking" })).toEqual(["取消"]);
+    expect(buttons({ phase: "starting" })).toContain(whileLoading);
+    expect(buttons({ phase: "remote_only" })).toContain(skip);
+    expect(buttons({ phase: "setup_needed" })).toContain(skip);
+    expect(buttons({ errorKind: "unreachable", phase: "error" })).toContain(skip);
+    expect(buttons({ errorKind: "check_timeout", phase: "error" })).toEqual(["重新检测", skip, "取消"]);
+  });
+
+  it("offers only cancel during a pending check and times out hung probes into error state", async () => {
     vi.useFakeTimers();
     let resolvePending!: (value: PerceptionStatusResponse) => void;
     vi.spyOn(perceptionRepo, "getPerceptionStatus").mockImplementation(
@@ -244,20 +282,23 @@ describe("ScreenSharePreflightDialog", () => {
 
     render(<HookHarness onStartSharing={onStartSharing} />);
     fireEvent.click(screen.getByRole("button", { name: "触发共享屏幕" }));
-    expect(screen.getByRole("button", { name: "仅共享屏幕" })).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "仅共享屏幕" }));
-    expect(onStartSharing).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "仅共享屏幕" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "取消" }));
     expect(screen.queryByRole("dialog")).toBeNull();
 
     resolvePending(makeStatus({ health: makeHealth() }));
     await act(async () => {
       await Promise.resolve();
     });
-    expect(onStartSharing).toHaveBeenCalledTimes(1);
+    expect(onStartSharing).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "触发共享屏幕" }));
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(5_999);
+    });
+    expect(screen.queryByText("检测实时反应服务超时")).toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
     });
     expect(screen.getByText("检测实时反应服务超时")).toBeVisible();
     expect(screen.getByRole("button", { name: "重新检测" })).toBeVisible();
@@ -268,6 +309,72 @@ describe("ScreenSharePreflightDialog", () => {
       await Promise.resolve();
     });
     expect(screen.getByText("检测实时反应服务超时")).toBeVisible();
+    expect(onStartSharing).not.toHaveBeenCalled();
+  });
+
+  it("still allows a video call when the check times out every time", async () => {
+    vi.useFakeTimers();
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: vi.fn() } });
+    vi.spyOn(perceptionRepo, "getPerceptionStatus").mockImplementation(() => new Promise(() => {}));
+    const onStartSharing = vi.fn();
+
+    render(<HookHarness mode="video_call" onStartSharing={onStartSharing} />);
+    fireEvent.click(screen.getByRole("button", { name: "触发共享屏幕" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6_000);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "重新检测" }));
+    expect(screen.queryByRole("button", { name: "直接开始视频" })).toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6_000);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "直接开始视频" }));
+    expect(onStartSharing.mock.calls).toEqual([["video_call"]]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("still starts the stopped local service when sharing goes ahead after the check timed out", async () => {
+    vi.useFakeTimers();
+    const stopped = makeStatus({ health: makeHealth({ modelPresent: false, models: [], ok: false }) });
+    let resolveCheck!: (value: PerceptionStatusResponse) => void;
+    vi.spyOn(perceptionRepo, "getPerceptionStatus")
+      .mockImplementationOnce(() => new Promise((resolve) => (resolveCheck = resolve)))
+      .mockResolvedValue(stopped);
+    const startSpy = vi
+      .spyOn(perceptionRepo, "startPerceptionLocalServer")
+      .mockResolvedValue({ localServer: makeServer({ starting: true, state: "starting" }), ok: true });
+    const onStartSharing = vi.fn();
+
+    render(<HookHarness onStartSharing={onStartSharing} />);
+    fireEvent.click(screen.getByRole("button", { name: "触发共享屏幕" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6_000);
+    });
+    expect(startSpy).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "仅共享屏幕" }));
+    expect(onStartSharing).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(startSpy).toHaveBeenCalledTimes(1);
+
+    resolveCheck(stopped); // the abandoned check must not start it a second time
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(startSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["already running", { health: makeHealth() }],
+    ["already starting", { localServer: makeServer({ starting: true, state: "starting" }) }],
+    ["model not downloaded", { setup: { status: "not_started" } }],
+    ["unsupported here", { localServerSupported: false }],
+  ] as const)("does not start the local service when it is %s", (_name, overrides) => {
+    expect(canStartStoppedLocalServer(makeStatus(overrides))).toBe(false);
+    expect(canStartStoppedLocalServer(makeStatus())).toBe(true);
   });
 
   it("rejects stale managed local server and failed post-start health probes", async () => {
@@ -346,13 +453,16 @@ describe("ScreenSharePreflightDialog", () => {
       </ToastProvider>,
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: "共享屏幕" }));
+    // The sample state has choices up, so the dialog toolbar is folded into its menu button.
+    fireEvent.click(await screen.findByRole("button", { name: "更多操作" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "共享屏幕" }));
     await waitFor(() => expect(startSpy).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(statusSpy).toHaveBeenLastCalledWith({ probe: true }));
     fireEvent.click(await screen.findByRole("button", { name: "选择共享窗口" }));
     await waitFor(() => expect(getDisplayMedia).toHaveBeenCalledTimes(1));
 
-    fireEvent.click(await screen.findByRole("button", { name: "停止屏幕共享" }));
+    fireEvent.click(screen.getByRole("button", { name: "更多操作" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "停止屏幕共享" }));
     expect(track.stop).toHaveBeenCalled();
     expect(stopSpy).not.toHaveBeenCalled();
   });

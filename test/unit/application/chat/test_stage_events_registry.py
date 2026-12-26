@@ -283,3 +283,46 @@ def test_asr_state_folds_client_audio_source_and_clears_on_pause_or_local() -> N
     assert disabled["asrEnabled"] is False
     assert "asrAudioSource" not in disabled
     assert "asrOwnerRendererId" not in disabled
+
+
+def test_sprite_show_replaces_legacy_slotless_sprite_occupying_target_slot() -> None:
+    snapshot = make_empty_chat_snapshot()
+    snapshot["sprites"] = [
+        {"id": "Alice", "label": "Alice", "characterName": "Alice", "path": "media://alice.png"},
+        {"id": "Bob", "label": "Bob", "characterName": "Bob", "path": "media://bob.png"},
+        {"id": "Carol", "label": "Carol", "characterName": "Carol", "path": "media://carol.png"},
+    ]
+
+    replaced = fold_event_into_snapshot(
+        snapshot,
+        {
+            "type": "sprite.show",
+            "characterName": "Dave",
+            "url": "media://dave.png",
+            "slot": 2,
+            "scale": 1.0,
+            "seq": 2,
+        },
+    )
+    assert [(item["characterName"], item["slot"]) for item in replaced["sprites"]] == [
+        ("Alice", 0),
+        ("Bob", 1),
+        ("Dave", 2),
+    ]
+
+    updated_mid = fold_event_into_snapshot(
+        replaced,
+        {
+            "type": "sprite.show",
+            "characterName": "Eve",
+            "url": "media://eve.png",
+            "slot": 1,
+            "scale": 1.0,
+            "seq": 3,
+        },
+    )
+    assert [(item["characterName"], item["slot"]) for item in updated_mid["sprites"]] == [
+        ("Alice", 0),
+        ("Dave", 2),
+        ("Eve", 1),
+    ]

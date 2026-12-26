@@ -65,7 +65,7 @@ function SerializableContribution({
 
   if (contribution.slot === "chat-output") {
     return (
-      <article className="plugin-slot__output">
+      <article className="plugin-slot__output" title={contribution.description || undefined}>
         <span className="plugin-slot__output-icon">{renderPluginIcon(contribution.icon)}</span>
         <span className="plugin-slot__output-copy">
           <strong>{contribution.title}</strong>

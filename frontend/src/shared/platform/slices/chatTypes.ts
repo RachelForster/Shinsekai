@@ -25,6 +25,7 @@ import type {
 import type {
   CharacterOutfitCatalogEntry,
   CharacterOutfitState,
+  ChatBusyKind,
   ChatCloseOptions,
   ChatCommandResult,
   ChatLaunchPayload,
@@ -197,9 +198,14 @@ export type ChatStageEvent =
   | (ChatEventBase & { type: "tool.confirmation.clear"; confirmationId: string })
   | (ChatEventBase & { type: "numeric.update"; html: string })
   | (ChatEventBase & { type: "stats.update"; stats: ChatStat[] })
-  | (ChatEventBase & { type: "busy.show"; text: string; durationSeconds: number })
+  | (ChatEventBase & { type: "busy.show"; text: string; durationSeconds: number; kind?: ChatBusyKind })
   | (ChatEventBase & { type: "busy.hide" })
-  | (ChatEventBase & { type: "notification.change"; text: string })
+  | (ChatEventBase & {
+      type: "notification.change";
+      text: string;
+      messageKey?: string;
+      messageParams?: Record<string, string | number>;
+    })
   | (ChatEventBase & { type: "status.change"; status: ChatRuntimeStatus })
   | (ChatEventBase & {
       type: "tts.play";
@@ -210,6 +216,7 @@ export type ChatStageEvent =
       volume?: number;
     })
   | (ChatEventBase & { type: "tts.skip"; playbackId?: string })
+  | (ChatEventBase & { type: "tts.prefetch"; url: string })
   | (ChatEventBase & { type: "effect.play"; url: string })
   | (ChatEventBase & { type: "effect.image.show"; durationMs: number; label: string; url: string })
   | (ChatEventBase & { type: "effect.loop.start"; key: string; url: string })

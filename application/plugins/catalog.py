@@ -78,7 +78,8 @@ def _apply_registry_author_fallback(rows: list[dict[str, Any]]) -> list[dict[str
     return rows
 
 
-def _plugin_rows(plugin_load: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+def _local_plugin_rows(plugin_load: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """Collect locally configured/loaded plugin rows without fetching remote registries."""
     try:
         from plugin_system.host import (
             collect_frontend_config_contributions,
@@ -260,7 +261,12 @@ def _plugin_rows(plugin_load: dict[str, Any] | None = None) -> list[dict[str, An
                     version="",
                 )
             )
-    return _apply_registry_author_fallback(rows)
+    return rows
+
+
+def _plugin_rows(plugin_load: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """Collect local plugin rows and fall back to the online registry for missing authors."""
+    return _apply_registry_author_fallback(_local_plugin_rows(plugin_load))
 
 
 def _plugin_registry_rows() -> list[dict[str, Any]]:

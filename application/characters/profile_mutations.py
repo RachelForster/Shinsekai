@@ -52,7 +52,7 @@ def save_character_profile(
     validate_payload: Callable[..., None],
 ) -> dict[str, Any]:
     """Save or update a character profile through ``CharacterPersistenceTarget``."""
-    from config.schema import (
+    from config.models import (
         SELF_PERSONA_SPRITE_PREFIX,
         is_self_persona,
         is_self_persona_id,
@@ -186,17 +186,26 @@ def bind_character_voice(use_case: Any, payload: dict[str, Any]) -> dict[str, An
 
 def delete_character_profile(use_case: Any, payload: dict[str, Any]) -> dict[str, Any]:
     from application.chat.conversation_library import update_conversation_character
-    from config.schema import is_self_persona, is_self_persona_id, is_self_persona_name
+    from application.characters.deletion_guard import ensure_unlocked
+    from config.models import SELF_PERSONA_ID, is_self_persona, is_self_persona_id, is_self_persona_name
 
     name = str(payload.get("name") or "").strip()
-    if is_self_persona_name(name) or is_self_persona_id(name):
-        raise ValueError(tr("crud.char.self_delete_validation"))
-
+    confirmed_id = str(payload.get("id") or "").strip()
     target = use_case._persistence_target()
     existing = target.get_by_name(name)
-    if existing is not None and is_self_persona(existing):
+    persona = is_self_persona_name(name) or is_self_persona_id(name) or (
+        existing is not None and is_self_persona(existing)
+    )
+    # Legacy name-only callers cannot accidentally remove a renamed or virtual persona.
+    if persona and confirmed_id != SELF_PERSONA_ID:
         raise ValueError(tr("crud.char.self_delete_validation"))
-    if existing is not None and getattr(existing, "undeletable", False):
+    if confirmed_id and (existing is None or existing.id != confirmed_id or existing.name != name):
+        raise ValueError(tr("crud.char.not_found", name=name))
+    if existing is not None:
+        ensure_unlocked(use_case, existing.id)
+        if persona and target.get_by_id(SELF_PERSONA_ID) is None:
+            target.ensure_self_persona()
+    if not persona and existing is not None and getattr(existing, "undeletable", False):
         raise ValueError(tr("crud.char.builtin_delete_validation", name=existing.name))
     existed = existing is not None
     message, names = delete_character_and_assets(
@@ -205,6 +214,7 @@ def delete_character_profile(use_case: Any, payload: dict[str, Any]) -> dict[str
         upload_dir=use_case._media_dir("sprite"),
         voice_dir=use_case._media_dir("speech"),
         model_dir=use_case._media_dir("models"),
+        confirmed_id=confirmed_id,
     )
     use_case._refresh_characters_catalog()
     if existed and target.get_by_name(name) is None:

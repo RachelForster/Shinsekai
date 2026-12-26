@@ -1,6 +1,13 @@
 import type { PlatformMessageKey } from "../zh_CN/platform";
 
 export const platformJaMessages: Record<PlatformMessageKey, string> = {
+  "error.llm_flex_capacity_exhausted":
+    "Flex 処理枠が混雑しています。Flex で {attempts} 回試行しましたが失敗したため、通常料金では送信していません。時間をおいて再試行するか、AI サービス → LLM で「容量不足時は通常料金を許可」をオンにしてください。",
+  "error.agent_report_replay_unavailable": "このタスクには、キャラクターがもう一度話せる結果がありません。",
+  "error.asset_folder_entity_not_found": "対象の項目が見つかりません：{name}。",
+  "error.asset_folder_invalid_request": "無効な素材フォルダのリクエストです。",
+  "error.asset_folder_open_failed": "素材フォルダを開けませんでした：{error}",
+  "error.asset_folder_prefix_missing": "「{name}」には有効な保存先プレフィックスが設定されていません。",
   "error.bg_export_asset_invalid": "背景「{name}」の {index} 番目のリソースパスが無効です：{path}",
   "error.bg_export_asset_out_of_bounds":
     "背景「{name}」の {index} 番目のリソースパスが許可範囲外のためエクスポートを拒否しました：{path}",
@@ -19,14 +26,27 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "error.chat_already_running": "チャットプロセスは既に実行中です。",
   "error.chat_closing": "チャットセッションを終了中です。しばらくしてから再試行してください。",
   "error.chat_history_missing": "チャット履歴（*.json）が見つかりません。先に会話を行ってください。",
+  "error.chat_message_empty": "メッセージ内容を空にすることはできません。",
+  "error.chat_no_history_file": "関連付けられたチャット履歴ファイルがありません。",
   "error.chat_not_ready":
     "起動失敗: リアルタイムチャットセッションの準備ができていません。しばらくしてから再試行してください。",
+  "error.chat_option_empty": "選択肢を空にすることはできません。",
+  "error.chat_plugin_page_dismiss_failed": "プラグインページの表示を閉じられませんでした。",
+  "error.chat_replay_blocks_mutation": "再生中は会話を進めたり変更したりできません。先に再生を終了してください。",
+  "error.chat_revert_index_invalid": "巻き戻しインデックスが無効です。",
+  "error.chat_session_not_connected": "現在のチャットセッションはライブストリームに接続されていません。",
+  "error.chat_session_not_ready": "ライブチャットセッションの準備ができておらず、コマンドを送信できません。",
   "error.chat_start_timeout": "チャットセッションの起動がタイムアウトしました。",
   "error.chat_template_missing":
     "利用可能なテンプレート（.txt）が見つかりません。テンプレートページで生成・保存してください。",
   "error.chat_theme_ai_failed": "AI テーマ生成に失敗しました：{reason}",
   "error.chat_theme_ai_invalid_output": "AI の出力したテーマ構造が不正です。条件を調整して再試行してください。",
   "error.chat_theme_ai_prompt_required": "生成したいテーマスタイルの説明を入力してください。",
+  "error.chat_unknown_command": "不明なチャットコマンド：{command}",
+  "error.chat_unknown_runtime_command": "不明なリアルタイムチャットコマンド：{command}",
+  "error.chat_voice_archive_setting_invalid": "音声アーカイブ設定が無効です。",
+  "error.chat_voice_language_empty": "音声言語を空にすることはできません。",
+  "error.chat_voice_record_invalid": "音声記録が無効です。",
   "error.files_stage_upload_failed":
     "アップロードファイルの一時保存に失敗しました。ディスク容量や権限を確認してください。",
   "error.files_stage_upload_invalid":
@@ -38,6 +58,10 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "error.no_valid_characters": "有効なキャラクターを少なくとも 1 人選択してください。",
   "error.plugin_slot_display_only": "このプラグインスロットは状態表示専用で、実行可能なアクションはありません。",
   "error.plugin_slot_invalid_insert_text": "プラグインから無効な入力欄テキスト挿入データが返されました。",
+  "error.preview_unsupported":
+    "この操作（{operation}）はプレビューモードでは利用できません。ローカルの Shinsekai アプリに接続してご利用ください。",
+  "error.screen_capture_local_only": "直接フルスクリーンキャプチャはローカルデスクトップでのみ利用できます。",
+  "error.screen_capture_unavailable": "このホストでは直接フルスクリーンキャプチャを利用できません。",
   "error.t2i_api_key_required": "{provider} 画像生成の API キーが設定されていません。",
   "error.t2i_auth_failed": "{provider} 画像生成の認証に失敗しました（HTTP {status}）。API キーを確認してください。",
   "error.t2i_cloud_api_key_required": "クラウド画像生成には API キー（または対応する LLM の API キー）が必要です。",
@@ -56,6 +80,7 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "error.t2i_request_failed": "{provider} 画像生成リクエストに失敗しました（ステータス {status}）。",
   "error.t2i_timeout": "{provider} 画像生成リクエストがタイムアウトしました。しばらくしてから再試行してください。",
   "error.tts_api_key_required": "{provider} 音声合成の API キーが設定されていません。",
+  "error.tts_models_unsupported": "{provider} はモデル一覧を取得できません。手動で入力してください。",
   "error.tts_audio_too_large": "{provider} の音声データがサイズ上限（{maxMb} MB）を超えています。",
   "error.tts_auth_failed": "{provider} 音声合成の認証に失敗しました（HTTP {status}）。API キーを確認してください。",
   "error.tts_cloud_api_key_required": "クラウド音声合成には API キー（または対応する LLM API キー）が必要です。",
@@ -314,12 +339,16 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "plat.standalone.tts.promptLang": "参照音声の言語",
   "plat.standalone.tts.promptText": "参照音声のテキスト",
   "plat.standalone.tts.qwenDesc": "DashScope Qwen 音声合成。モバイルは直接接続可、Web 版は CORS プロキシが必要。",
+  "plat.standalone.tts.doubaoLabel": "Doubao TTS（Seed-TTS / ボイスクローン対応）",
+  "plat.standalone.tts.doubaoDesc":
+    "火山エンジン Doubao TTS 全モデル（seed-tts-2.0 / seed-tts-3.0 / seed-icl-2.0）に対応。",
   "plat.standalone.tts.qwenLabel": "Alibaba Qwen TTS（モバイル直接接続）",
   "plat.standalone.tts.qwenVoice": "デフォルト音色（例: Cherry / Chelsie / Ethan）",
   "plat.standalone.tts.referWavPath": "サーバー側参照音声パス",
   "plat.standalone.tts.speedRate": "話速倍率",
   "plat.standalone.tts.textLang": "合成テキストの言語",
   "plat.standalone.turnFailed": "会話リクエスト失敗：{error}",
+  "plat.standalone.folderMoveFailed": "空き容量が足りず、素材を移動できませんでした。ディレクトリ名は元のままです。",
   "plat.standalone.vfsMissingUpload": "アップロードされたアセットが見つかりません: {path}",
   "plat.standalone.voiceSmartPickUnsupported":
     "スタンドアロンモードではローカルフォルダからの音声スマート選定に対応していません。音声ファイルを手動アップロードするかデスクトップ/バックエンド版をご利用ください。",

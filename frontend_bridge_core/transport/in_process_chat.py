@@ -13,6 +13,7 @@ import threading
 import traceback
 from typing import Any
 
+from application.agent.delegation.delegate_task import DELEGATION_BASE_URL_ENV, DELEGATION_TOKEN_ENV
 from application.chat.composition import raise_child_wait_timeout
 from application.chat.runtime.launch_args import CHAT_LAUNCH_CONFIG_ENV
 from application.chat.runtime.session import (
@@ -46,7 +47,11 @@ _SAFE_SESSION_ENV_KEYS = (
     "SHINSEKAI_MEMORY_SEARCH_LIMIT",
     "SHINSEKAI_MEMORY_SERVICE_TOKEN",
     "SHINSEKAI_MEMORY_SERVICE_URL",
+    DELEGATION_BASE_URL_ENV,
+    DELEGATION_TOKEN_ENV,
 )
+# Keys that belong to one chat only: removed when the next launch does not carry them.
+_CHAT_SCOPED_ENV_KEYS = frozenset({DELEGATION_BASE_URL_ENV, DELEGATION_TOKEN_ENV})
 
 
 def _append_log_line(log_path: Path, line: str) -> None:
@@ -141,6 +146,8 @@ def _apply_safe_session_env(env: Mapping[str, str]) -> None:
         value = env.get(key)
         if isinstance(value, str) and value.strip():
             os.environ[key] = value
+        elif key in _CHAT_SCOPED_ENV_KEYS:
+            os.environ.pop(key, None)  # never hand this chat the previous chat's credential
 
 
 def _parse_launch_config(env: Mapping[str, str]) -> dict[str, Any]:

@@ -18,7 +18,7 @@ from application.chat.conversation_library import (
     list_conversations,
     remember_conversation,
 )
-from config.schema import Character
+from config.models import Character
 from core.story import AdvanceStoryTurn
 from frontend_bridge_core.routes.router import ApiRequest
 from frontend_bridge_core.routes.story_routes import STORY_ROUTES

@@ -203,3 +203,34 @@
     max-width: none;
   }
 }
+
+.agent-folders-settings__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.agent-folders-settings__item,
+.agent-folders-settings__add {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.agent-folders-settings__item > :first-child,
+.agent-folders-settings__add > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.agent-folders-settings__level {
+  margin: var(--space-5) 0 var(--space-2);
+  font-size: 1rem;
+}
+
+.agent-folders-settings__empty {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+}

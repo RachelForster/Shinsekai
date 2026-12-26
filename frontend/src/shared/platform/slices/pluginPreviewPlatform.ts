@@ -22,12 +22,13 @@ import type {
   PluginUIPage,
 } from "./pluginTypes";
 import { clone, delay, previewTask } from "./previewContext";
+import { withPreviewFallback } from "./previewFallback";
 
 export function createPluginsPreviewPlatform(): PluginsPlatform {
   let plugins = clone(samplePlugins);
   let pluginCatalog = clone(samplePluginCatalog);
 
-  return {
+  return withPreviewFallback<PluginsPlatform>("plugins", {
     async appUpdateRun(input, options) {
       const taskId = `preview-app-update-${Date.now()}`;
       previewTask(
@@ -369,13 +370,13 @@ export function createPluginsPreviewPlatform(): PluginsPlatform {
       );
       return delay({ message: translateRuntimeMessage("plat.preview.plugin.uninstalled", { title: plugin.title }) });
     },
-  };
+  });
 }
 
 export function createMcpPreviewPlatform(): McpPlatform {
   let mcpConfig = clone(sampleMcpConfig);
 
-  return {
+  return withPreviewFallback<McpPlatform>("mcp", {
     getConfig: () => delay(mcpConfig),
     openConfigFile: () => delay(mcpConfig.path ?? "data/config/mcp.yaml"),
     async previewTools(_config, options) {
@@ -435,5 +436,5 @@ export function createMcpPreviewPlatform(): McpPlatform {
       );
       return delay(mcpConfig);
     },
-  };
+  });
 }

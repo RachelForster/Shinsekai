@@ -1,4 +1,4 @@
-import { ArrowLeft, Code2, Download, Eye, Redo2, RotateCcw, Save, Sparkles, Undo2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Code2, Download, Eye, Redo2, RotateCcw, Save, Sparkles, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
@@ -8,8 +8,10 @@ import { Button, IconButton, Select } from "../../../shared/ui";
 import { ChatThemeEditor } from "./ChatThemeEditor";
 import { ChatThemePreview, type ChatThemePreviewMode, type StudioSectionId } from "./ChatThemePreview";
 import { AiThemeDialog } from "./customizer/AiThemeDialog";
+import { ThemeGuideDialog } from "./customizer/ThemeGuideDialog";
 import { ThemeJsonDialog } from "./customizer/ThemeJsonDialog";
 import type { OptionPreviewState } from "./customizer/EditorSectionsInteractive";
+import type { PreviewTierRequest } from "./customizer/previewViewportSize";
 import "./chat-theme-customizer-page.css";
 import { useChatThemeCustomizer } from "./useChatThemeCustomizer";
 
@@ -21,9 +23,11 @@ export function ChatThemeCustomizerPage() {
 
   const [activeSection, setActiveSection] = useState<StudioSectionId>("global");
   const [previewMode, setPreviewMode] = useState<ChatThemePreviewMode>("dialog");
+  const [previewTier, setPreviewTier] = useState<{ tier: PreviewTierRequest } | null>(null);
   const [optionState, setOptionState] = useState<OptionPreviewState>("normal");
   const [aiOpen, setAiOpen] = useState(false);
   const [jsonOpen, setJsonOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [replaySignal, setReplaySignal] = useState(0);
   const pageRef = useRef<HTMLDivElement | null>(null);
   const headerRef = useRef<HTMLElement | null>(null);
@@ -144,6 +148,13 @@ export function ChatThemeCustomizerPage() {
           </Button>
           <Button
             className="chat-theme-customizer__compact-btn"
+            icon={<BookOpen aria-hidden className="button__icon" />}
+            onClick={() => setGuideOpen(true)}
+          >
+            {t("chat.theme.customizer.guideAction")}
+          </Button>
+          <Button
+            className="chat-theme-customizer__compact-btn"
             disabled={
               !customizer.sourceReady ||
               customizer.isNewTheme ||
@@ -241,6 +252,7 @@ export function ChatThemeCustomizerPage() {
             onClearBlockFields={customizer.clearBlockFields}
             onClearGlobalFields={customizer.clearGlobalFields}
             onClearTypewriterFields={customizer.clearTypewriterFields}
+            onEditTierChange={(tier) => setPreviewTier(tier === "base" ? null : { tier })}
             onOptionStateChange={handleOptionStateChange}
             onPatchBlock={customizer.patchBlock}
             onPatchFonts={customizer.patchFonts}
@@ -266,6 +278,7 @@ export function ChatThemeCustomizerPage() {
             optionState={optionState}
             replaySignal={replaySignal}
             resolveAssetUrl={customizer.resolvePreviewAssetUrl}
+            tierRequest={previewTier}
           />
         </div>
       )}
@@ -284,6 +297,7 @@ export function ChatThemeCustomizerPage() {
         onClose={() => setJsonOpen(false)}
         open={jsonOpen}
       />
+      <ThemeGuideDialog onClose={() => setGuideOpen(false)} open={guideOpen} />
     </div>
   );
 }

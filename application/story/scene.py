@@ -24,8 +24,8 @@ from ai.tools.story_tools import (
     openai_tools_from_protocol,
     scene_tool_protocol_definitions,
 )
-from config.feature_flags import FeatureFlag, FeatureFlagConfigManager
-from config.llm_defaults import resolve_llm_api_credentials, resolve_llm_factory_kwargs
+from config.env.feature_flags import FeatureFlag, FeatureFlagConfigManager
+from config.providers.llm import resolve_llm_api_credentials, resolve_llm_factory_kwargs
 from core.story import (
     AdvanceStoryTurn,
     ApplySemanticSignals,
@@ -51,6 +51,7 @@ from .session import (
     StorySession,
     StoryTurnCancelledError,
 )
+from sdk.adapters.usage import usage_feature
 
 
 MAX_SCENE_TOOL_ROUNDS = 6
@@ -242,7 +243,8 @@ class ConfigSceneModel:
                 "scene.model_not_configured",
                 "scene LLM adapter is missing",
             )
-        response = adapter.chat(messages, stream=False, **chat_kwargs)
+        with usage_feature("story"):
+            response = adapter.chat(messages, stream=False, **chat_kwargs)
         if response is None:
             raise SceneProtocolError(
                 "scene.model_json",

@@ -11,7 +11,7 @@ from application.model_providers.catalog import (
     claude_models_endpoint_url,
 )
 from application.runtime.state import BridgeState
-from config.llm_defaults import DASHSCOPE_PROVIDER_KEYWORDS, llm_provider_requires_api_key
+from config.providers.llm import DASHSCOPE_PROVIDER_KEYWORDS, llm_provider_requires_api_key
 from .i18n_helpers import bridge_error, bridge_tr
 from .security import host_matches, validated_http_url
 

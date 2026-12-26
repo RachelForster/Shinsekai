@@ -43,6 +43,7 @@ export function useDebouncedAutoSave<TPayload>({
 }: UseDebouncedAutoSaveOptions<TPayload>) {
   const [phase, setPhase] = useState<AutoSavePhase>("idle");
   const [errorMessage, setErrorMessage] = useState("");
+  const [restoreRevision, setRestoreRevision] = useState(0);
 
   const buildPayloadRef = useRef(buildPayload);
   buildPayloadRef.current = buildPayload;
@@ -293,6 +294,16 @@ export function useDebouncedAutoSave<TPayload>({
     [bumpGeneration, clearTimer],
   );
 
+  const restore = useCallback((targetResetKey?: string) => {
+    const key = targetResetKey ?? activeResetKeyRef.current;
+    if (!cancelledKeysRef.current.delete(key)) {
+      return;
+    }
+    if (mountedRef.current && activeResetKeyRef.current === key) {
+      setRestoreRevision((current) => current + 1);
+    }
+  }, []);
+
   useEffect(() => {
     const previousKey = activeResetKeyRef.current;
     if (previousKey !== resetKey) {
@@ -403,7 +414,17 @@ export function useDebouncedAutoSave<TPayload>({
         void executePending(pendingRef.current);
       }
     }, debounceMs);
-  }, [baselineKey, clearTimer, currentKey, debounceMs, enabled, executePending, rescheduleToken, resetKey]);
+  }, [
+    baselineKey,
+    clearTimer,
+    currentKey,
+    debounceMs,
+    enabled,
+    executePending,
+    rescheduleToken,
+    resetKey,
+    restoreRevision,
+  ]);
 
   useEffect(() => {
     const handleBeforeUnload = () => {
@@ -448,6 +469,7 @@ export function useDebouncedAutoSave<TPayload>({
     errorMessage,
     flush,
     phase,
+    restore,
     retry,
   };
 }

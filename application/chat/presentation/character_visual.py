@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from application.media.resource_urls import ResourceUrls
-from config.character_assets import get_character_assets, get_character_avatar_type
+from config.sprites.assets import get_character_assets, get_character_avatar_type
 from config.config_manager import character_name_key
 from core.sprite.mouth.manifest import valid_mouth_sync
 from core.sprite.selection import resolve_runtime_path, sprite_entry_path

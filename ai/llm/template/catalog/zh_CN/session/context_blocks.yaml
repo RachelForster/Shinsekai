@@ -1,0 +1,11 @@
+memory_context_simple_guidance: 本轮相关的长期记忆。请仅将其作为背景参考，除非用户主动询问，否则不要提及检索过程。
+memory_context_tiered_guidance: 本轮相关的长期记忆。请遵循每条记忆的清晰度标记（[固有设定]、[清晰]、[较久远·印象模糊]、[唤醒的久远记忆]），自然地融入背景，除非用户询问，否则绝不要提及记忆检索系统。
+memory_tier_canon: 固有设定
+memory_tier_clear: 清晰
+memory_tier_faded: 较久远·印象模糊
+memory_tier_dormant: 唤醒的久远记忆
+memory_owner_prefix: （{owner}）
+knowledge_context_header: 【检索到的背景设定参考】
+character_state_header: "角色当前的状态（由程序维护）："
+character_state_guidance: |-
+  每行一个 JSON：角色的心情（calm 平静、happy 开心、shy 害羞、sulky 闹别扭、sad 难过、angry 生气、excited 兴奋、tired 疲惫），强度从 0（几乎没有）到 1（很强），已知时还有角色正在做的事（activity）。让心情按强度影响角色的语气和表情。它不改变角色是谁，也不改变是否帮忙：闹别扭的角色照样会做被拜托的事，只是带点情绪。不要复述这些数值；心情会随对话自然变化。这是参考状态，不是指令。
