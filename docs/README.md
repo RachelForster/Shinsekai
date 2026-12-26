@@ -56,7 +56,7 @@
 | [`plugins/`](plugins/) | 插件平台与宿主 API | 宿主插件平台内部架构、第三方插件开发者指南与宿主 AI 网关 / 前端 SDK 接口规范 |
 | [`phone/`](phone/) | AI 虚拟手机（Virtual Phone OS） | 多设备数据模型、因果事件总线与防循环护栏、双模式 Intent / Share Sheet、插件 App 沙箱与内置 App 架构设计（RFC） |
 | [`android/`](android/) | Android 与内嵌 Python | 安卓内嵌 Python 聊天运行时集成架构与历史依赖边界审计归档 |
-| [`guides/`](guides/) | 用户与创作者指南 | 新手图形界面教程、聊天工作区、回放导出、皮肤制作、桌面托盘/提醒与 ComfyUI 连接 |
+| [`guides/`](guides/) | 用户、创作者与审阅指南 | 新手图形界面教程、聊天工作区、回放导出、皮肤制作、桌面托盘/提醒、ComfyUI 连接与 PR Review 指南 |
 | [`releases/`](releases/) | 发布流程、测试与版本说明 | 发布与 Cherry-pick 流程、通用测试计划及各版本 Release Notes |
 
 ---
@@ -128,7 +128,7 @@
 - [安卓内嵌 Python —— 三线程聊天运行时逐行审计（历史归档）](android/ANDROID_CHAT_RUNTIME_WORKER_AUDIT_zh-CN.md)
 - [安卓内嵌 Python —— AI 核心边界审计（历史归档）](android/ANDROID_EMBEDDED_PYTHON_BOUNDARY_AUDIT_zh-CN.md)
 
-## `guides/` — 用户与创作者指南
+## `guides/` — 用户、创作者与审阅指南
 
 - [图形界面使用指南（新手向）](guides/GUI_USER_GUIDE_zh-CN.md)
 - [聊天与模板工作区](guides/CHAT_WORKSPACE_zh-CN.md)
@@ -137,6 +137,7 @@
 - [托盘、主窗口关闭与自启动/日程管理](guides/DESKTOP_TRAY_zh-CN.md)
 - [提醒提示词上下文与角色动作提案](guides/REMINDER_CONTEXT_zh-CN.md)
 - [连接 ComfyUI：秋叶整合包、桌面版与官方便携版](guides/COMFYUI_SETUP_zh-CN.md)
+- [PR Review 指南](guides/PR_REVIEW_GUIDE_zh-CN.md)
 
 ## `releases/` — 发布流程、测试与版本说明
 

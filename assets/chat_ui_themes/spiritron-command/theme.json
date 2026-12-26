@@ -7,7 +7,7 @@
     "ja": "霊子コマンド"
   },
   "author": "Shinsekai",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": {
     "zh_CN": "以深蓝扫描纹理、圆润上缘和箭头渐隐姓名牌构成的视觉小说主题。",
     "en": "A visual-novel theme with a deep-blue scanline panel, a softly rounded top edge, and an arrow-to-fade name label.",
@@ -110,6 +110,18 @@
     },
     "typewriter": {
       "cps": 32
+    },
+    "panel": {
+      "background": "repeating-linear-gradient(180deg, rgba(158,190,238,0.05) 0 1px, transparent 1px 4px), linear-gradient(160deg, rgba(20,46,98,0.98), rgba(6,18,48,0.98))",
+      "borderColor": "rgba(160,197,233,0.46)",
+      "borderRadius": "6px",
+      "boxShadow": "0 16px 38px rgba(0,7,28,0.5), inset 0 1px 0 rgba(219,239,255,0.12)",
+      "color": "#eef6ff",
+      "accentColor": "#a9cdf2",
+      "headerBackground": "linear-gradient(90deg, rgba(24,70,136,0.98) 0%, rgba(32,79,148,0.9) 38%, rgba(24,61,118,0.3) 100%)",
+      "headerColor": "#f7fbff",
+      "controlBackground": "rgba(145,186,226,0.1)",
+      "controlRadius": "4px"
     }
   }
 }

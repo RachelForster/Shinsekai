@@ -1,4 +1,5 @@
 import type { TranslateFn } from "../../../../shared/i18n";
+import { isDesktopOnlyFeaturesHidden } from "../../../../shared/platform/runtimeTarget";
 import { layerClassName } from "../../chatStageUtils";
 import { DialogStageControls } from "../../components/DialogStageControls";
 import { DialogLayer, OptionsLayer, ToolConfirmationLayer } from "../../components/StageLayers";
@@ -67,6 +68,7 @@ function renderDialogToolbar(controller: ChatStagePageController, t: TranslateFn
       phoneBar={
         stage.phoneLayoutActive
           ? {
+              agentWork: isDesktopOnlyFeaturesHidden() ? undefined : modals.agentWork,
               disabled: viewModel.inputDisabled,
               onPickAttachments: attachments.pickAttachments,
               onTakePhoto: modals.openCameraCapture,

@@ -9,7 +9,8 @@ from pathlib import Path
 import pytest
 
 import ai.agent.backends.external.cursor_hook as cursor_hook
-from ai.agent.backends.external.cursor import AUTO_MODEL, CursorAdapter
+from ai.agent.backends.external.cursor import CursorAdapter
+from ai.agent.backends.external.rpc import RpcError
 from ai.agent.backends.external.cursor_gate import cursor_environment, hook_command, project_folder
 from sdk.agent import AgentRequestError
 
@@ -37,6 +38,20 @@ def say(text: str) -> dict:
 
 def chosen(log) -> list[str]:
     return [reply["result"]["outcome"].get("optionId") for reply in replies(log)]
+
+
+def test_untrusted_workspace_has_a_distinct_error_and_is_never_auto_trusted(tmp_path, run_async):
+    class Channel:
+        async def request(self, *args, **kwargs):
+            raise RpcError(-32600, "Invalid request: Workspace Trust Required: untrusted folder")
+
+    adapter = CursorAdapter()
+    session = make_session(tmp_path, "cursor")
+    with pytest.raises(AgentRequestError) as error:
+        run_async(adapter._open(Channel(), session))
+    assert error.value.error.code == "TOOL_DENIED"
+    assert error.value.error.details["reason"] == "workspace_trust"
+    assert not {"--force", "--trust", "--yolo"} & set(adapter.command_for(session))
 
 
 def test_every_step_waits_for_the_gate_in_the_hook(tmp_path, run_async):
@@ -149,20 +164,18 @@ def test_a_change_the_hook_never_saw_ends_the_task(tmp_path, run_async, unseen):
     assert caught.value.error.code == "BACKEND_UNAVAILABLE"
 
 
-def test_a_model_the_plan_leaves_out_falls_back_to_auto(tmp_path, run_async):
+def test_plan_refusal_never_changes_model_or_resends_the_prompt(tmp_path, run_async):
     session = make_session(tmp_path, "cursor")
     upgrade = say("\n\nUpgrade your plan to continue")
     adapter, log = cursor(tmp_path, new_session="c-1", turns=[[upgrade], [say("Done.")]])
     out = run_async(collect(adapter, session, make_task(), RecordingHost()))
-    assert out[-1].payload.status == "succeeded" and out[-1].payload.result.summary == "Done."
-    auto = {"sessionId": "c-1", "configId": "model", "value": AUTO_MODEL}
-    assert sent(log, "session/set_config_option") == [auto] and len(sent(log, "session/prompt")) == 2
+    assert out[-1].payload.status == "failed" and out[-1].payload.error.code == "LIMIT_EXCEEDED"
+    assert not sent(log, "session/set_config_option") and len(sent(log, "session/prompt")) == 1
 
-    # The next task starts on Auto at once; with Auto refused too, the plan is the reason.
     told_again = [say("Old answer")["update"]]
     adapter, log = cursor(tmp_path, resumable=["c-1"], replay=told_again, turns=[[upgrade], [upgrade]])
     out = run_async(collect(adapter, session, make_task(), RecordingHost()))
-    assert sent(log, "session/load")[0]["sessionId"] == "c-1" and sent(log, "session/set_config_option")[0] == auto
+    assert sent(log, "session/load")[0]["sessionId"] == "c-1" and not sent(log, "session/set_config_option")
     assert not any("Old answer" in str(event.payload) for event in out)
     assert out[-1].payload.status == "failed" and out[-1].payload.error.code == "LIMIT_EXCEEDED"
 

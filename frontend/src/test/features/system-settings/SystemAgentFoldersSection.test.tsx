@@ -39,6 +39,57 @@ beforeEach(() => {
 });
 
 describe("assistant authorized folders", () => {
+  it("offers the actual CLI choices and clears a previous model's effort on change", async () => {
+    const models = [
+      { id: "custom-a", name: "CLI One", efforts: { newLevel: "Runtime only" }, variants: {} },
+      { id: "custom-b", name: "CLI Two", efforts: {}, variants: {} },
+    ];
+    const data = {
+      settings: { primary: "auto", defaults: {} },
+      busy: [],
+      revision: "r1",
+      catalogs: {
+        codex: { models, checked: Date.now() / 1000, login: "yes", version: "test", plan: "Pro" },
+        dsh: { models, checked: Date.now() / 1000, login: "unknown", version: "test", plan: "" },
+      },
+    };
+    const executorSettings = vi.fn(async (request?: { settings?: unknown }) =>
+      request?.settings ? { ...data, settings: request.settings } : data,
+    );
+    mocks.getPlatform.mockReturnValue({
+      agent: {
+        executorSettings,
+        runtime: async () => ({
+          status: "ready",
+          approvalLevel: "manual",
+          executors: [
+            { id: "codex", name: "Codex", enabled: true, adapter: true, installation: "installed" },
+            { id: "dsh", name: "DeepSeek Harness", enabled: true, adapter: true, installation: "installed" },
+          ],
+        }),
+      },
+    });
+    const { container } = renderSection([]);
+    await screen.findByText("Task routing");
+    expect(await screen.findByText("DeepSeek Harness", { selector: "strong" })).toBeVisible();
+    expect(screen.queryByText(/Account access unverified/)).not.toBeInTheDocument();
+    const [model] = Array.from(container.querySelectorAll<HTMLSelectElement>(".agent-routing select"));
+    fireEvent.click(screen.getByRole("radio", { name: "Codex" }));
+    fireEvent.change(model, { target: { value: "custom-a" } });
+    const effort = screen.getByRole("slider", { name: "Codex Reasoning effort" });
+    expect(effort).toBeEnabled();
+    expect(effort).toHaveAttribute("aria-valuetext", "Default");
+    fireEvent.change(effort, { target: { value: "1" } });
+    expect(effort).toHaveAttribute("aria-valuetext", "Runtime only");
+    fireEvent.change(model, { target: { value: "custom-b" } });
+    expect(screen.queryByRole("slider", { name: "Codex Reasoning effort" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save routing settings" }));
+    await screen.findByText("Routing settings saved");
+    expect(executorSettings).toHaveBeenLastCalledWith({
+      settings: { primary: "codex", defaults: { codex: { model: "custom-b", effort: "" } } },
+      revision: "r1",
+    });
+  });
   it("starts empty and adds trimmed, distinct folders", () => {
     renderSection(undefined);
     expect(screen.getByText("No folders added yet.")).toBeInTheDocument();

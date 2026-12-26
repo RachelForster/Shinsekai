@@ -176,6 +176,10 @@ def test_file_changes_become_gate_edits_writes_and_commands(tmp_path, monkeypatc
         ("patch-4#1", "powershell", {"command": f"Move-Item -LiteralPath '{old}' -Destination '{quoted_new}'"}),
     ]
     decisions = [answer(log, request_id)["result"]["decision"] for request_id in (11, 12, 14)]
+    assert [(check.operation_id, check.more_checks) for check in host.checks] == [
+        ("patch-1", True), ("patch-1", False), ("patch-2", False),
+        ("patch-4", True), ("patch-4", False),
+    ]
     assert decisions == ["accept", "accept", "decline"]
     assert [(item.call_id, item.tool_name, item.is_error) for item in host.settlements] == [
         ("patch-1", "edit", False),
@@ -362,7 +366,7 @@ def test_mcp_tool_and_permission_approvals_ask_the_permission_level(tmp_path, mo
             startedAtMs=1), {"await": 37},
         turn_done(),
     ])
-    host = ScriptedHost(steps=[True, False, True, False, False, True, False])
+    host = ScriptedHost(steps=[True, False, True, False, True, False], replies=[False])
     run_async(collect(CodexAdapter(), session, make_task(), host))
 
     assert [(check.tool_name, check.arguments) for check in host.checks] == [
@@ -370,7 +374,6 @@ def test_mcp_tool_and_permission_approvals_ask_the_permission_level(tmp_path, mo
         ("external_step", {"agent": "Codex", "tool": "fetch", "target": f"web: {fetch}"}),
         ("external_step", {"agent": "Codex", "tool": "permissions", "target": "write C:/out; network access"}),
         ("external_step", {"agent": "Codex", "tool": "permissions", "target": "read D:/data"}),
-        ("external_step", {"agent": "Codex", "tool": "srv", "target": "Proceed?"}),
         ("external_step", {"agent": "Codex", "tool": "network", "target": "example.test (https)"}),
         ("external_step", {"agent": "Codex", "tool": "command", "target": "deploy"}),
     ]
@@ -381,7 +384,7 @@ def test_mcp_tool_and_permission_approvals_ask_the_permission_level(tmp_path, mo
     assert answer(log, 35)["result"] == {"action": "decline"}
     assert answer(log, 36)["result"] == {"decision": "accept"}
     assert answer(log, 37)["result"] == {"decision": "decline"}
-    assert host.inputs == []  # Decided by the permission level, not asked as questions.
+    assert [(item.kind, item.question) for item in host.inputs] == [("confirmation", "srv\nProceed?")]
 
 
 def test_old_style_approvals_use_the_gate_too(tmp_path, monkeypatch, run_async):
@@ -453,3 +456,28 @@ def test_commands_diffs_and_errors_are_read_plainly():
     )
     assert error_code({"message": "slow down", "codexErrorInfo": "usageLimitExceeded"}) == "LIMIT_EXCEEDED"
     assert error_code({"message": "author field missing"}) == "BACKEND_UNAVAILABLE"
+
+
+def test_only_the_exact_parallel_mcp_call_supplies_the_target():
+    from ai.agent.backends.external.codex_items import tool_approval_step
+
+    def item(key, tool):
+        return dict(type="mcpToolCall", id=key, server="srv", tool=tool, arguments={"name": key})
+
+    items = {"a": item("a", "copy"), "b": item("b", "move")}
+    params = dict(serverName="srv", message="Allow?")
+    assert tool_approval_step(dict(params, itemId="a"), items) == ("copy", "srv/copy: a")
+    assert tool_approval_step(dict(params, callId="b"), items) == ("move", "srv/move: b")
+    assert tool_approval_step(params, items) == ("mcp", "srv: Allow?")
+    assert tool_approval_step(dict(params, itemId="gone"), {"b": items["b"]}) == ("mcp", "srv: Allow?")
+    assert tool_approval_step(dict(params, itemId="a", callId="b"), items) == ("mcp", "srv: Allow?")
+
+
+def test_empty_business_form_needs_an_explicit_yes(run_async):
+    params = {"message": "Use metric units?", "requestedSchema": {"properties": {}}}
+    for value in (True, False, "yes", fault("INPUT_EXPIRED", "expired")):
+        host = ScriptedHost(replies=[value], steps=[True])
+        result = run_async(CodexAdapter()._elicit(params, host))
+        assert result == ({"action": "accept", "content": {}} if value is True else {"action": "decline"})
+        assert host.inputs[0].kind == "confirmation"
+        assert not host.checks

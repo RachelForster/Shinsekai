@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 
-import type { AgentRuntimeControls } from "../../../entities/agent/useAgentRuntime";
+import { canResumeAgentQueue, type AgentRuntimeControls } from "../../../entities/agent/useAgentRuntime";
 import { useI18n } from "../../../shared/i18n";
 import { formatPlatformError } from "../../../shared/platform/errors";
 import { Button } from "../../../shared/ui";
 
-/** The assistant takes no task until the user presses one of these buttons. */
+/** Queued tasks and built-in model changes have independent controls. */
 export const needsUser = ({ snapshot }: AgentRuntimeControls) =>
   !!snapshot && (snapshot.configurationChanged || snapshot.queuePaused);
 
@@ -34,11 +34,7 @@ export function AgentRuntimeNotices({ runtime }: { runtime: AgentRuntimeControls
       ) : null}
       {snapshot.queuePaused ? (
         <Notice text={t("agent.work.needsResume")}>
-          <Button
-            disabled={snapshot.status !== "ready" || snapshot.configurationChanged}
-            loading={resume.isPending}
-            onClick={() => resume.mutate()}
-          >
+          <Button disabled={!canResumeAgentQueue(snapshot)} loading={resume.isPending} onClick={() => resume.mutate()}>
             {t("agent.resumeQueue")}
           </Button>
         </Notice>

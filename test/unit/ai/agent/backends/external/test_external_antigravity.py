@@ -11,7 +11,7 @@ from ai.agent.backends.external.events import ExternalEvents
 from ai.agent.backends.external.gate import GateBridge
 from sdk.agent import AgentRequestError
 
-from acp_doubles import OPTIONS, SHELL, PickyHost, ask, replies, scripted, sent, update
+from antigravity_doubles import OPTIONS, SHELL, PickyHost, ask, replies, scripted, sent, update
 from external_agent_doubles import RecordingHost, collect, make_session, make_task
 
 def kinds(events) -> list[str]:
@@ -127,18 +127,19 @@ def test_steps_agys_settings_want_confirmed_follow_the_permission_level(tmp_path
     assert out[-1].payload.status == "succeeded"
 
 
-def test_a_failed_mode_reset_is_logged_and_the_task_goes_on(tmp_path, run_async, caplog):
+@pytest.mark.parametrize("initial", [True, False])
+def test_a_failed_mode_reset_stops_execution(tmp_path, run_async, initial):
     session = make_session(tmp_path, "antigravity")
     turn = [
         update("current_mode_update", currentModeId="accept-edits"),
         update("agent_message_chunk", content={"type": "text", "text": "Done."}),
     ]
-    adapter, log = scripted(tmp_path, turn=turn, mode="auto", set_mode_error=True)
-    with caplog.at_level("WARNING", logger="ai.agent.backends.external.antigravity"):
-        out = run_async(collect(adapter, session, make_task(), RecordingHost()))
-    assert len(sent(log, "session/set_mode")) == 2
-    assert out[-1].payload.status == "succeeded" and out[-1].payload.result.summary == "Done."
-    assert sum("kept its own mode" in record.getMessage() for record in caplog.records) == 2
+    adapter, log = scripted(tmp_path, turn=turn, mode="auto" if initial else "default", set_mode_error=True)
+    with pytest.raises(AgentRequestError) as caught:
+        run_async(collect(adapter, session, make_task(), RecordingHost()))
+    assert caught.value.error.code == "BACKEND_UNAVAILABLE"
+    assert len(sent(log, "session/set_mode")) == 1
+    assert len(sent(log, "session/prompt")) == (0 if initial else 1)
 
 
 def test_fs_requests_are_checked_and_carried_out(tmp_path, run_async):
@@ -221,6 +222,7 @@ def test_updates_become_events_and_the_policy_rides_on_the_system_prompt(tmp_pat
     adapter, log = scripted(tmp_path, turn=turn, mode="auto", usage={"inputTokens": 12, "outputTokens": 5})
     host = RecordingHost()
     out = run_async(collect(adapter, session, make_task("summarize"), host))
+    assert [e.payload.operation_id for e in out if e.type == "activity.updated" and e.payload.operation_id] == ["f1"]
 
     init, = sent(log, "initialize")
     assert init["clientCapabilities"] == {
@@ -270,7 +272,7 @@ def test_stop_reasons_become_completions(tmp_path, run_async, scenario, status, 
         assert "Quota exhausted" in completion.error.message
 
 
-def test_the_saved_conversation_is_resumed_or_replaced(tmp_path, run_async):
+def test_the_saved_conversation_is_resumed_or_refused(tmp_path, run_async):
     session = make_session(tmp_path, "antigravity")
     first, first_log = scripted(tmp_path, new_session="sess-1")
     run_async(collect(first, session, make_task(), RecordingHost()))
@@ -284,9 +286,12 @@ def test_the_saved_conversation_is_resumed_or_replaced(tmp_path, run_async):
     assert sent(second_log, "session/new") == [] and sent(second_log, "session/prompt")[0]["sessionId"] == "sess-1"
 
     third, third_log = scripted(tmp_path, resumable=[], new_session="sess-2")
-    out = run_async(collect(third, session, make_task("once more"), RecordingHost()))
-    assert len(sent(third_log, "session/resume")) == 1 and len(sent(third_log, "session/new")) == 1
-    assert session.state["sessionId"] == "sess-2" and out[-1].payload.status == "succeeded"
+    with pytest.raises(AgentRequestError) as caught:
+        run_async(collect(third, session, make_task("once more"), RecordingHost()))
+    assert caught.value.error.code == "SESSION_RESUME_UNAVAILABLE"
+    assert len(sent(third_log, "session/resume")) == 1
+    assert sent(third_log, "session/new") == sent(third_log, "session/prompt") == []
+    assert session.state["sessionId"] == "sess-1"
 
 
 def test_the_agent_ending_early_is_worker_lost(tmp_path, run_async):

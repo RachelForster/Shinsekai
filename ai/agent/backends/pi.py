@@ -26,10 +26,10 @@ from ai.agent.backends.pi_command import (
 from ai.agent.backends.pi_events import PiEventMapper
 from ai.agent.backends.pi_rpc import PiRpcProcess, MAX_PI_FRAME
 from ai.agent.backends.pi_ui_requests import answer_ui_request
+from core.agent.external_agents import executor_descriptor
 from core.agent.ipc import fault
 from core.agent.pi_runtime import PI_VERSION
 from sdk.agent import (
-    AgentBackendCapabilities,
     AgentBackendConfig,
     AgentBackendDescriptor,
     AgentHostToolCall,
@@ -49,6 +49,26 @@ class _Session:
     model: dict
     marker: dict
     key_env: str = PRIMARY_KEY_ENV
+
+
+def _check_history(root: Path, config: AgentSessionConfig) -> None:
+    """A stray JSONL is not evidence that Pi can resume this session."""
+    histories = (root / "native").glob("*.jsonl")
+    path = next(histories, None)
+    if path and next(histories, None) is None and path.name.endswith(config.session_id + ".jsonl"):
+        try:
+            with path.open(encoding="utf-8") as stream:
+                header = json.loads(stream.readline(65536))
+                if (
+                    isinstance(header, dict)
+                    and header.get("type") == "session"
+                    and header.get("id") == config.session_id
+                    and stream.read(1)
+                ):
+                    return
+        except (OSError, ValueError):
+            pass
+    raise fault("SESSION_RESUME_UNAVAILABLE", "Pi session history is missing or does not match")
 
 
 class PiAgentBackend:
@@ -99,20 +119,7 @@ class PiAgentBackend:
                 "Pi executable version does not match the pinned adapter",
             ) from exc
         self.config = config
-        return AgentBackendDescriptor(
-            backend_id="pi",
-            version=config.backend_version,
-            availability="ready",
-            capabilities=AgentBackendCapabilities(
-                host_tools=True,
-                tool_policy_enforcement=True,
-                streaming_text=True,
-                interactive_input=True,
-                native_session_resume=True,
-                usage_reporting=True,
-                activity_reporting=True,
-            ),
-        )
+        return executor_descriptor("builtin", config.backend_version)
 
     async def open_session(self, config: AgentSessionConfig):
         if (config.backend_id, config.backend_version) != (
@@ -124,12 +131,19 @@ class PiAgentBackend:
             )
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", config.session_id):
             raise fault("INVALID_REQUEST", "Invalid Pi session identifier")
-        model = self.config.options.get("models", {}).get(config.model_ref)
+        binding = config.executor_model or config.model_ref
+        model = self.config.options.get("models", {}).get(binding)
+        if model and config.reasoning_effort:
+            if config.reasoning_effort not in (model.get("thinkingLevelMap") or {}):
+                raise fault("CAPABILITY_UNSUPPORTED", "Pi model no longer supports this thinking level")
+            model = {**model, "thinkingLevel": config.reasoning_effort}
         if not model:
             raise fault(
                 "INVALID_REQUEST", "Pi model reference is not registered by the host"
             )
         root = Path(self.config.state_ref).resolve() / config.session_id
+        if config.require_resume and not (root / "binding.json").is_file():
+            raise fault("SESSION_RESUME_UNAVAILABLE", "Pi session binding is missing")
         root.mkdir(parents=True, exist_ok=True)
         snapshot = {"session": config.to_wire(), "model": model}
         marker_file = root / "binding.json"
@@ -140,12 +154,16 @@ class PiAgentBackend:
                 raise fault(
                     "SESSION_RESUME_UNAVAILABLE", "Pi session snapshot is unreadable"
                 ) from exc
-            if marker["snapshot"] != snapshot:
+            if not isinstance(marker, dict) or marker.get("snapshot") != snapshot:
                 raise fault(
                     "SESSION_BACKEND_MISMATCH",
                     "Pi session configuration no longer matches its snapshot",
                 )
-            if marker.get("hasRun") and not any((root / "native").glob("*.jsonl")):
+            if config.require_resume and marker.get("hasRun") is not True:
+                raise fault("SESSION_RESUME_UNAVAILABLE", "Pi has no previous conversation")
+            if config.require_resume:
+                _check_history(root, config)
+            elif marker.get("hasRun") and not any((root / "native").glob("*.jsonl")):
                 raise fault(
                     "SESSION_RESUME_UNAVAILABLE", "Pi session history is missing"
                 )
@@ -213,11 +231,11 @@ class PiAgentBackend:
         own_model = options.get("profileModels", {}).get(config.profile_id)
         profile_key = (
             options.get("profileKeys", {}).get(config.profile_id)
-            if own_model in (None, config.model_ref)
+            if own_model in (None, binding)
             else None
         )
         key_env = profile_key or options.get("modelKeys", {}).get(
-            config.model_ref, PRIMARY_KEY_ENV
+            binding, PRIMARY_KEY_ENV
         )
         return _Session(config, root, model, marker, key_env)
 
@@ -269,7 +287,7 @@ class PiAgentBackend:
                     result = {"ok": True}
                 elif request.get("kind") == "check" and task.tool_gate:
                     check = AgentNativeToolCheck.model_validate(request["check"])
-                    if check.tool_name not in builtin:
+                    if check.tool_name not in builtin or check.operation_id is not None or check.more_checks:
                         raise fault("TOOL_DENIED", "Pi requested an unavailable tool")
                     result = (await host.check_native_tool(check)).to_wire()
                 elif request.get("kind") == "settle" and task.tool_gate:

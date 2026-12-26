@@ -116,7 +116,9 @@ def test_handing_out_a_job_always_asks_while_cancel_and_answer_change_state(tool
         item["function"] for item in tools.get_definitions() if item["function"]["name"] == "request_agent"
     )
     assert schema["parameters"]["required"] == ["task"]
-    assert set(schema["parameters"]["properties"]) == {"task", "effort", "executor"}
+    assert set(schema["parameters"]["properties"]) == {
+        "task", "effort", "executor", "requires", "continue_from", "project_dir"
+    }
 
 
 def test_request_returns_at_once_with_host_context(tools):
@@ -183,6 +185,86 @@ def test_the_role_may_name_an_installed_executor(monkeypatch):
     requester = FakeRequester()
     tools = module.AgentDelegationTools(requester)
     assert tools.request_agent("Fix the build.", executor="Codex")["ok"] is True
-    assert tools.request_agent("Fix it.", executor="gemini")["ok"] is False
+    assert tools.request_agent("Fix it.", executor="unavailable")["ok"] is False
     assert tools.request_agent("Look.")["ok"] is True
     assert [request.executor for request in requester.requests] == ["codex", None]
+
+
+def test_executor_candidates_come_from_host_and_requirements_survive_the_tool():
+    import ai.tools.agent_tools as module
+
+    description = module._request_agent_description(("codex", "cursor"))
+    assert "'codex' (Codex)" in description and "'cursor' (Cursor Agent)" in description
+    requester = FakeRequester()
+    tools = module.AgentDelegationTools(requester)
+    assert tools.request_agent("Read profile", executor="builtin", requires="app_tools")["ok"]
+    assert requester.requests[0].requires == "app_tools"
+    assert tools.request_agent("Follow up", continue_from="at-1")["ok"]
+    assert requester.requests[-1].continue_from == "at-1"
+    assert tools.request_agent("Inspect", project_dir="/work/demo")["ok"]
+    assert requester.requests[-1].project_dir == "/work/demo"
+    assert not tools.request_agent("Read profile", requires="anything")["ok"]
+
+
+@pytest.mark.parametrize("locale", ["zh_CN", "en", "ja"])
+def test_capability_refusal_explains_the_requirement_in_the_chat_locale(locale):
+    from ai.tools.agent_tools import AgentDelegationTools
+
+    class Unsupported(FakeRequester):
+        def request_agent(self, request):
+            raise AgentRequestError(AgentError(
+                code="CAPABILITY_UNSUPPORTED", message="missing app_tools",
+                details={"reason": "executor_capability"},
+            ))
+
+    tools = AgentDelegationTools(Unsupported(), locale=lambda: locale)
+    response = tools.request_agent("Read profile", executor="codex", requires="app_tools")
+    assert not response["ok"] and "app_tools" in response["note"]
+
+
+@pytest.mark.parametrize("locale,folder,followup", [
+    ("zh_CN", "项目目录", "接续"),
+    ("ja", "フォルダー", "続行"),
+    ("en", "project folder", "continued"),
+])
+def test_project_and_continuation_refusals_are_distinct(locale, folder, followup):
+    from ai.tools.agent_tools import AgentDelegationTools
+
+    class Unavailable(FakeRequester):
+        def request_agent(self, request):
+            details = {"reason": "project_unavailable"} if request.project_dir else {}
+            raise AgentRequestError(AgentError(
+                code="AUTH_REQUIRED", message="unavailable", details=details,
+            ))
+
+    tools = AgentDelegationTools(Unavailable(), locale=lambda: locale)
+    response = tools.request_agent("Read", project_dir="/project", continue_from="at-1")
+    assert not response["ok"] and folder in response["note"]
+    response = tools.request_agent("Continue", continue_from="at-1")
+    assert not response["ok"] and followup in response["note"]
+
+
+def test_continuing_a_task_of_a_removed_executor_does_not_offer_another_one():
+    from ai.tools.agent_tools import AgentDelegationTools
+
+    class Removed(FakeRequester):
+        def request_agent(self, request):
+            raise AgentRequestError(AgentError(
+                code="CAPABILITY_UNSUPPORTED", message="No task adapter for executor 'gone'",
+                details={"reason": "executor_unknown", "executor": "gone"},
+            ))
+
+    note = AgentDelegationTools(Removed(), locale=lambda: "en").request_agent("Go on", continue_from="at-1")["note"]
+    assert "was not continued" in note and "choose a known one" not in note
+
+
+@pytest.mark.parametrize("locale,consent", [("zh_CN", "未经同意"), ("en", "without consent"), ("ja", "同意なく")])
+def test_unknown_executor_is_refused_with_the_registered_names(locale, consent):
+    from ai.tools.agent_tools import AgentDelegationTools
+    from core.agent.external_agents import EXTERNAL_AGENTS
+
+    requester = FakeRequester()
+    response = AgentDelegationTools(requester, locale=lambda: locale).request_agent("Fix it.", executor="gemini")
+    assert not response["ok"] and response["errorCode"] == "CAPABILITY_UNSUPPORTED"
+    assert all(name in response["error"] for name in ("gemini", "builtin", *EXTERNAL_AGENTS))
+    assert consent in response["note"] and requester.requests == []

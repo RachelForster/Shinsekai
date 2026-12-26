@@ -15,6 +15,12 @@
   content: "";
 }
 
+/* An unlocked toolbar rests half transparent; not while a window is open from it, which is inside it. */
+.dialog-stage-controls:has(.dialog-stage-controls__chat-settings, .dialog-stage-controls__overflow-menu)
+  .dialog-stage-controls__surface {
+  opacity: 1;
+}
+
 /* Toolbar popovers: opened toward the roomier side and kept inside the stage (useStagePopoverPlacement). */
 :is(.dialog-stage-controls__chat-settings, .dialog-stage-controls__overflow-menu)[data-popover-side] {
   max-height: var(--stage-popover-max-height, none);

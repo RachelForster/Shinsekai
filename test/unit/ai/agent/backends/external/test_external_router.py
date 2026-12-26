@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
-from ai.agent.backends.external.router import ExecutorRouter
+from ai.agent.backends.external.router import ExecutorRouter, _ADAPTERS, _adapter
 from ai.agent.backends.external.session import ExternalSession
+from core.agent.external_agents import EXTERNAL_AGENTS, PROVIDER_DEFAULT, installation_ref
 from sdk.agent import AgentBackendConfig, AgentRequestError, AgentSessionConfig
 
 
@@ -95,3 +98,63 @@ def test_refuses_a_missing_program_and_a_changed_session(tmp_path, run_async):
     with pytest.raises(AgentRequestError) as raised:
         run_async(changed())
     assert raised.value.error.code == "SESSION_BACKEND_MISMATCH"
+
+
+def test_dedicated_worker_never_initializes_pi_or_accepts_another_program(tmp_path, run_async):
+    class BrokenPi:
+        async def initialize(self, config):
+            pytest.fail("The external worker tried to start Pi")
+
+    executable = Path(sys.executable)
+    ref = installation_ref("codex", executable)
+    config = _config(tmp_path)
+    options = {
+        "policies": config.options["policies"],
+        "executor": {"id": "codex", "reference": ref, "executable": str(executable)},
+    }
+    config = config.model_copy(update={"options": options})
+
+    async def scenario():
+        router = ExecutorRouter(BrokenPi())
+        descriptor = await router.initialize(config)
+        assert descriptor.executor_id == "codex"
+        assert descriptor.capabilities.host_tool_names == ("shinsekai.plan",)
+        assert descriptor.capabilities.native_permission_scope == "app_server_approval"
+        binding = _session(PROVIDER_DEFAULT).model_copy(update={
+            "executor_id": "codex", "executor_ref": ref,
+        })
+        assert (await router.open_session(binding)).kind == "codex"
+        for changed in ({"executor_id": "builtin"}, {"executor_id": "claude"},
+                        {"executor_ref": ref + "x"}, {"model_ref": "pi-model"}):
+            with pytest.raises(AgentRequestError) as raised:
+                await router.open_session(binding.model_copy(update=changed))
+            assert raised.value.error.code == "SESSION_BACKEND_MISMATCH"
+
+    run_async(scenario())
+
+
+def test_legacy_unregistered_reference_cannot_go_to_pi(tmp_path, run_async):
+    pi = FakePi()
+
+    async def scenario():
+        router = ExecutorRouter(pi)
+        await router.initialize(_config(tmp_path))
+        await router.open_session(_session("external:codex:gone"))
+
+    with pytest.raises(AgentRequestError) as raised:
+        run_async(scenario())
+    assert raised.value.error.code == "SESSION_BACKEND_MISMATCH" and not pi.opened
+
+
+def test_every_registered_executor_has_an_adapter_imported_on_first_use():
+    assert set(_ADAPTERS) == set(EXTERNAL_AGENTS)
+    for kind, (module, name) in _ADAPTERS.items():
+        adapter = _adapter(kind)
+        assert (type(adapter).__module__, type(adapter).__name__) == (module, name)
+        assert _adapter(kind) is not adapter
+    with pytest.raises(AgentRequestError) as raised:
+        _adapter("gone")
+    assert raised.value.error.code == "CAPABILITY_UNSUPPORTED"
+    fresh = "import sys, ai.agent.backends.external.router as r; print([m for m, _ in r._ADAPTERS.values() if m in sys.modules])"
+    result = subprocess.run([sys.executable, "-B", "-c", fresh], capture_output=True, text=True, timeout=60)
+    assert result.stdout.strip() == "[]", result.stderr

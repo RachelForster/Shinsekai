@@ -96,6 +96,25 @@ def test_secrets_in_a_step_are_masked_for_the_model():
     assert "abcdefghijklmnop1234" not in step.as_json()
 
 
+def test_what_the_user_wrote_is_masked_for_the_judging_model():
+    sent = []
+
+    def ask(config, prompts):
+        sent.append(prompts())
+        return SimpleNamespace(outcome="ok", text='{"verdict":"ask"}')
+
+    step = ApprovalStep(
+        {"tool": "bash", "command": "ls"},
+        request="部署一下，token=made-up-token-123",
+        user_words='用这个 {"api_key": "made-up-key-456"}',
+    )
+    manager = SimpleNamespace(config=SimpleNamespace(system_config=SystemConfig()))
+    assert FastModelJudge(manager, requests=SimpleNamespace(ask=ask))(step) is False
+    system, user = sent[0]
+    assert "部署一下" in user and "用这个" in user
+    assert not any(secret in system + user for secret in ("made-up-token-123", "made-up-key-456"))
+
+
 def test_full_access_needs_the_accepted_warning(tmp_path):
     saved = []
     manager = SimpleNamespace(

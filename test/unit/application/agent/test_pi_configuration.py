@@ -170,21 +170,21 @@ def test_explicit_empty_skill_mapping_disables_bundled_defaults(tmp_path):
     assert setup.backend.options["skills"] == {}
 
 
-def test_installed_agents_are_offered_to_delegated_tasks(monkeypatch, tmp_path):
-    import application.agent.pi_configuration as module
+def test_installed_agents_are_independent_of_pi_models(monkeypatch, tmp_path):
+    import application.agent.executor_registry as module
+    from application.agent.pi_configuration import prepare_executors
 
     programs = {"claude": tmp_path / "claude.exe", "codex": tmp_path / "codex.exe"}
+    for path in programs.values():
+        path.touch()
     monkeypatch.setattr(module, "find_external_agent", programs.get)
-    config = ModelConfig()
-    setup = prepare_pi_agent(config, root=tmp_path, runtime=PiRuntime(tmp_path / "pi.exe"))
-
-    refs = setup.model_refs
-    models = setup.backend.options["models"]
-    assert refs["deep"] == refs["executor:builtin"]
-    assert "executor" not in models[refs["deep"]]
-    assert models[refs["executor:claude"]] == {"executor": "claude", "executable": str(programs["claude"])}
-    assert models[refs["executor:codex"]] == {"executor": "codex", "executable": str(programs["codex"])}
-    assert "executor:antigravity" not in refs  # Not installed here.
+    setup = prepare_executors(ModelConfig(), root=tmp_path, update_task=lambda **_: None,
+                              is_interrupted=lambda: False)
+    assert set(setup.model_refs) == {"basic", "quick", "deep"}
+    assert setup.backend.runtime_ref is None
+    assert all("executor" not in model for model in setup.backend.options["models"].values())
+    assert setup.registry.bind("claude").executable == programs["claude"]
+    assert setup.registry.bind("codex").executable == programs["codex"]
     assert "agent:external" in setup.backend.options["policies"]
     assert "test-private-key" not in setup.backend.model_dump_json()
-    assert setup.worker_environment()  # The installed agents need no key.
+    assert setup.worker_environment() == {"SHINSEKAI_PI_API_KEY": "test-private-key"}

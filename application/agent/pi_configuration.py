@@ -20,7 +20,7 @@ import hmac
 import json
 import secrets
 import threading
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Callable, Mapping
 from urllib.parse import urlsplit
@@ -31,12 +31,12 @@ from config.providers.llm_features import (
     feature_follows_main,
     resolve_feature_llm_factory_kwargs,
 )
-from core.agent.external_agents import EXTERNAL_AGENTS, find_external_agent
+from application.agent.executor_registry import ExecutorRegistry
 from core.agent.ipc import fault
 from core.agent.pi_runtime import PiRuntime, PiRuntimeManager, PI_VERSION
 from core.paths import project_root, resource_path
 from application.agent.skills import bundled_skill_paths
-from sdk.agent import AgentBackendConfig, AgentRequestError
+from sdk.agent import AgentBackendConfig, AgentError, AgentRequestError
 from sdk.logging import get_logger
 
 _logger = get_logger(__name__)
@@ -205,31 +205,6 @@ def resolve_pi_model(
     )
 
 
-EXECUTOR_PREFIX = "executor:"
-"""Model references keyed ``executor:<kind>``: what a delegated task may name."""
-
-
-def _external_binding(kind: str) -> PiModelBinding:
-    """An installed coding agent as a binding; it runs on the user's own sign-in, so no key.
-
-    The reference changes with the program's path. A program removed since keeps
-    an empty path, and its task then fails saying it is not installed.
-    """
-    executable = find_external_agent(kind)
-    model = {"executor": kind, "executable": str(executable) if executable else ""}
-    fingerprint = hashlib.sha256(
-        json.dumps(model, sort_keys=True, ensure_ascii=False).encode()
-    ).hexdigest()[:24]
-    return PiModelBinding(
-        f"external:{kind}:{fingerprint}", "external", model, "", "agent_main", "external:" + kind
-    )
-
-
-def installed_executors() -> tuple[str, ...]:
-    """Coding agents found on this computer, in the settings' order."""
-    return tuple(kind for kind in EXTERNAL_AGENTS if find_external_agent(kind) is not None)
-
-
 def resolve_profile_models(config_manager) -> dict[str, PiModelBinding]:
     """Resolve every Agent profile's model; profiles may share one binding.
 
@@ -249,16 +224,10 @@ def resolve_profile_models(config_manager) -> dict[str, PiModelBinding]:
                 extra={"event": "agent.model_slot.fallback", "feature": feature, "code": exc.error.code},
             )
             bindings[profile] = main
-    # A delegated task names its executor; the built-in one is also ``deep``.
-    bindings[EXECUTOR_PREFIX + "builtin"] = bindings["deep"]
-    for kind in installed_executors():
-        bindings[EXECUTOR_PREFIX + kind] = _external_binding(kind)
     return bindings
 
 
 def _refresh(config_manager, binding: PiModelBinding) -> PiModelBinding:
-    if binding.provider == "external":
-        return _external_binding(str(binding.model.get("executor") or ""))
     if binding.feature is not None:
         return resolve_pi_model(config_manager, feature=binding.feature)
     return resolve_pi_model(config_manager, provider=binding.provider)
@@ -318,8 +287,9 @@ def _policy_files(value) -> str | list[str]:
 @dataclass(frozen=True)
 class PiAgentSetup:
     backend: AgentBackendConfig
-    model_ref: str
+    model_ref: str | None
     worker_environment: Callable[[], Mapping[str, str]] = field(repr=False)
+    registry: ExecutorRegistry | None = None
     model_refs: Mapping[str, str] = field(default_factory=dict)
     """Profile id -> model reference; ``model_ref`` is the ``basic`` profile's."""
     credential_slots: Mapping[str, str] = field(default_factory=dict)
@@ -333,6 +303,7 @@ def prepare_pi_agent(
     *,
     root: str | Path | None = None,
     runtime: PiRuntime | None = None,
+    defer_runtime: bool = False,
     update_task: Callable[..., None] = lambda **_: None,
     is_interrupted: Callable[[], bool] = lambda: False,
     policy_paths: Mapping[str, str | Path | list] | None = None,
@@ -343,10 +314,11 @@ def prepare_pi_agent(
     profile_envs = credential_environments(bindings)
     key_envs = model_key_environments(bindings)
     root = Path(root or project_root() / "data" / "agent").resolve()
-    runtime = runtime or PiRuntimeManager(root / "runtimes" / "pi").ensure(
-        update_task=update_task, is_interrupted=is_interrupted
-    )
-    if runtime.version != PI_VERSION:
+    if not defer_runtime and runtime is None:
+        runtime = PiRuntimeManager(root / "runtimes" / "pi").ensure(
+            update_task=update_task, is_interrupted=is_interrupted
+        )
+    if runtime is not None and runtime.version != PI_VERSION:
         raise fault(
             "CAPABILITY_UNSUPPORTED",
             "Pi runtime version is not supported by this adapter",
@@ -397,7 +369,7 @@ def prepare_pi_agent(
         backend=AgentBackendConfig(
             backend_id="pi",
             backend_version="1",
-            runtime_ref=str(runtime.executable.resolve()),
+            runtime_ref=str(runtime.executable.resolve()) if runtime else None,
             state_ref=str(root / "pi-sessions"),
             credential_ref="config:llm:" + binding.provider,
             options={
@@ -429,3 +401,37 @@ def prepare_pi_agent(
         },
         credentials_stale=credentials_stale,
     )
+
+
+def prepare_executors(config_manager, *, root, update_task, is_interrupted) -> PiAgentSetup:
+    """Prepare the dispatcher without downloading or launching any program."""
+    root = Path(root).resolve()
+
+    def ensure(cancelled):
+        try:
+            runtime = PiRuntimeManager(root / "runtimes" / "pi").ensure(
+                update_task=update_task, is_interrupted=lambda: is_interrupted() or cancelled()
+            )
+        finally:
+            # The dispatcher is ready even when Pi fails or a cached install returns early.
+            update_task(phase="ready", progress=1.0)
+        if runtime.version != PI_VERSION:
+            raise fault("CAPABILITY_UNSUPPORTED", "Unsupported Pi runtime version")
+        return runtime.executable.resolve()
+
+    try:
+        setup = prepare_pi_agent(config_manager, root=root, defer_runtime=True)
+    except Exception as exc:
+        error = exc.error if isinstance(exc, AgentRequestError) else AgentError(
+            code="BACKEND_UNAVAILABLE", message="Could not read the built-in model configuration"
+        )
+        return PiAgentSetup(
+            backend=AgentBackendConfig(
+                backend_id="pi", backend_version="1", state_ref=str(root / "pi-sessions"),
+                options={"policies": {"agent:external": _policy_files(_default_policies()["agent:external"])}},
+            ),
+            model_ref=None,
+            worker_environment=lambda: {},
+            registry=ExecutorRegistry(config_manager, ensure, error),
+        )
+    return replace(setup, registry=ExecutorRegistry(config_manager, ensure))

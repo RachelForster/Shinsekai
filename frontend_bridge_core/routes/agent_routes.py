@@ -32,6 +32,12 @@ class _CancelTask(BaseModel):
     reason: StrictStr = Field(default="", max_length=1000)
 
 
+class _ExecutorSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    revision: StrictStr = Field(min_length=1, max_length=256)
+    settings: dict
+
+
 class _ApprovalLevel(BaseModel):
     model_config = ConfigDict(extra="forbid")
     level: Literal["manual", "auto", "full"]
@@ -109,6 +115,18 @@ def _resume(request, runtime):
         raise _invalid()
     runtime.resume_queue()
     return JsonResponse(runtime.snapshot())
+
+
+@_endpoint
+def _executor_settings(request, runtime):
+    if not request.is_local_desktop or request.auth_plugin_id or request.auth_delegation:
+        raise AgentRequestError(AgentError(code="AUTH_REQUIRED", message="Desktop settings are required"))
+    if request.method == "GET":
+        return JsonResponse(runtime.executor_options())
+    if request.body == {"refresh": True}:
+        return JsonResponse(runtime.executor_options(refresh=True))
+    payload = _ExecutorSettings.model_validate(request.body)
+    return JsonResponse(runtime.executor_options(payload=payload))
 
 
 @_endpoint
@@ -302,6 +320,7 @@ AGENT_ROUTES = tuple(
     )
     for methods, path, handler, name in (
         (("GET",), "/runtime", _status, "runtime"),
+        (("GET", "POST"), "/executor-settings", _executor_settings, "executor_settings"),
         (("POST",), "/runtime/start", _start, "start"),
         (("POST",), "/runtime/stop", _stop, "stop"),
         (("POST",), "/queue/resume", _resume, "resume"),

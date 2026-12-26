@@ -11,10 +11,10 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from core.agent.external_agents import PLAN_TOOL as WORK_PLAN_TOOL
 from sdk.agent import AgentHostToolCall, AgentHostToolResult, AgentTask
 from application.agent.execute_host_tool import AgentHostTool
 
-WORK_PLAN_TOOL = "shinsekai.plan"
 MAX_STEPS = 12
 
 

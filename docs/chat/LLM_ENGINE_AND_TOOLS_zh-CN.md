@@ -102,7 +102,7 @@ flowchart TD
 
 | 分组 | 工具模块与函数 | 跨层解耦机制 |
 | --- | --- | --- |
-| `default` | `tool_search.py`（`search_tools`、`list_tool_groups`）、`chat_ui_tools.py`（`set_user_display_name`、`set_do_not_disturb`）、`reminder_tools.py`（`manage_reminders`）、动态注册的 `agent_tools.py`（`request_agent`、`cancel_agent_task`、`answer_agent_question`） | 经 `sdk/host/llm_runtime.py:get_llm_host_runtime()` 调用 `application/runtime/context.py` 注入实现；委托工具由 `AgentDelegationSessionCapability` 注入 `AgentRequester`。 |
+| `default` | `tool_search.py`（`search_tools`、`list_tool_groups`）、`chat_ui_tools.py`（`set_user_display_name`、`set_do_not_disturb`）、`reminder_tools.py`（`manage_reminders`）、动态注册的 `agent_tools.py`（`request_agent`、`cancel_agent_task`、`answer_agent_question`）与 `drawing_tools.py`（`draw_picture`，聊天能出图时才有） | 经 `sdk/host/llm_runtime.py:get_llm_host_runtime()` 调用 `application/runtime/context.py` 注入实现；委托工具由 `AgentDelegationSessionCapability` 注入 `AgentRequester`，画图工具由 `DrawingSessionCapability` 注入出图回调。 |
 | `character` | `character_tools.py`（`get_character_info`、`get_available_character_name_list`） | 读取 `build_app_stores()` 绑定的 `CharacterCatalogPort`。 |
 | `memory` | `memory_tools.py`（`memory_search`、`memory_remember`、`memory_forget`） | 懒导入 `ai/memory/`（移动端返回不可用）。 |
 | `file` / `file_manage`（隐藏） | `file_tools.py`（5 个只读 + 8 个隐藏写操作） | 仅薄包装委派 `core/media/file_operations.py`；聊天侧 `check_chat_tool_permission` 显式拒绝 `file_manage`。 |

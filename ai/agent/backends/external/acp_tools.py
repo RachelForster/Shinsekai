@@ -256,17 +256,12 @@ class AcpTools:
             if choice is not None:
                 return {"outcome": {"outcome": "selected", "optionId": choice}}
             return _rejected(options)
-        allowed: list[tuple[str, str, dict, AgentNativeToolVerdict]] = []
-        for tool_name, arguments in planned:
-            gate_id = self._gate_id(call_id)
-            verdict = await self.gate.check(gate_id, tool_name, arguments)
-            if not verdict.allow:
-                break
-            allowed.append((gate_id, tool_name, arguments, verdict))
-        choice = pick_option(options, "allow_once") if planned and len(allowed) == len(planned) else None
+        choice = pick_option(options, "allow_once") if planned else None
         if choice is None:
-            for gate_id, *_ in allowed:
-                await self.gate.settle(gate_id, is_error=True)  # Allowed, but the call is refused.
+            return _rejected(options)
+        checks = [(self._gate_id(call_id), tool, args) for tool, args in planned]
+        allowed, refused = await self.gate.check_batch(call_id, checks)
+        if refused:
             return _rejected(options)
         for gate_id, tool_name, arguments, verdict in allowed:
             self.open.setdefault(call_id, []).append(gate_id)
@@ -290,7 +285,9 @@ class AcpTools:
         if not isinstance(raw, str) or not raw:
             raise Refused("A file path is required", INVALID_PARAMS)
         gate_id = GateBridge.call_id()
-        verdict = await self.gate.check(gate_id, "read", {"path": raw})
+        verdict = await self.gate.check(
+            gate_id, "read", {"path": raw}, operation_id=str(params.get("toolCallId") or "")
+        )
         if not verdict.allow:
             raise Refused(f"Shinsekai did not allow reading this file: {verdict.reason or 'not allowed'}")
         body = read_bytes(self._target(verdict, raw), FILE_LIMIT)
@@ -322,7 +319,10 @@ class AcpTools:
                 calls.remove(gate_id)
         else:
             gate_id = GateBridge.call_id()
-            verdict = await self.gate.check(gate_id, "write", {"path": raw, "content": content})
+            verdict = await self.gate.check(
+                gate_id, "write", {"path": raw, "content": content},
+                operation_id=str(params.get("toolCallId") or ""),
+            )
             if not verdict.allow:
                 raise Refused(f"Shinsekai did not allow writing this file: {verdict.reason or 'not allowed'}")
             target = self._target(verdict, raw)

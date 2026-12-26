@@ -62,7 +62,14 @@ def _refusal(reason: str) -> PromptSpec[TemplateContext, TemplateContext]:
 
 
 AGENT_REFUSED_SPECS: Mapping[str, PromptSpec[TemplateContext, TemplateContext]] = {
-    reason: _refusal(reason) for reason in ("configuration_changed", "queue_paused")
+    "configuration_changed": _refusal("configuration_changed"),
+    "queue_paused": _refusal("queue_paused"),
+    "project_unavailable": _refusal("project_unavailable"),
+    "continuation_unavailable": _refusal("continuation_unavailable"),
+    "executor_capability": _refusal("executor_capability"),
+    "executor_disabled": _refusal("executor_unavailable"),
+    "executor_unavailable": _refusal("executor_unavailable"),
+    "executor_unknown": _refusal("executor_unknown"),
 }
 """What to tell the user when the assistant refused a job, by the refusal's reason."""
 AGENT_REFUSED_OTHER_SPEC = _refusal("other")
