@@ -1,4 +1,4 @@
-"""Fast-path reflex policy: sprite rotation, cooldowns, mood gating, and ambient bubbles."""
+"""Fast-path reflex policy: sprite rotation, cooldowns, mood gating, and repeated lines."""
 
 from __future__ import annotations
 
@@ -6,25 +6,16 @@ from collections import deque
 from collections.abc import Mapping
 from dataclasses import replace
 from difflib import SequenceMatcher
-import re
 
 from application.perception.expressions import canonical_expression
 from core.perception.cache import is_ambient_reaction_bark
 from core.perception.models import PerceptionConfig, PerceptionDigestResult, ReflexDecision
 
 _LEADING_INTERJECTIONS = "哇咦诶哎欸啊哦嗯唔"
-_LEADING_SCENE_PREFIX_RE = re.compile(
-    r"^(?:当前|右侧|右边)?(?:的)?(?:画面|镜头|场景)(?:中|里)?(?:显示|看见|为|是|切换到|转到)?[：:\s]*"
-)
-_AMBIENT_WRAPPER_RE = re.compile(r"^[（(](?:正在读[：:\s]*|看着)(.*?)(?:……|…|\.{2,})?[）)]$")
 
 
 def comparison_text(value: str) -> str:
-    raw = str(value or "").strip()
-    ambient_match = _AMBIENT_WRAPPER_RE.match(raw)
-    if ambient_match is not None:
-        raw = ambient_match.group(1)
-    return "".join(char.casefold() for char in raw if char.isalnum())
+    return "".join(char.casefold() for char in str(value or "") if char.isalnum())
 
 
 def similar_bark(left: str, right: str) -> bool:
@@ -38,35 +29,11 @@ def similar_bark(left: str, right: str) -> bool:
     )
 
 
-def short_visual_focus(digest: str) -> str:
-    cleaned = _LEADING_SCENE_PREFIX_RE.sub("", str(digest or "").strip())
-    clause = re.split(r"[，,。；;！？!?\n]", cleaned, maxsplit=1)[0].strip()
-    return clause[:14].rstrip() if len(clause) >= 2 else ""
-
-
-def short_reading_focus(screen_text: str) -> str:
-    first_line = next(
-        (line.strip() for line in str(screen_text or "").splitlines() if line.strip()),
-        "",
-    )
-    cleaned = first_line.strip(" \"'“”‘’「」『』").rstrip("。，,；;：:")
-    if len(cleaned) < 2:
-        return ""
-    if len(cleaned) > 16:
-        return cleaned[:15].rstrip() + "…"
-    return cleaned
-
-
-def observation_bark(result: PerceptionDigestResult, *, fresh_screen_text: str) -> str:
-    reading = short_reading_focus(fresh_screen_text or result.ocr_text)
-    if reading:
-        return f"（正在读：{reading}）"
-    visual = short_visual_focus(result.digest)
-    return f"（看着{visual}……）" if visual else ""
-
-
 class ReflexPolicy:
-    """Stateful cooldown, deduplication, sprite-rotation, and Option B ambient bubble policy."""
+    """Stateful cooldown, deduplication and sprite-rotation policy.
+
+    A bubble always holds a line the character came up with; without one nothing is shown.
+    """
 
     def __init__(self) -> None:
         self.last_bark_monotonic: float = 0.0
@@ -90,13 +57,11 @@ class ReflexPolicy:
         max_age_sec: float = 35.0,
         limit: int = 2,
     ) -> list[str]:
-        """Return recent non-ambient barks so the VLM prompt can naturally vary phrasing."""
+        """Return recent barks so the prompt can ask for different phrasing."""
         items = [
             text
             for shown_at, speaker, text in self.recent_barks
-            if speaker == character_name
-            and (now - shown_at) < max_age_sec
-            and not is_ambient_reaction_bark(text)
+            if speaker == character_name and (now - shown_at) < max_age_sec
         ]
         return items[-max(1, int(limit)) :]
 
@@ -109,17 +74,9 @@ class ReflexPolicy:
         *,
         live_screen: bool,
         screen_text: str,
-        screen_text_changed: bool,
-        config: PerceptionConfig,
-        now: float,
-        reflex_cooldown_sec: float | None = None,
-        ambient_cooldown_sec: float | None = None,
-        allow_ambient: bool = True,
     ) -> ReflexDecision:
-        """Apply subtitle-echo check, `unclear` mood silence, and Option B ambient bubbles."""
+        """Drop a bark that echoes a subtitle or guesses at an `unclear` picture."""
         reflex = result.reflex
-        eff_reflex_cd = config.reflex_cooldown_sec if reflex_cooldown_sec is None else reflex_cooldown_sec
-        eff_ambient_cd = eff_reflex_cd if ambient_cooldown_sec is None else ambient_cooldown_sec
 
         if live_screen and reflex.bark:
             spoken = comparison_text(reflex.bark)
@@ -129,28 +86,6 @@ class ReflexPolicy:
 
         if result.mood == "unclear" and reflex.bark:
             reflex = replace(reflex, bark="")
-
-        if (
-            live_screen
-            and config.reflex_enabled
-            and allow_ambient
-            and not reflex.bark
-            and self.is_bark_cooldown_open(now=now, cooldown_sec=eff_ambient_cd)
-        ):
-            fresh_text = screen_text if screen_text_changed else result.ocr_text
-            reading_focus = short_reading_focus(fresh_text)
-            if result.mood == "sad" and (
-                result.salience >= 0.45 or screen_text_changed or reflex.act
-            ):
-                reflex = replace(reflex, act=True, bark="……")
-            elif reading_focus:
-                reflex = replace(reflex, act=True, bark=f"（正在读：{reading_focus}）")
-            elif result.mood == "serious" and (result.salience >= 0.45 or reflex.act):
-                reflex = replace(reflex, act=True, bark="……")
-            elif result.visual_change == "cut" and result.digest:
-                focus = short_visual_focus(result.digest)
-                if focus:
-                    reflex = replace(reflex, act=True, bark=f"（看着{focus}……）")
 
         return reflex
 
@@ -164,11 +99,8 @@ class ReflexPolicy:
         config: PerceptionConfig,
         sprite_choices: Mapping[int, str] | None = None,
         allowed_indices: set[int] | frozenset[int] | None = None,
-        fallback_bark: str = "",
         now: float,
         reflex_cooldown_sec: float | None = None,
-        ambient_cooldown_sec: float | None = None,
-        allow_ambient: bool = True,
     ) -> ReflexDecision | None:
         """Resolve final `(sprite, bark)` under cooldown and similarity deduplication."""
         expression = canonical_expression(reflex.expression)
@@ -206,23 +138,9 @@ class ReflexPolicy:
             sprite_idx = None
 
         bark = reflex.bark.strip()
-        repeated = self._is_repeated_bark(bark, character_name, now)
-        if sprite_idx is not None and (repeated or not comparison_text(bark)):
-            if not fallback_bark:
-                sprite_idx = None
-            else:
-                bark = fallback_bark
-                repeated = self._is_repeated_bark(bark, character_name, now)
-
-        if not bark or repeated:
+        if is_ambient_reaction_bark(bark) or self._is_repeated_bark(bark, character_name):
             return None
-
-        ambient = is_ambient_reaction_bark(bark)
-        if ambient and not allow_ambient:
-            return None
-        eff_reflex_cd = config.reflex_cooldown_sec if reflex_cooldown_sec is None else reflex_cooldown_sec
-        eff_ambient_cd = eff_reflex_cd if ambient_cooldown_sec is None else ambient_cooldown_sec
-        required_cd = eff_ambient_cd if ambient else eff_reflex_cd
+        required_cd = config.reflex_cooldown_sec if reflex_cooldown_sec is None else reflex_cooldown_sec
         if not self.is_bark_cooldown_open(now=now, cooldown_sec=required_cd):
             return None
 
@@ -236,12 +154,9 @@ class ReflexPolicy:
 
         return replace(reflex, sprite=sprite_idx, bark=bark)
 
-    def _is_repeated_bark(self, bark: str, character_name: str, now: float) -> bool:
+    def _is_repeated_bark(self, bark: str, character_name: str) -> bool:
         key = comparison_text(bark)
         return any(
-            speaker == character_name and (
-                (bark == text == "……" and now - shown_at < 30.0)
-                or (key and now - shown_at < 45.0 and similar_bark(key, comparison_text(text)))
-            )
-            for shown_at, speaker, text in self.recent_barks
+            speaker == character_name and similar_bark(key, comparison_text(text))
+            for _shown_at, speaker, text in self.recent_barks
         )

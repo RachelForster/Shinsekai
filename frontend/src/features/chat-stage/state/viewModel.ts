@@ -120,6 +120,7 @@ export function buildChatStageViewModel(state: ChatStageState, t?: TranslateFn):
     statusText: state.replay ? "replaying" : state.status,
     tokenUsageText,
     toolConfirmation: state.toolConfirmation,
+    watchingNotice: state.perception?.serviceUnreachable ? t?.("chat.perception.notWatching") : undefined,
     transportMode: state.transportMode,
     transportState: state.transportState,
     userDisplayName: normalizedUserDisplayName(state.userDisplayName),
