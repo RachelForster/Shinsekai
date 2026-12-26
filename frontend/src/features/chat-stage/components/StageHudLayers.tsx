@@ -206,7 +206,7 @@ export function TokenUsageLayer({ hidden, text, onClose }: { hidden: boolean; te
           ×
         </button>
       ) : null}
-      <UsageCostPanel />
+      <UsageCostPanel currentChat initialRange="all" />
     </section>
   );
 }

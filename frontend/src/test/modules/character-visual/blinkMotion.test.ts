@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { BlinkMotion } from "../../../modules/character-visual/adapters/mmd/blink";
+import { BlinkMotion, blinkClosure } from "../../../modules/character-visual/blinkMotion";
 
 function peaks(values: number[]) {
   return values.filter((value, i) => value >= 0.95 && (i === 0 || values[i - 1] < 0.95)).length;
 }
 
-describe("MMD varied and contextual blinking", () => {
+describe("shared varied and contextual blinking", () => {
+  it("drives a smooth automatic blink envelope", () => {
+    expect([-10, 0, 50, 100, 150, 225, 300, 350].map(blinkClosure)).toEqual([0, 0, 0.5, 1, 1, 0.5, 0, 0]);
+  });
+
   it("retains spontaneous blinks with open pauses and a bounded, smooth envelope", () => {
     const blink = new BlinkMotion(() => 0.8);
     const values = Array.from({ length: 600 }, (_, i) => blink.sample(i * 20));

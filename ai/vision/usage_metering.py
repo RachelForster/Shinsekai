@@ -34,7 +34,7 @@ def report_vision_usage(adapter: Any, response: Any) -> None:
         usage = getattr(response, "usage", None)
         if usage is None and isinstance(response, dict):
             usage = response.get("usage")
-        counts = usage_counts(usage)
+        counts = usage_counts(usage, base_host=host)
         if counts is None:
             return
         spec = get_vision_provider_spec(provider)

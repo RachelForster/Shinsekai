@@ -92,6 +92,108 @@ describe("Agent persisted events", () => {
     expect(finished.expiredInput).toBeNull();
   });
 
+  it("keeps the latest step list and leaves plan calls out of the tools and activities", () => {
+    const event = { taskId: "task", schemaVersion: 1, timestamp: "2026-12-18T00:00:00Z" };
+    const started = (eventSeq: number, name: string, argumentsValue: unknown) => ({
+      ...event,
+      eventSeq,
+      type: "tool.started",
+      payload: { call: { callId: `call-${eventSeq}`, name, arguments: argumentsValue } },
+    });
+    const completed = (eventSeq: number, callId: string, ok = true) => ({
+      ...event,
+      eventSeq,
+      type: "tool.completed",
+      payload: { result: { callId, ok } },
+    });
+    const first = mergeAgentEvents(emptyTranscript("task"), {
+      taskId: "task",
+      nextSeq: 2,
+      events: [
+        started(1, "shinsekai.plan", {
+          steps: [
+            { title: "Read the log", status: "in_progress" },
+            { title: "Report", status: "pending" },
+          ],
+        }),
+        completed(2, "call-1"),
+      ],
+    });
+    expect(first.plan).toEqual([
+      { title: "Read the log", status: "in_progress" },
+      { title: "Report", status: "pending" },
+    ]);
+    const steps = [
+      { title: "Read the log", status: "completed" },
+      { title: "Fix the setting", status: "in_progress" },
+      { title: "Report", status: "pending" },
+    ];
+    const second = mergeAgentEvents(first, {
+      taskId: "task",
+      nextSeq: 7,
+      events: [
+        started(3, "shinsekai.bridge.read", { operation: "characters.get", params: { name: "Alice" } }),
+        started(4, "shinsekai.plan", { steps }),
+        completed(5, "call-4"),
+        // The host refuses an empty list, so the one it accepted stays.
+        started(6, "shinsekai.plan", { steps: [] }),
+        completed(7, "call-6", false),
+      ],
+    });
+    expect(second.plan).toEqual(steps);
+    expect(second.tools.map((tool) => tool.name)).toEqual(["shinsekai.bridge.read"]);
+    expect(second.activities.map((activity) => activity.name)).toEqual(["characters.get"]);
+    expect(second.timeline).toEqual([{ kind: "activity", id: "host:call-3" }]);
+    expect(first.plan).toHaveLength(2);
+  });
+
+  it("joins the thinking of one message and keeps everything in the order it happened", () => {
+    const event = { taskId: "task", schemaVersion: 1, timestamp: "2026-12-18T00:00:00Z" };
+    const delta = (eventSeq: number, type: "thinking.delta" | "message.delta", messageId: string, text: string) => ({
+      ...event,
+      eventSeq,
+      type,
+      payload: { messageId, delta: text },
+    });
+    const read = {
+      ...event,
+      eventSeq: 4,
+      type: "activity.updated",
+      payload: { activityId: "read-1", kind: "tool", name: "read", status: "running", target: "a.log" },
+    };
+    const events = [
+      delta(1, "thinking.delta", "m1", "Look at "),
+      delta(2, "thinking.delta", "m1", "the log."),
+      delta(3, "message.delta", "m1", "Reading it."),
+      read,
+      delta(5, "thinking.delta", "m2", "The port "),
+    ];
+    const first = mergeAgentEvents(emptyTranscript("task"), { taskId: "task", nextSeq: 5, events });
+    expect(mergeAgentEvents(first, { taskId: "task", nextSeq: 5, events })).toEqual(first);
+    // The next page overlaps the one before it.
+    const second = mergeAgentEvents(first, {
+      taskId: "task",
+      nextSeq: 7,
+      events: [
+        ...events.slice(3),
+        delta(6, "thinking.delta", "m2", "is taken."),
+        delta(7, "message.delta", "m2", "Change the port."),
+      ],
+    });
+    expect(second.thinking).toEqual([
+      { id: "m1", text: "Look at the log." },
+      { id: "m2", text: "The port is taken." },
+    ]);
+    expect(second.timeline).toEqual([
+      { kind: "thinking", id: "m1" },
+      { kind: "message", id: "m1" },
+      { kind: "activity", id: "read-1" },
+      { kind: "thinking", id: "m2" },
+      { kind: "message", id: "m2" },
+    ]);
+    expect(first.thinking[1].text).toBe("The port ");
+  });
+
   it("advances past unknown events, retains cursors, and rejects another task's page", () => {
     const initial = emptyTranscript("task");
     const next = mergeAgentEvents(initial, { taskId: "task", events: [], nextSeq: 50 });

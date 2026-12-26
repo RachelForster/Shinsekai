@@ -119,6 +119,7 @@ vi.mock("../../../entities/template/repository", () => ({
   listTemplates: () => mockListTemplates(),
   saveTemplate: (input: unknown) => mockSaveTemplate(input),
   saveTemplateSession: (input: unknown) => mockSaveTemplateSession(input),
+  saveTemplateSetupDraft: async (session: unknown) => session,
   saveUserPromptPresets: (library: unknown) => mockSaveUserPromptPresets(library),
   templatesQueryKey: ["templates"],
   userPromptPresetsQueryKey: ["templates", "presets"],
@@ -1574,6 +1575,46 @@ describe("TemplateEditorPage", () => {
     expect(charDialog3.querySelector(".primary-character-dialog__grid")).not.toBeInTheDocument();
     await clickButton(within(charDialog3).getByRole("button", { name: "Confirm" }));
     expect(await screen.findByText("6 selected · all are primary")).toBeVisible();
+  });
+
+  it("carries a confirmed player into a new conversation and releases self when None is selected", async () => {
+    const self = {
+      id: "__self__",
+      is_builtin: true,
+      color: "#ff99aa",
+      name: "Robin",
+      sprites: [],
+      sprite_prefix: "__self__",
+    };
+    mockListCharacters.mockResolvedValue([self, { name: "Nanami", color: "#66ccff", sprites: [] }]);
+    mockGetTemplateSession.mockResolvedValue({ ...savedChat, playerCharacter: "" });
+    async function openNew() {
+      const page = renderPage({ createOnly: true });
+      await waitFor(() => expect(screen.getByLabelText("Template name")).toHaveValue("My saved chat"));
+      const dialog = within(await openCharactersDialog());
+      const player = dialog.getByRole("combobox", { name: "Player character" });
+      return { page, dialog, player };
+    }
+    const first = await openNew();
+    fireEvent.click(first.player);
+    fireEvent.click(screen.getByRole("option", { name: "Robin" }));
+    await clickButton(first.dialog.getByRole("button", { name: "Confirm" }));
+    first.page.unmount();
+    const second = await openNew();
+    expect(second.player).toHaveTextContent("Robin");
+    fireEvent.click(second.player);
+    fireEvent.click(screen.getByRole("option", { name: "No player character" }));
+    expect(second.dialog.getByRole("button", { name: "Robin" })).toHaveAttribute("aria-pressed", "false");
+    await clickButton(second.dialog.getByRole("button", { name: "Confirm" }));
+    second.page.unmount();
+    mockGetTemplateSession.mockResolvedValue({
+      ...savedChat,
+      selectedCharacters: ["Nanami", "Robin"],
+      playerCharacter: "Robin",
+    });
+    const third = await openNew();
+    expect(third.player).toHaveTextContent("No player character");
+    expect(third.dialog.getByRole("button", { name: "Robin" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("allows selecting built-in self persona, uploading a player avatar, and switching player avatar sprites", async () => {

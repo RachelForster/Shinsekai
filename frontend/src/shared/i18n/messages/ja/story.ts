@@ -195,6 +195,7 @@ export const storyJaMessages: Record<StoryMessageKey, string> = {
   "template.error.generateFallback": "キャラクターと背景の選択を確認してください。",
   "template.error.launchFailed": "起動失敗",
   "template.error.saveFallback": "テンプレート内容を保存できませんでした。",
+  "template.error.setupNotRemembered": "今回の設定を記録できませんでした。次回は前の設定で開く場合があります",
   "template.field.background": "背景",
   "template.field.characters": "キャラクター",
   "template.field.content": "内容",

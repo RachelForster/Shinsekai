@@ -199,6 +199,8 @@ export const storyEnMessages: Record<StoryMessageKey, string> = {
   "template.error.generateFallback": "Check the selected characters and background.",
   "template.error.launchFailed": "Launch failed",
   "template.error.saveFallback": "Template content was not saved.",
+  "template.error.setupNotRemembered":
+    "These settings could not be remembered; the previous ones may come back next time",
   "template.field.background": "Background",
   "template.field.characters": "Characters",
   "template.field.content": "Content",

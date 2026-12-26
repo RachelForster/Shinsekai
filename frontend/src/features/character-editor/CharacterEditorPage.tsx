@@ -1,8 +1,9 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { useI18n } from "../../shared/i18n";
 import { usePluginPageSectionDescriptors } from "../../shared/plugin/PluginPageSections";
 import { AlertDialog, PageSectionHost, PageSectionNav, useVisibleSectionNavItems } from "../../shared/ui";
+import { CharacterBatchManageDialog } from "./CharacterBatchManageDialog";
 import { CharacterImportGuideBanner } from "./CharacterImportGuideBanner";
 import { CharacterPageHeader } from "./CharacterPageHeader";
 import { CharacterRenameTextDialog } from "./CharacterRenameTextDialog";
@@ -17,6 +18,7 @@ export { mergeSprites } from "./characterContext";
 export function CharacterEditorPage() {
   const { t } = useI18n();
   const ctx = useCharacterPageController();
+  const [batchManageOpen, setBatchManageOpen] = useState(false);
   const entityId = ctx.isCreating ? undefined : ctx.currentCharacterName || undefined;
   const pluginSections = usePluginPageSectionDescriptors<CharacterPageContext, CharacterSectionSlot>(
     { entityId, entityType: "character", page: "character" },
@@ -49,6 +51,7 @@ export function CharacterEditorPage() {
         canCancelCreate={ctx.isCreating && ctx.data.length > 0}
         characters={ctx.data}
         exportPending={ctx.exportPending}
+        identityPending={ctx.identityPending}
         importPending={ctx.importPending}
         isCreating={ctx.isCreating}
         isLoading={ctx.isLoading}
@@ -56,6 +59,9 @@ export function CharacterEditorPage() {
         onCreate={ctx.startCreatingCharacter}
         onExport={ctx.exportCurrentCharacter}
         onImport={ctx.importCharacters}
+        onOpenBatchManage={
+          ctx.batchDeleteCharacters && ctx.batchExportCharacters ? () => setBatchManageOpen(true) : undefined
+        }
         onRetryAutoSave={ctx.autoSaveRetry}
         onSave={ctx.saveDraft}
         onSelectCharacter={ctx.selectExistingCharacter}
@@ -88,6 +94,18 @@ export function CharacterEditorPage() {
         title={t("character.delete.confirmTitle")}
       />
 
+      <AlertDialog
+        body={t("character.selfPersona.resetBody")}
+        cancelLabel={t("common.cancel")}
+        closeLabel={t("common.close")}
+        confirmLabel={t("character.selfPersona.reset")}
+        onCancel={ctx.selfPersonaReset.cancel}
+        onConfirm={ctx.selfPersonaReset.confirm}
+        open={ctx.selfPersonaReset.open}
+        pending={ctx.selfPersonaReset.pending}
+        title={t("character.selfPersona.resetTitle")}
+      />
+
       <CharacterRenameTextDialog
         onCancel={ctx.cancelPendingRenameText}
         onKeepOriginalText={ctx.confirmRenameKeepText}
@@ -95,6 +113,17 @@ export function CharacterEditorPage() {
         pending={ctx.identityPending}
         preview={ctx.pendingRenameText}
       />
+
+      {ctx.batchDeleteCharacters && ctx.batchExportCharacters ? (
+        <CharacterBatchManageDialog
+          characters={ctx.data}
+          deletePending={ctx.identityPending || ctx.savePending}
+          onBatchDelete={ctx.batchDeleteCharacters}
+          onBatchExport={ctx.batchExportCharacters}
+          onClose={() => setBatchManageOpen(false)}
+          open={batchManageOpen}
+        />
+      ) : null}
     </div>
   );
 }

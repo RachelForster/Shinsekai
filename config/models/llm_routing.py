@@ -27,8 +27,8 @@ those features use the main chat model as if no secondary model listed them.
 
 To add a routable feature, add one entry to ``LLM_FEATURES`` (and its label in
 the frontend's ``llmRoutingSchema.ts``), list it under its default tier in
-``LLM_TIERS`` and run ``python -m config.models.sync``; the settings UI then offers
-it and ``config.providers.llm_features`` resolves it.
+``LLM_TIERS`` and in ``LLM_FEATURES_ADDED_LATER``, and run
+``python -m config.models.sync``; the settings UI then offers it and ``config.providers.llm_features`` resolves it.
 """
 
 from __future__ import annotations
@@ -69,6 +69,12 @@ LLM_FEATURES: tuple[LlmFeatureSpec, ...] = (
     # Task execution must answer promptly, so neither slot inherits the main chat's Flex.
     LlmFeatureSpec("agent_main", "task execution: planning and multi-step work", inherits_main_flex=False),
     LlmFeatureSpec("agent_quick", "task execution: read-only and simple edits", inherits_main_flex=False),
+    # The assistant waits for this answer before each step it may not take by itself.
+    LlmFeatureSpec(
+        "permission_check",
+        "permission check: whether an assistant step may run without asking the user",
+        inherits_main_flex=False,
+    ),
 )
 
 LLM_FEATURE_IDS: tuple[str, ...] = tuple(spec.id for spec in LLM_FEATURES)
@@ -92,10 +98,13 @@ class LlmTierSpec(NamedTuple):
 
 LLM_TIERS: tuple[LlmTierSpec, ...] = (
     LlmTierSpec("tier_save", "省", ("proactive", "memory", "compact")),
-    LlmTierSpec("tier_fast", "快", ("stage_cues", "perception", "agent_quick")),
+    LlmTierSpec("tier_fast", "快", ("stage_cues", "perception", "agent_quick", "permission_check")),
     LlmTierSpec("tier_strong", "强", ("agent_main",)),
 )
 LLM_TIER_IDS: frozenset[str] = frozenset(spec.id for spec in LLM_TIERS)
+# Features newer than some saved tiers. A saved tier cannot list them, which reads like
+# "the user moved it to the main chat model"; they join their default tier once instead.
+LLM_FEATURES_ADDED_LATER: tuple[str, ...] = ("permission_check",)
 
 _FLEX = "Flex 节能：在支持的服务商上使用 service_tier=flex（更便宜、更慢），不支持时自动忽略"
 _FALLBACK = "Flex 容量不足且多次重试仍失败时，允许按原价（标准档位）发送一次；默认关闭，关闭时直接报错"
@@ -125,6 +134,11 @@ class LlmRoutingSettings(BaseModel):
         description="副模型列表：每个副模型填写一次，并勾选它负责的功能；未被勾选的功能使用主对话模型",
     )
 
+    llm_placed_features: DefaultIfNone[list[str]] = Field(
+        default_factory=list,
+        description="后来新增、已经归入默认档位的功能 id；之后由用户自己安排",
+    )
+
     @model_validator(mode="after")
     def _one_secondary_model_per_feature(self) -> "LlmRoutingSettings":
         """Keep each known feature on the first model that lists it; drop unknown and repeated ids."""
@@ -137,7 +151,19 @@ class LlmRoutingSettings(BaseModel):
                     kept.append(feature)
             if kept != model.features:
                 model.features = kept
+        for feature in LLM_FEATURES_ADDED_LATER:
+            if feature not in self.llm_placed_features:
+                if feature not in taken:
+                    self._join_default_tier(feature)
+                self.llm_placed_features = [*self.llm_placed_features, feature]
         return self
+
+    def _join_default_tier(self, feature: str) -> None:
+        home = next((tier.id for tier in LLM_TIERS if feature in tier.features), None)
+        for model in self.llm_secondary_models:
+            if model.id == home:
+                model.features = [*model.features, feature]
+                return
 
 
 def _is_unset_tier(model: LlmSecondaryModel) -> bool:
@@ -160,6 +186,7 @@ def secondary_model_for(api_config: object, feature: str) -> LlmSecondaryModel |
 
 __all__ = [
     "LLM_FEATURES",
+    "LLM_FEATURES_ADDED_LATER",
     "LLM_FEATURE_IDS",
     "LLM_FEATURES_WITHOUT_MAIN_FLEX",
     "LLM_TIERS",

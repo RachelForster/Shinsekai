@@ -3,6 +3,8 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { TaskCardLayer } from "../../../../features/chat-stage/task-cards/TaskCardLayer";
+import { useAgentWorkWindow } from "../../../../features/chat-stage/hooks/useAgentWorkWindow";
+import { IDLE_POLL_MS } from "../../../../features/chat-stage/task-cards/useChatTaskCards";
 import { I18nProvider } from "../../../../shared/i18n";
 import { createAgentPreviewPlatform } from "../../../../shared/platform/agentPreviewPlatform";
 import type { AgentEvent, AgentOrigin, AgentTask } from "../../../../shared/platform/agentTypes";
@@ -43,6 +45,7 @@ let api: {
   listChatTasks: Mock;
   readEvents: Mock;
   respondInput: Mock;
+  runtime: Mock;
 };
 let history: Record<string, AgentEvent[]>;
 
@@ -57,14 +60,18 @@ function events(taskId: string, ...items: Array<[string, Record<string, unknown>
   }));
 }
 
-function renderLayer() {
+function renderLayer(phoneLayout = false) {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}>
       <I18nProvider language="en">
-        <TaskCardLayer />
+        <TaskCardLayer phoneLayout={phoneLayout} />
       </I18nProvider>
     </QueryClientProvider>,
   );
+}
+
+function StageWithWindow() {
+  return <TaskCardLayer work={useAgentWorkWindow()} />;
 }
 
 const confirmation = {
@@ -87,6 +94,7 @@ beforeEach(() => {
       return { taskId, events: all.filter((event) => event.eventSeq > afterSeq), nextSeq: all.length };
     }),
     respondInput: vi.fn(async () => task("t1")),
+    runtime: vi.fn(async () => ({ state: "ready", approvalLevel: "manual" })),
   };
   mocks.getPlatform.mockReturnValue({ agent: api });
 });
@@ -141,10 +149,13 @@ describe("stage task cards", () => {
     events("t1", ["input.requested", confirmation]);
     api.listChatTasks.mockResolvedValue({ scope, tasks: [task("t1", { status: "waiting_input" })] });
     renderLayer();
-    const card = await screen.findByRole("article");
-    expect(await within(card).findByText(/changes app data/)).toHaveTextContent("character.name=Mika");
-    expect(within(card).getByRole("button", { name: "Decline" })).toBeEnabled();
-    fireEvent.click(within(card).getByRole("button", { name: "Confirm" }));
+    const box = await screen.findByRole("region", { name: /changes app data/ });
+    expect(box).toHaveTextContent("character.name=Mika");
+    expect(within(screen.getByRole("article")).queryByRole("button", { name: "Confirm" })).not.toBeInTheDocument();
+    // A key pressed for the chat must not approve anything.
+    expect(box).not.toContainElement(document.activeElement as HTMLElement);
+    expect(within(box).getByRole("button", { name: "Decline" })).toBeEnabled();
+    fireEvent.click(within(box).getByRole("button", { name: "Confirm" }));
     await waitFor(() =>
       expect(api.respondInput).toHaveBeenCalledWith("t1", { inputRequestId: "confirm-1", value: true }),
     );
@@ -158,7 +169,7 @@ describe("stage task cards", () => {
     ]);
     api.listChatTasks.mockResolvedValue({ scope, tasks: [task("t1", { status: "waiting_input" })] });
     renderLayer();
-    expect(await screen.findByText("Which folder?")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Which folder?" })).toBeInTheDocument();
     fireEvent.change(screen.getByRole("textbox", { name: "Which folder?" }), { target: { value: "Downloads" } });
     fireEvent.click(screen.getByRole("button", { name: "Reply" }));
     await waitFor(() =>
@@ -253,12 +264,83 @@ describe("stage task cards", () => {
     expect(screen.getByRole("button", { name: "Show task cards" })).toHaveTextContent("Tasks 1");
   });
 
-  it("cannot fold away a question that waits for an answer", async () => {
+  it("keeps a question in sight when the cards are folded away", async () => {
     events("t1", ["input.requested", confirmation]);
     api.listChatTasks.mockResolvedValue({ scope, tasks: [task("t1", { status: "waiting_input" })] });
     renderLayer();
     expect(await screen.findByRole("button", { name: "Confirm" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Collapse task cards" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Collapse task cards" }));
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeEnabled();
+  });
+
+  it("puts a question aside without answering it and brings it back from the card", async () => {
+    events("t1", ["input.requested", confirmation]);
+    api.listChatTasks.mockResolvedValue({ scope, tasks: [task("t1", { status: "waiting_input" })] });
+    renderLayer();
+    fireEvent.click(await screen.findByRole("button", { name: "Put aside for now" }));
+    expect(screen.queryByRole("button", { name: "Confirm" })).not.toBeInTheDocument();
+    expect(api.respondInput).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole("article")).getByRole("button", { name: "Answer" }));
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeEnabled();
+  });
+
+  it("asks one question at a time, the options as choices", async () => {
+    const options = [
+      { label: "By day", value: "day" },
+      { label: "By month", value: "month" },
+    ];
+    events("t1", ["input.requested", confirmation]);
+    events("t2", ["input.requested", { inputRequestId: "ask-2", kind: "question", question: "How?", options }]);
+    api.listChatTasks.mockResolvedValue({
+      scope,
+      tasks: [task("t1", { status: "waiting_input" }), task("t2", { status: "waiting_input" })],
+    });
+    renderLayer();
+    expect(await screen.findByText("1 more after this")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Put aside for now" }));
+    fireEvent.click(within(screen.getByRole("region", { name: "How?" })).getByRole("button", { name: "By month" }));
+    await waitFor(() =>
+      expect(api.respondInput).toHaveBeenCalledWith("t2", { inputRequestId: "ask-2", value: "month" }),
+    );
+  });
+
+  it("opens the work window for a new task and gives the cards back when it is closed", async () => {
+    const steps = [
+      { title: "Find the log", status: "completed" },
+      { title: "Read it", status: "in_progress" },
+    ];
+    events(
+      "t1",
+      ["tool.started", { call: { callId: "p1", name: "shinsekai.plan", arguments: { steps } } }],
+      ["thinking.delta", { messageId: "m1", delta: "The log comes first." }],
+      ["input.requested", confirmation],
+    );
+    api.listChatTasks.mockResolvedValue({ scope, tasks: [task("t1", { status: "waiting_input" })] });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <I18nProvider language="en">
+          <StageWithWindow />
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+    const close = await screen.findByRole("button", { name: "Close the assistant's work window" });
+    expect(screen.getByText("The log comes first.")).toBeInTheDocument();
+    expect(screen.getByText("Read it")).toBeInTheDocument();
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeEnabled();
+    fireEvent.click(close);
+    expect(screen.getByRole("article")).toBeInTheDocument();
+    expect(screen.queryByText("The log comes first.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeEnabled();
+  });
+
+  it("shows only the question on the small phone stage", async () => {
+    events("t1", ["input.requested", confirmation]);
+    api.listChatTasks.mockResolvedValue({ scope, tasks: [task("t1", { status: "waiting_input" })] });
+    renderLayer(true);
+    expect(await screen.findByRole("button", { name: "Confirm" })).toBeEnabled();
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
   });
 
   it("keeps a closed card closed when the stage is opened again", async () => {
@@ -290,9 +372,9 @@ describe("stage task cards", () => {
     const idle = renderLayer();
     await flush(0);
     expect(api.listChatTasks).toHaveBeenCalledTimes(1);
-    await flush(5000);
+    await flush(IDLE_POLL_MS - 500);
     expect(api.listChatTasks).toHaveBeenCalledTimes(1);
-    await flush(5000);
+    await flush(500);
     expect(api.listChatTasks).toHaveBeenCalledTimes(2);
     idle.unmount();
 

@@ -38,6 +38,7 @@ export function PlayerCharacterFields({
   disabled = false,
 }: {
   characters: Character[];
+  /** Who AI takes the user for when nobody is chosen. Omit where that text is not used. */
   selected: string;
   onSelect: (name: string) => void;
   readSpeech: boolean;
@@ -150,6 +151,8 @@ export function PlayerCharacterFields({
             ))}
           </Select>
         </label>
+
+        {!character && <p className="player-character-fields__hint">{t("player.noneHint")}</p>}
 
         {character ? (
           <>

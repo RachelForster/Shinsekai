@@ -37,7 +37,7 @@ def _tiers(**chosen: dict) -> list[dict]:
 def test_default_tiers_hold_every_feature_exactly_once() -> None:
     assert {spec.id: (spec.name, set(spec.features)) for spec in LLM_TIERS} == {
         "tier_save": ("省", {"proactive", "memory", "compact"}),
-        "tier_fast": ("快", {"stage_cues", "perception", "agent_quick"}),
+        "tier_fast": ("快", {"stage_cues", "perception", "agent_quick", "permission_check"}),
         "tier_strong": ("强", {"agent_main"}),
     }
     assert sorted(feature for spec in LLM_TIERS for feature in spec.features) == sorted(LLM_FEATURE_IDS)
@@ -48,7 +48,7 @@ def test_a_tier_serves_its_features_with_its_own_model() -> None:
 
     for feature in LLM_FEATURE_IDS:
         kwargs = resolve_feature_llm_factory_kwargs(config, feature)
-        expected = "gpt-5-nano" if feature in ("stage_cues", "perception", "agent_quick") else "deepseek-chat"
+        expected = "gpt-5-nano" if feature in LLM_TIERS[1].features else "deepseek-chat"
         assert kwargs["model"] == expected, feature
 
 
@@ -85,3 +85,14 @@ def test_a_model_from_before_the_tiers_can_still_turn_flex_off_for_its_features(
 
     assert "service_tier" not in resolve_feature_llm_factory_kwargs(config, "memory")
     assert resolve_feature_llm_factory_kwargs(config, "compact")["service_tier"] == "flex"
+
+
+def test_the_permission_check_joins_a_saved_fast_tier_once() -> None:
+    """Tiers saved before it existed get it; moving it to the main model afterwards stays."""
+    fast = {"id": "tier_fast", "name": "快", "provider": "ChatGPT", "model": "gpt-5-nano", "features": ["agent_quick"]}
+    loaded = _config(llm_secondary_models=[fast])
+    assert loaded.llm_secondary_models[0].features == ["agent_quick", "permission_check"]
+
+    saved = loaded.model_dump(mode="json")
+    saved["llm_secondary_models"][0]["features"] = ["agent_quick"]
+    assert ApiConfig(**saved).llm_secondary_models[0].features == ["agent_quick"]

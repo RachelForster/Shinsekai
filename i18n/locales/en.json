@@ -172,6 +172,16 @@
       "output_success": "Generated successfully.",
       "default_label": "character"
     },
+    "avatar_preset": {
+      "neutral": "Default",
+      "happy": "Happy",
+      "angry": "Angry",
+      "sad": "Sad",
+      "relaxed": "Relaxed",
+      "surprised": "Surprised",
+      "shy": "Shy",
+      "wink": "Wink"
+    },
     "chat": {
       "start_timeout": "Chat session startup timed out.",
       "already_running": "Chat process is already running.",
@@ -413,9 +423,10 @@
     "char": {
       "prefix_taken_self": "Sprite directory \"{prefix}\" is reserved by system character \"{self_name}\"!",
       "prefix_taken_other": "Sprite directory \"{prefix}\" is already used by character \"{owner}\"!",
+      "prefix_overlaps_other": "Sprite directory \"{prefix}\" and the directory \"{other}\" of character \"{owner}\" lie inside one another. Choose another name!",
+      "prefix_holds_other": "Directory \"{prefix}\" also holds the directory \"{other}\" of character \"{owner}\". Give that character another directory first!",
       "self_rename_forbidden": "The built-in Self character cannot be renamed!",
       "rename_to_self_forbidden": "Cannot rename another character to \"自设\" (Self)!",
-      "self_prefix_locked": "The built-in persona's sprite directory is locked to \"__self__\" and cannot be changed!",
       "builtin_rename_forbidden": "Built-in character \"{name}\" cannot be renamed!",
       "duplicate_name": "Character name \"{name}\" already exists!",
       "select_to_delete": "Please select a character to delete!",
@@ -460,6 +471,7 @@
       "self_rename_validation": "Built-in Self character cannot be renamed",
       "rename_to_self_validation": "Cannot rename another character to \"自设\" (Self)",
       "self_display_name_invalid": "Invalid Self display name; please use 24 characters or fewer",
+      "deletion_locked": "This character is locked. Unlock it first.",
       "self_delete_validation": "Built-in Self character cannot be deleted",
       "builtin_delete_validation": "Built-in character \"{name}\" cannot be deleted",
       "prefix_dir_exists": "Target asset directory \"{path}\" already exists and is not empty; cannot rename directory to \"{prefix}\"",

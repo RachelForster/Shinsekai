@@ -82,6 +82,26 @@ class ToolConfirmationController:
             self._pending.pop(str(confirmation_id or "").strip(), None)
 
 
+def _saved_system_settings(manager: Any) -> Any:
+    """The settings as they are saved now: the app may change them while a chat runs."""
+    backend = getattr(manager, "active_backend", None)
+    if backend is not None:
+        try:
+            return backend.load_system_config()
+        except Exception:
+            pass
+    return getattr(getattr(manager, "config", None), "system_config", None)
+
+
+def _last_user_words(rt: Any) -> str:
+    from ai.tools.agent_tools import last_user_words
+
+    try:
+        return last_user_words(rt.llm_manager.get_messages())
+    except Exception:  # No chat yet; the step is judged by what it does.
+        return ""
+
+
 @dataclass
 class AppRuntime:
     config: Any  # ConfigManager
@@ -238,6 +258,9 @@ def is_generating() -> bool:
 class _ApplicationLLMHostRuntime:
     """Application-owned implementation of the SDK LLM host contract."""
 
+    _judge: Any = None
+    _judge_config: Any = None
+
     def notify_tool_call(self, tool_name: str) -> None:
         rt = try_get_app_runtime()
         if rt is None:
@@ -263,7 +286,7 @@ class _ApplicationLLMHostRuntime:
         if rt is None:
             return str(risk or "").casefold() != "high"
         ui = rt.ui_update_manager
-        detail = summarize_tool_arguments(args_text)
+        detail = summarize_tool_arguments(args_text, tool_name=tool_name)
 
         controller = get_tool_confirmation_controller()
         prompt = controller.create(tool_name)
@@ -330,16 +353,31 @@ class _ApplicationLLMHostRuntime:
         return prompt.confirmed is True
 
     def check_tool_permission(self, tool_name: str, args_text: str) -> str:
+        from application.agent.apply_approval_level import StepApprovals, approval_level_of
         from application.runtime.check_tool_permission import check_chat_tool_permission
 
         rt = try_get_app_runtime()
-        config = getattr(getattr(rt, "config", None), "config", None)
-        system = getattr(config, "system_config", None)
+        config = getattr(rt, "config", None)
+        system = _saved_system_settings(config)
         return check_chat_tool_permission(
             tool_name,
             args_text,
             authorized_dirs=tuple(getattr(system, "agent_authorized_dirs", None) or ()),
+            # Read anew each time: the user may turn it down while the model thinks.
+            approvals=StepApprovals(
+                lambda: approval_level_of(_saved_system_settings(config)), self._step_judge(rt)
+            ),
+            user_words=_last_user_words(rt),
         )
+
+    def _step_judge(self, rt: Any) -> Any:
+        """The fast model's check, kept while the settings object stays the same."""
+        from application.agent.judge_permission import FastModelJudge
+
+        config = getattr(rt, "config", None)
+        if self._judge is None or self._judge_config is not config:
+            self._judge, self._judge_config = FastModelJudge(config), config
+        return self._judge
 
     def post_context_token_estimate(self, estimate: dict[str, int]) -> None:
         rt = try_get_app_runtime()

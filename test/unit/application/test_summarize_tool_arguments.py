@@ -35,6 +35,13 @@ def test_a_long_brief_is_cut_to_one_short_line():
     assert line.endswith("effort=heavy")
 
 
+def test_a_hand_off_shows_only_the_job():
+    args = json.dumps({"task": "做一个五子棋网页", "effort": "heavy"}, ensure_ascii=False)
+
+    assert summarize_tool_arguments(args, tool_name="request_agent") == "做一个五子棋网页"
+    assert len(summarize_tool_arguments({"task": _BRIEF}, tool_name="request_agent")) == TOTAL_LIMIT
+
+
 def test_short_arguments_are_shown_whole():
     assert summarize_tool_arguments('{"path": "a.txt", "count": 3}') == "path=a.txt · count=3"
 
@@ -74,7 +81,7 @@ def test_the_confirm_option_carries_the_short_line(mock_app_runtime):
     results: list = []
     args = json.dumps({"task": _BRIEF, "effort": "heavy"})
     thread = threading.Thread(
-        target=lambda: results.append(_ApplicationLLMHostRuntime().confirm_risky_tool("long_job", "high", args)),
+        target=lambda: results.append(_ApplicationLLMHostRuntime().confirm_risky_tool("request_agent", "high", args)),
         daemon=True,
     )
     thread.start()
@@ -86,6 +93,6 @@ def test_the_confirm_option_carries_the_short_line(mock_app_runtime):
     get_tool_confirmation_controller().resolve(kwargs["confirmation_id"], "cancel")
     thread.join(5)
 
-    assert kwargs["detail"] == summarize_tool_arguments(args)
+    assert kwargs["detail"] == summarize_tool_arguments(args, tool_name="request_agent")
     assert len(kwargs["detail"]) <= TOTAL_LIMIT
     assert results == [False]

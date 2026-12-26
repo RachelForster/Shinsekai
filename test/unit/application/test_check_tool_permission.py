@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import json
 import os
+from types import SimpleNamespace
 
 import pytest
 
 from ai.tools.file_tools import FILE_MANAGE_TOOL_NAMES
+from application.agent.apply_approval_level import StepApprovals
 from application.runtime.check_tool_permission import check_chat_tool_permission
 from application.runtime.context import _ApplicationLLMHostRuntime
+from core.agent.permissions.tool_effects import ToolEffects
 
 
 @pytest.fixture
@@ -93,8 +96,6 @@ def test_tools_that_change_files_are_refused_and_other_tools_pass(layout):
 
 
 def test_application_host_reads_authorized_dirs_from_settings(layout, monkeypatch):
-    from types import SimpleNamespace
-
     _, allowed, _ = layout
     system = SimpleNamespace(agent_authorized_dirs=[str(allowed)])
     runtime = SimpleNamespace(config=SimpleNamespace(config=SimpleNamespace(system_config=system)))
@@ -103,4 +104,72 @@ def test_application_host_reads_authorized_dirs_from_settings(layout, monkeypatc
     args = json.dumps({"path": str(allowed / "notes.txt")})
     assert host.check_tool_permission("file_read", args) == "allow"
     monkeypatch.setattr("application.runtime.context.try_get_app_runtime", lambda: None)
-    assert host.check_tool_permission("file_read", args) == "confirm"
+    # Without settings no folder is authorized; reading still runs at every level.
+    assert host.check_tool_permission("file_read", args) == "approved"
+
+
+@pytest.mark.parametrize(("meanwhile", "expected"), [("manual", "confirm"), ("auto", "approved")])
+def test_a_level_turned_down_while_the_model_thinks_counts(monkeypatch, meanwhile, expected):
+    def saved(level):
+        return SimpleNamespace(agent_authorized_dirs=[], agent_approval_level=level)
+
+    config = SimpleNamespace(config=SimpleNamespace(system_config=saved("auto")))
+    monkeypatch.setattr(
+        "application.runtime.context.try_get_app_runtime", lambda: SimpleNamespace(config=config)
+    )
+    host = _ApplicationLLMHostRuntime()
+
+    def judge(step):
+        config.config.system_config = saved(meanwhile)  # Saving puts a new object in place.
+        return True
+
+    monkeypatch.setattr(host, "_step_judge", lambda rt: judge)
+    args = json.dumps({"pattern": "../*", "dir_path": "~"})
+    assert host.check_tool_permission("file_search", args) == expected
+
+
+def test_every_level_reads_outside_the_folders_but_not_files_with_keys(layout):
+    home, allowed, outside = layout
+    (allowed / "api.yaml").write_bytes(b"key")
+
+    for level in ("manual", "auto", "full"):
+
+        def check(tool, args):
+            return check_chat_tool_permission(
+                tool,
+                json.dumps(args),
+                authorized_dirs=[str(allowed)],
+                home=str(home),
+                approvals=StepApprovals(lambda: level),
+            )
+
+        assert check("file_read", {"path": str(outside / "secret.txt")}) == "approved"
+        assert check("file_search_content", {"dir_path": str(outside), "keyword": "x"}) == "approved"
+        assert check("file_read", {"path": str(allowed / "notes.txt")}) == "allow"
+        assert check("file_read", {"path": str(allowed / "api.yaml")}) == "deny"
+        assert check("file_read", {"path": "~/x"}) == "deny"
+        assert check("file_delete", {"path": str(allowed / "notes.txt")}) == "deny"
+
+
+def test_the_level_decides_about_tools_that_change_something():
+    tools = SimpleNamespace(
+        get_tool_effects=lambda name, args: ToolEffects.of("send", subject="mcp:mail")
+    )
+    asked = []
+
+    def check(level, allow=False):
+        judge = StepApprovals(lambda: level, lambda step: asked.append(step) or allow)
+        return check_chat_tool_permission(
+            "send_mail",
+            '{"to": "a@example.com"}',
+            authorized_dirs=(),
+            tools=tools,
+            approvals=judge,
+            user_words="发给小明",
+        )
+
+    assert (check("manual"), check("full")) == ("confirm", "approved")
+    assert asked == []
+    assert (check("auto"), check("auto", allow=True)) == ("confirm", "approved")
+    assert asked[0].user_words == "发给小明"
+    assert asked[0].details["effects"] == "send"

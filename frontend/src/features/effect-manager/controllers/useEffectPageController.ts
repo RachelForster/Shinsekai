@@ -37,6 +37,7 @@ export function useEffectPageController(): EffectPageContext {
   const deletedEffectKeysRef = useRef<Set<string>>(new Set());
   const cancelAutoSaveRef = useRef<(targetKey?: string) => Promise<void>>(() => Promise.resolve());
   const discardAutoSaveRef = useRef<(targetKey?: string) => Promise<void>>(() => Promise.resolve());
+  const restoreAutoSaveRef = useRef<(targetKey?: string) => void>(() => {});
   const previousSelectedNameRef = useRef("");
   const activeEffectKeyRef = useRef("");
 
@@ -94,7 +95,15 @@ export function useEffectPageController(): EffectPageContext {
     [queryClient],
   );
 
-  const { deleteMutation, exportMutation, identityMutation, importMutation, saveMutation } = useEffectCatalogMutations({
+  const {
+    batchDeleteEffects,
+    batchExportEffects,
+    deleteMutation,
+    exportMutation,
+    identityMutation,
+    importMutation,
+    saveMutation,
+  } = useEffectCatalogMutations({
     activeEffectKeyRef,
     cancelAutoSaveRef,
     data,
@@ -102,6 +111,7 @@ export function useEffectPageController(): EffectPageContext {
     discardAutoSaveRef,
     isCreatingRef,
     queryClient,
+    restoreAutoSaveRef,
     setDraft,
     setIsCreating,
     setNameError,
@@ -217,6 +227,7 @@ export function useEffectPageController(): EffectPageContext {
   });
   cancelAutoSaveRef.current = autoSave.cancel;
   discardAutoSaveRef.current = autoSave.discardPending;
+  restoreAutoSaveRef.current = autoSave.restore;
 
   const confirmIdentityName = useCallback(() => {
     if (!selected || identityMutation.isPending) {
@@ -414,6 +425,8 @@ export function useEffectPageController(): EffectPageContext {
     autoSaveError: autoSave.errorMessage,
     autoSavePhase: autoSave.phase,
     autoSaveRetry: autoSave.retry,
+    batchDeleteEffects,
+    batchExportEffects,
     cancelCreatingEffect,
     cancelDeleteEffect,
     cancelIdentityName,

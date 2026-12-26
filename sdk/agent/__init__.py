@@ -26,6 +26,7 @@ from sdk.agent.events import (
     AgentToolStarted,
 )
 from sdk.agent.native_tools import (
+    EXTERNAL_STEP_TOOL,
     AgentNativeToolCheck,
     AgentNativeToolGate,
     AgentNativeToolSettlement,
@@ -43,6 +44,8 @@ from sdk.agent.ports import (
 from sdk.agent.tasks import (
     AGENT_CONTEXT_RECENT_DIALOGUE,
     AGENT_CONTEXT_USER_UTTERANCE,
+    AGENT_REFUSAL_CONFIGURATION,
+    AGENT_REFUSAL_QUEUE_PAUSED,
     DELEGATION_CONTEXT_SOURCES,
     AgentArtifact,
     AgentArtifactContent,
@@ -152,6 +155,8 @@ __all__ = [
     "AgentDelegatedTask",
     "AgentDelegatedTaskPage",
     "AGENT_CONTEXT_USER_UTTERANCE",
+    "AGENT_REFUSAL_CONFIGURATION",
+    "AGENT_REFUSAL_QUEUE_PAUSED",
     "AGENT_CONTEXT_RECENT_DIALOGUE",
     "DELEGATION_CONTEXT_SOURCES",
     "AgentBackendConfig",
@@ -161,6 +166,7 @@ __all__ = [
     "AgentRequester",
     "AgentDelegationInbox",
     "AgentHostPort",
+    "EXTERNAL_STEP_TOOL",
     "AgentNativeToolCheck",
     "AgentNativeToolGate",
     "AgentNativeToolSettlement",

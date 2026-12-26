@@ -9,6 +9,8 @@ lock and one ``AgentStore``:
 - ``validate_host_tool_call``: host tool admission, recording and result checks;
 - ``check_native_tool`` / ``verify_native_writes``: the permission gate for the
   executor's built-in tools and the write-ahead records it keeps;
+- ``apply_approval_level`` / ``judge_permission``: the user's permission level and
+  the fast model that judges steps at its 'auto' setting;
 - ``limit_task_budget``: tool-call and wall-time budgets per profile policy;
 - ``escalate_task``: quick-to-deep handoff with verification;
 - ``dispatch_tasks``: the dispatch loop that starts and settles attempts;
@@ -41,6 +43,7 @@ from sdk.agent import (
     AgentTaskCompletion,
     AgentTaskStatus,
 )
+from application.agent.apply_approval_level import StepApprovals
 from application.agent.delegation.bind_delegation_origin import AgentDelegationOrigins
 from application.agent.permissions.check_host_tool_paths import AgentAppFolders
 from application.agent.permissions.check_native_tool import AgentNativeToolChecks
@@ -140,6 +143,7 @@ class AgentService(
         model_refs: Mapping[str, str] | None = None,
         credentials_stale: Callable[[], bool] | None = None,
         app_folders: AgentAppFolders | None = None,
+        approvals: StepApprovals | None = None,
     ) -> None:
         if max_queued < 1 or cancel_grace_seconds <= 0:
             raise ValueError("Queue size and cancellation grace must be positive")
@@ -168,6 +172,8 @@ class AgentService(
         # Where the app resolves character references and plugin tool paths;
         # without it relative ones cannot be checked (refused, or not taken for paths).
         self.app_folders = app_folders
+        # The user's permission level, read for every decision.
+        self.approvals = approvals or StepApprovals()
         self.model_refs = dict(model_refs or {})
         # Whether a model key changed since the running worker received its keys.
         self.credentials_stale = credentials_stale or (lambda: False)
