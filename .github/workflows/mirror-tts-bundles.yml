@@ -1,0 +1,112 @@
+# Mirror upstream TTS bundles (e.g. GPT-SoVITS 7z packages) to ModelScope.
+#
+# Required repository secret:
+#   - MODELSCOPE_TOKEN          (ModelScope SDK Access Token with write access to the target repo)
+#
+# Optional repository variables / secrets:
+#   - MODELSCOPE_TTS_REPO_ID    (default target repo, e.g. "duskar/gpt-sovits-7z-packages")
+#   - MODELSCOPE_TTS_REPO_TYPE  ("model" [default] or "dataset")
+#   - HF_TOKEN                  (optional Hugging Face token to avoid anonymous rate limits)
+
+name: Mirror TTS Bundles to ModelScope
+
+on:
+  workflow_dispatch:
+    inputs:
+      modelscope_repo_id:
+        description: "Target ModelScope repo ID (defaults to vars.MODELSCOPE_TTS_REPO_ID or duskar/gpt-sovits-7z-packages)"
+        required: false
+        type: string
+        default: ""
+      modelscope_repo_type:
+        description: "Target ModelScope repo type"
+        required: false
+        type: choice
+        default: "model"
+        options:
+          - model
+          - dataset
+      bundle_kinds:
+        description: "Comma-separated built-in bundle kinds to mirror (gptso, gptso50)"
+        required: false
+        type: string
+        default: "gptso,gptso50"
+      force_upload:
+        description: "Re-upload even if remote SHA-256 already matches"
+        required: false
+        type: boolean
+        default: false
+      custom_source_url:
+        description: "Optional custom source URL to mirror instead of built-in bundle kinds"
+        required: false
+        type: string
+        default: ""
+      custom_remote_path:
+        description: "Target file path in ModelScope repo when custom_source_url is set"
+        required: false
+        type: string
+        default: ""
+      custom_sha256:
+        description: "Optional expected SHA-256 hex digest when custom_source_url is set"
+        required: false
+        type: string
+        default: ""
+
+concurrency:
+  group: mirror-tts-bundles-${{ inputs.modelscope_repo_id || vars.MODELSCOPE_TTS_REPO_ID || 'duskar/gpt-sovits-7z-packages' }}
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    name: Mirror TTS Bundles to ModelScope
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install ModelScope SDK
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip -q
+          pip install -q modelscope
+
+      - name: Mirror bundles sequentially to ModelScope
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: "utf-8"
+          MODELSCOPE_TOKEN: ${{ secrets.MODELSCOPE_TOKEN }}
+          MODELSCOPE_TTS_REPO_ID: ${{ inputs.modelscope_repo_id || vars.MODELSCOPE_TTS_REPO_ID || 'duskar/gpt-sovits-7z-packages' }}
+          MODELSCOPE_TTS_REPO_TYPE: ${{ inputs.modelscope_repo_type || vars.MODELSCOPE_TTS_REPO_TYPE || 'model' }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          INPUT_BUNDLE_KINDS: ${{ inputs.bundle_kinds }}
+          INPUT_FORCE_UPLOAD: ${{ inputs.force_upload }}
+          INPUT_CUSTOM_SOURCE_URL: ${{ inputs.custom_source_url }}
+          INPUT_CUSTOM_REMOTE_PATH: ${{ inputs.custom_remote_path }}
+          INPUT_CUSTOM_SHA256: ${{ inputs.custom_sha256 }}
+        run: |
+          cmd=(
+            python scripts/portable/mirror_tts_bundles.py
+            --modelscope-repo-id "${MODELSCOPE_TTS_REPO_ID}"
+            --modelscope-repo-type "${MODELSCOPE_TTS_REPO_TYPE}"
+          )
+          if [[ "${INPUT_FORCE_UPLOAD}" == "true" ]]; then
+            cmd+=(--force)
+          fi
+          if [[ -n "${INPUT_CUSTOM_SOURCE_URL}" ]]; then
+            cmd+=(--source-url "${INPUT_CUSTOM_SOURCE_URL}" --remote-path "${INPUT_CUSTOM_REMOTE_PATH}")
+            if [[ -n "${INPUT_CUSTOM_SHA256}" ]]; then
+              cmd+=(--expected-sha256 "${INPUT_CUSTOM_SHA256}")
+            fi
+          else
+            cmd+=(--kinds "${INPUT_BUNDLE_KINDS}")
+          fi
+          "${cmd[@]}"
