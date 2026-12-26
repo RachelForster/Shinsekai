@@ -14,6 +14,12 @@ import { useI18n } from "../../../shared/i18n";
 import { useToast, withSectionBusy } from "../../../shared/ui";
 import type { EffectPageContext } from "../effectContext";
 
+/** Taken when the button is tapped: a running automatic save may delay the work until another scheme is open. */
+interface AudioTagsRequest {
+  audioTags: string;
+  name: string;
+}
+
 type AudioDeleteTarget =
   | { count: number; indexes: number[]; kind: "selected-audio"; name: string }
   | { count: number; kind: "all-audio"; name: string };
@@ -31,8 +37,7 @@ export function useEffectAudioController(ctx: EffectPageContext) {
 
   const audioUploadMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "effect-audio", {
-      mutationFn: (paths: string[]) =>
-        uploadEffectAudio({ audioTags: ctx.draft.audio_tags, name: ctx.currentEffectName, paths }),
+      mutationFn: (request: AudioTagsRequest & { paths: string[] }) => uploadEffectAudio(request),
       onError(error) {
         showToast({
           kind: "error",
@@ -53,7 +58,7 @@ export function useEffectAudioController(ctx: EffectPageContext) {
 
   const audioTagsSaveMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "effect-audio", {
-      mutationFn: () => saveEffectAudioTags({ audioTags: ctx.draft.audio_tags, name: ctx.currentEffectName }),
+      mutationFn: (request: AudioTagsRequest) => saveEffectAudioTags(request),
       onError(error) {
         showToast({
           kind: "error",
@@ -61,8 +66,11 @@ export function useEffectAudioController(ctx: EffectPageContext) {
           title: t("common.saveFailed"),
         });
       },
-      onSuccess(effect) {
-        ctx.syncSavedEffect(effect, (current, saved) => ({ ...current, audio_tags: saved.audio_tags }));
+      onSuccess(effect, { audioTags }) {
+        ctx.syncSavedEffect(effect, (current, saved) => ({
+          ...current,
+          audio_tags: current.audio_tags === audioTags ? saved.audio_tags : current.audio_tags,
+        }));
         showToast({ kind: "success", title: t("effect.action.saveAudioTags") });
       },
     }),
@@ -165,8 +173,8 @@ export function useEffectAudioController(ctx: EffectPageContext) {
       });
       return;
     }
-    audioTagsSaveMutation.mutate();
-  }, [audioTagsSaveMutation, ctx.currentEffectName, showToast, t]);
+    audioTagsSaveMutation.mutate({ audioTags: ctx.draft.audio_tags, name: ctx.currentEffectName });
+  }, [audioTagsSaveMutation, ctx.currentEffectName, ctx.draft.audio_tags, showToast, t]);
 
   const requestDeleteSelectedAudio = useCallback(() => {
     const validIndexes = selectedAudioIndexes.filter((i) => i >= 0 && i < ctx.draft.audio_list.length);
@@ -246,7 +254,8 @@ export function useEffectAudioController(ctx: EffectPageContext) {
     toggleAllAudioSelection,
     toggleAudioSelection,
     updateAudioRowTag,
-    uploadAudio: (paths: string[]) => audioUploadMutation.mutate(paths),
+    uploadAudio: (paths: string[]) =>
+      audioUploadMutation.mutate({ audioTags: ctx.draft.audio_tags, name: ctx.currentEffectName, paths }),
     uploadAudioPending: audioUploadMutation.isPending,
   };
 }

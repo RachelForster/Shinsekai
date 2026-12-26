@@ -1,0 +1,140 @@
+@media (max-width: 760px) {
+  .character-mobile-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .character-mobile-list > li {
+    min-width: 0;
+  }
+
+  .character-mobile-card {
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--m3-card-border);
+    border-radius: 20px;
+    background: var(--m3-card-bg);
+    color: var(--color-text-primary);
+    font: inherit;
+    text-align: left;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .character-mobile-card:active {
+    background: var(--m3-surface-container-highest);
+  }
+
+  .character-mobile-card:focus-visible {
+    outline: 2px solid var(--color-accent-primary);
+    outline-offset: 2px;
+  }
+
+  .character-mobile-card__picture {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    background: var(--m3-secondary-container);
+    color: var(--m3-on-secondary-container);
+  }
+
+  .character-mobile-card__placeholder {
+    width: 64px;
+    height: 64px;
+    opacity: 0.55;
+    stroke-width: 1.6;
+  }
+
+  .character-mobile-card__lock {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    display: grid;
+    width: 32px;
+    height: 32px;
+    place-items: center;
+    border-radius: 16px;
+    background: var(--m3-card-bg);
+    color: var(--m3-on-secondary-container);
+  }
+
+  .character-mobile-card__lock > svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .character-mobile-card__text {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 14px 14px;
+  }
+
+  .character-mobile-card__title {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .character-mobile-card__dot {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 5px;
+  }
+
+  .character-mobile-card__name {
+    overflow: hidden;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .character-mobile-card__summary {
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-size: 13px;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .app-shell .character-mobile-list__search.input {
+    width: 100%;
+    height: 52px;
+    padding: 0 16px;
+    border-radius: 16px;
+    font-size: 16px;
+  }
+
+  /* The search button in the title bar closes and clears the search. */
+  .character-mobile-list__search::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  .character-mobile-list__status {
+    margin: 0;
+    padding: 32px 0;
+    color: var(--color-text-muted);
+    font-size: 14px;
+    text-align: center;
+  }
+
+  /* Empty and not-found states sit on the page as a card, like everything else here. */
+  .character-page--mobile > .empty-state {
+    border: 1px solid var(--m3-card-border);
+    border-radius: 20px;
+    background: var(--m3-card-bg);
+  }
+}

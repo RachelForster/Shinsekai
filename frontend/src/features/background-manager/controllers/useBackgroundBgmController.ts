@@ -20,6 +20,12 @@ import {
   type BgmSortKey,
 } from "../backgroundUtils";
 
+/** Taken when the button is tapped: a running automatic save may delay the work until another group is open. */
+interface BgmTagsRequest {
+  bgmTags: string;
+  name: string;
+}
+
 type BgmDeleteTarget = Extract<BackgroundDeleteTarget, { kind: "bgm" | "selected-bgm" | "all-bgm" }>;
 
 export function useBackgroundBgmController(ctx: BackgroundPageContext) {
@@ -42,8 +48,7 @@ export function useBackgroundBgmController(ctx: BackgroundPageContext) {
 
   const bgmUploadMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "background-bgm", {
-      mutationFn: (paths: string[]) =>
-        uploadBackgroundBgm({ bgmTags: ctx.currentDraft.bgm_tags, name: ctx.currentBackgroundName, paths }),
+      mutationFn: (request: BgmTagsRequest & { paths: string[] }) => uploadBackgroundBgm(request),
       onError(error) {
         showToast({
           kind: "error",
@@ -64,7 +69,7 @@ export function useBackgroundBgmController(ctx: BackgroundPageContext) {
 
   const bgmTagsSaveMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "background-bgm", {
-      mutationFn: (bgmTags: string) => saveBackgroundBgmTags({ bgmTags, name: ctx.currentBackgroundName }),
+      mutationFn: (request: BgmTagsRequest) => saveBackgroundBgmTags(request),
       onError(error) {
         showToast({
           kind: "error",
@@ -72,10 +77,10 @@ export function useBackgroundBgmController(ctx: BackgroundPageContext) {
           title: t("common.saveFailed"),
         });
       },
-      onSuccess(background) {
+      onSuccess(background, { bgmTags }) {
         ctx.syncSavedBackground(background, (current, saved) => ({
           ...current,
-          bgm_tags: saved.bgm_tags,
+          bgm_tags: current.bgm_tags === bgmTags ? saved.bgm_tags : current.bgm_tags,
         }));
         showToast({ kind: "success", title: t("background.action.saveBgmTags") });
       },
@@ -351,7 +356,8 @@ export function useBackgroundBgmController(ctx: BackgroundPageContext) {
     toggleBgmSelection,
     toggleBgmSort,
     updateBgmRowTag,
-    uploadBgm: (paths: string[]) => bgmUploadMutation.mutate(paths),
+    uploadBgm: (paths: string[]) =>
+      bgmUploadMutation.mutate({ bgmTags: ctx.currentDraft.bgm_tags, name: ctx.currentBackgroundName, paths }),
     uploadPending: bgmUploadMutation.isPending,
   };
 }

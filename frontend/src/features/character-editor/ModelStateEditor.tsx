@@ -23,10 +23,12 @@ import {
   ImageAssetGallery,
   PathDisplay,
   Select,
+  useToast,
   type SectionBusyLease,
 } from "../../shared/ui";
 import { ModelStateDialog } from "./ModelStateDialog";
 import { AvatarRuntimeDialog } from "./AvatarRuntimeDialog";
+import { ModelStateHeaderActions } from "./ModelStateHeaderActions";
 import "./ModelStateEditor.css";
 
 type PresetDeletion = { sprite_index: number; path: string; title: string };
@@ -43,6 +45,7 @@ export function ModelStateEditor({
   onSaved: (character: Character) => void;
 }) {
   const { t } = useI18n();
+  const { showToast } = useToast();
   const kind = characterAvatarType(character);
   const bank = getCharacterAssets(character);
   const format = avatarFormat(kind);
@@ -61,6 +64,7 @@ export function ModelStateEditor({
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [bootstrapping, setBootstrapping] = useState(false);
   const request = useRef(0);
   const name = character.name;
   const modelPath = bank?.model_path ?? "";
@@ -99,6 +103,7 @@ export function ModelStateEditor({
     setPreviewSequence(0);
     setError("");
     setPending(false);
+    setBootstrapping(false);
     ++request.current;
     return () => {
       ++request.current;
@@ -110,6 +115,8 @@ export function ModelStateEditor({
     setError("");
     const lease = beginBusy();
     try {
+      // A save that is still running holds the former model, and must not arrive after this.
+      await lease.settled;
       const result = await importCharacterModel({ name, avatar_type: kind, source_path: source });
       if (request.current === sequence) onSaved(result);
     } catch (failure) {
@@ -127,6 +134,7 @@ export function ModelStateEditor({
     setError("");
     const lease = beginBusy();
     try {
+      await lease.settled;
       const result = await importCharacterModelStates({
         name,
         avatar_type: kind,
@@ -155,9 +163,11 @@ export function ModelStateEditor({
       : undefined;
     const sequence = ++request.current;
     setPending(true);
+    setBootstrapping(true);
     setError("");
     const lease = beginBusy();
     try {
+      await lease.settled;
       const result = await bootstrapCharacterModelStates({
         name,
         avatar_type: kind,
@@ -172,12 +182,23 @@ export function ModelStateEditor({
         }
         if (!beforeCount && afterCount > 0) setIndex(0);
         onSaved(result);
+        const count = afterCount - beforeCount;
+        showToast({
+          kind: "success",
+          title:
+            count > 0
+              ? t("character.avatar.defaultPresetsAdded", { count })
+              : t("character.avatar.defaultPresetsComplete"),
+        });
       }
     } catch (failure) {
       if (request.current === sequence) setError(formatPlatformError(failure, t));
     } finally {
       lease.release();
-      if (request.current === sequence) setPending(false);
+      if (request.current === sequence) {
+        setPending(false);
+        setBootstrapping(false);
+      }
     }
   };
   const deleteStates = async () => {
@@ -213,19 +234,13 @@ export function ModelStateEditor({
       <div className="section__header">
         <h2 className="section__title">{t("character.avatar.title")}</h2>
         {kind !== "static" && format && (
-          <div className="model-state-editor__header-actions">
-            <AsyncButton
-              variant="ghost"
-              loading={pending}
-              disabled={pending || deleting || !modelPath || !name || (requiresSessionForBootstrap && !ready)}
-              onClick={() => void bootstrapStates()}
-            >
-              {t("character.avatar.generateDefaultPresets")}
-            </AsyncButton>
-            <Button disabled={pending || !modelPath} onClick={() => setEditingIndex(-1)}>
-              {t("character.avatar.newState")}
-            </Button>
-          </div>
+          <ModelStateHeaderActions
+            bootstrapDisabled={pending || deleting || !modelPath || !name || (requiresSessionForBootstrap && !ready)}
+            bootstrapping={bootstrapping}
+            newStateDisabled={pending || !modelPath}
+            onBootstrap={() => void bootstrapStates()}
+            onNewState={() => setEditingIndex(-1)}
+          />
         )}
       </div>
       <div className="asset-editor">

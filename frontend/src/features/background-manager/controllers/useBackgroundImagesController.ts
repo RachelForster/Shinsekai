@@ -8,6 +8,7 @@ import {
   saveBackgroundImageTags,
   uploadBackgroundImages,
 } from "../../../entities/background/repository";
+import type { Background } from "../../../entities/config/types";
 import { baseName, numberedTags, removeTagRows, tagContents } from "../../../shared/assets/assetText";
 import { TAG_PREFIX_SCENE } from "../../../shared/constants";
 import { useI18n } from "../../../shared/i18n";
@@ -15,6 +16,12 @@ import type { ImageAutoLabelResult, TaskSnapshot } from "../../../shared/platfor
 import { useToast, withSectionBusy } from "../../../shared/ui";
 import type { BackgroundPageContext } from "../backgroundContext";
 import { backgroundDeleteDialogCopy, type BackgroundDeleteTarget } from "../backgroundUtils";
+
+/** Taken when the button is tapped: a running automatic save may delay the work until another group is open. */
+interface ImageTagsRequest {
+  bgTags: string;
+  name: string;
+}
 
 type ImageDeleteTarget = Extract<BackgroundDeleteTarget, { kind: "image" | "all-images" }>;
 
@@ -40,8 +47,7 @@ export function useBackgroundImagesController(ctx: BackgroundPageContext) {
 
   const imageUploadMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "background-images", {
-      mutationFn: (paths: string[]) =>
-        uploadBackgroundImages({ bgTags: ctx.currentDraft.bg_tags, name: ctx.currentBackgroundName, paths }),
+      mutationFn: (request: ImageTagsRequest & { paths: string[] }) => uploadBackgroundImages(request),
       onError(error) {
         showToast({
           kind: "error",
@@ -62,7 +68,7 @@ export function useBackgroundImagesController(ctx: BackgroundPageContext) {
 
   const imageTagsSaveMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "background-images", {
-      mutationFn: (bgTags: string) => saveBackgroundImageTags({ bgTags, name: ctx.currentBackgroundName }),
+      mutationFn: (request: ImageTagsRequest) => saveBackgroundImageTags(request),
       onError(error) {
         showToast({
           kind: "error",
@@ -70,10 +76,10 @@ export function useBackgroundImagesController(ctx: BackgroundPageContext) {
           title: t("common.saveFailed"),
         });
       },
-      onSuccess(background) {
+      onSuccess(background, { bgTags }) {
         ctx.syncSavedBackground(background, (current, saved) => ({
           ...current,
-          bg_tags: saved.bg_tags,
+          bg_tags: current.bg_tags === bgTags ? saved.bg_tags : current.bg_tags,
         }));
         showToast({ kind: "success", title: t("background.action.saveImageTags") });
       },
@@ -82,8 +88,8 @@ export function useBackgroundImagesController(ctx: BackgroundPageContext) {
 
   const autoLabelMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "background-images", {
-      mutationFn: () =>
-        autoLabelBackgroundImages(ctx.currentBackgroundName, {
+      mutationFn: (target: Background) =>
+        autoLabelBackgroundImages(target.name, {
           onTaskUpdate: setAutoLabelTask,
         }),
       onError(error) {
@@ -93,16 +99,18 @@ export function useBackgroundImagesController(ctx: BackgroundPageContext) {
           title: t("mediaAutoLabel.action"),
         });
       },
-      onSuccess(result) {
-        ctx.syncSavedBackground(
-          {
-            ...(ctx.selected ?? ctx.currentDraft),
-            bg_tags: result.tags,
-            name: ctx.currentBackgroundName,
-          },
-          (current) => ({ ...current, bg_tags: result.tags }),
-          { mode: "replace" },
-        );
+      onSuccess(result, target) {
+        // Another group may be open by now: the labels belong to the one they were made for.
+        const labelled = ctx.data.find((item) => (target.id ? item.id === target.id : item.name === target.name));
+        if (labelled) {
+          ctx.syncSavedBackground(
+            { ...labelled, bg_tags: result.tags },
+            (current) => ({ ...current, bg_tags: result.tags }),
+            { mode: "replace" },
+          );
+        } else {
+          ctx.invalidateBackgrounds();
+        }
         showToast({
           kind: result.failedCount ? "info" : "success",
           message: t("mediaAutoLabel.complete", {
@@ -226,14 +234,17 @@ export function useBackgroundImagesController(ctx: BackgroundPageContext) {
       });
       return;
     }
-    imageTagsSaveMutation.mutate(ctx.currentDraft.bg_tags);
+    imageTagsSaveMutation.mutate({ bgTags: ctx.currentDraft.bg_tags, name: ctx.currentBackgroundName });
   }, [ctx.currentBackgroundName, ctx.currentDraft.bg_tags, imageTagsSaveMutation, showToast, t]);
 
   const handleAutoLabel = useCallback(() => {
+    if (!ctx.selected) {
+      return;
+    }
     setAutoLabelTask(null);
     setAutoLabelDialogOpen(true);
-    autoLabelMutation.mutate();
-  }, [autoLabelMutation]);
+    autoLabelMutation.mutate(ctx.selected);
+  }, [autoLabelMutation, ctx.selected]);
 
   const confirmPendingDelete = useCallback(() => {
     if (!pendingDelete) {
@@ -297,7 +308,8 @@ export function useBackgroundImagesController(ctx: BackgroundPageContext) {
     setBulkImageTagsDraft,
     setSelectedImageIndex,
     updateImageRowTag,
-    uploadImages: (paths: string[]) => imageUploadMutation.mutate(paths),
+    uploadImages: (paths: string[]) =>
+      imageUploadMutation.mutate({ bgTags: ctx.currentDraft.bg_tags, name: ctx.currentBackgroundName, paths }),
     uploadPending: imageUploadMutation.isPending,
   };
 }

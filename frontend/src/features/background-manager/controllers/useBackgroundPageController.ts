@@ -4,13 +4,21 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { backgroundsQueryKey, listBackgrounds } from "../../../entities/background/repository";
 import type { Background } from "../../../entities/config/types";
 import { suggestUniqueSpritePrefix } from "../../../shared/assets/spritePrefix";
+import { useClosedDrafts, useClosedDraftSaving } from "../../../shared/hooks/useClosedDrafts";
 import { useI18n } from "../../../shared/i18n";
-import { useSectionBusyRegistry, useToast } from "../../../shared/ui";
+import { useToast } from "../../../shared/ui";
 import { useVisionAvailability } from "../../media-auto-label/useVisionAvailability";
-import type { BackgroundPageContext, BackgroundSyncOptions } from "../backgroundContext";
-import { createBackground, upsertCatalogBackground } from "../backgroundUtils";
+import type { BackgroundPageContext, BackgroundSyncOptions, OpenBackground } from "../backgroundContext";
+import {
+  backgroundKey,
+  backgroundText,
+  createBackground,
+  serializeBackgroundNonIdentity,
+  upsertCatalogBackground,
+} from "../backgroundUtils";
 import { useBackgroundAutoSaveController } from "./useBackgroundAutoSaveController";
 import { useBackgroundCatalogMutations } from "./useBackgroundCatalogMutations";
+import { useBackgroundSectionBusy } from "./useBackgroundSectionBusy";
 
 export type { BackgroundPageContext } from "../backgroundContext";
 
@@ -20,7 +28,7 @@ export function useBackgroundPageController(): BackgroundPageContext {
   const { t } = useI18n();
   const visionAvailable = useVisionAvailability();
   const backgroundsQuery = useQuery({ queryFn: listBackgrounds, queryKey: backgroundsQueryKey });
-  const data = backgroundsQuery.data ?? [];
+  const data = useMemo(() => backgroundsQuery.data ?? [], [backgroundsQuery.data]);
   const isLoading = backgroundsQuery.isLoading;
   const [selectedName, setSelectedName] = useState("");
   const [draft, setDraft] = useState<Background>(() => createBackground());
@@ -40,6 +48,8 @@ export function useBackgroundPageController(): BackgroundPageContext {
   const restoreAutoSaveRef = useRef<(targetKey?: string) => void>(() => {});
   const previousSelectedNameRef = useRef("");
   const activeBackgroundKeyRef = useRef("");
+  const openCountRef = useRef(0);
+  const closedDrafts = useClosedDrafts(backgroundKey, backgroundText);
 
   const inCreateMode = isCreating || data.length === 0;
   const existingPrefixes = useMemo(() => data.map((bg) => bg.sprite_prefix), [data]);
@@ -54,8 +64,18 @@ export function useBackgroundPageController(): BackgroundPageContext {
     return data[0];
   }, [data, isCreating, selectedName]);
   const currentBackgroundName = isCreating ? "" : selected?.name || selectedName;
+  const openBackgroundNameRef = useRef(currentBackgroundName);
+  openBackgroundNameRef.current = currentBackgroundName;
   const draftMatchesSelection = isCreating || !selected || draftSourceName === selected.name;
-  const currentDraft = draftMatchesSelection ? draft : selected!;
+  const currentDraft = useMemo(() => {
+    if (!draftMatchesSelection) {
+      return selected!;
+    }
+    // Until the folder is edited by hand it follows the name and the list as they are now.
+    return inCreateMode && !spritePrefixTouched
+      ? { ...draft, sprite_prefix: suggestUniqueSpritePrefix(draft.name, existingPrefixes, "bg") }
+      : draft;
+  }, [draft, draftMatchesSelection, existingPrefixes, inCreateMode, selected, spritePrefixTouched]);
   const isSavedBackground = Boolean(
     !isCreating && (selected || (currentBackgroundName && data.some((bg) => bg.name === currentBackgroundName))),
   );
@@ -66,12 +86,13 @@ export function useBackgroundPageController(): BackgroundPageContext {
       setSyncedBackgroundKey("");
       return;
     }
-    const selectedKey = selected.id || `name:${selected.name}`;
+    const selectedKey = backgroundKey(selected);
     if (selectedKey !== activeBackgroundKeyRef.current) {
+      openCountRef.current += 1;
       activeBackgroundKeyRef.current = selectedKey;
       setSyncedBackgroundKey(selectedKey);
       setSelectedName(selected.name);
-      setDraft(structuredClone(selected));
+      setDraft(structuredClone(closedDrafts.take(selected)));
       setDraftSourceName(selected.name);
       setNameError("");
       setSpritePrefixError("");
@@ -79,11 +100,26 @@ export function useBackgroundPageController(): BackgroundPageContext {
     } else if (selected.id) {
       setDraft((current) => (current.id ? current : { ...current, id: selected.id }));
     }
-  }, [selected]);
+  }, [closedDrafts, selected]);
 
-  const { beginSectionBusy, busyCount, resumeRevision, setSectionBusy } = useSectionBusyRegistry({
-    onBeforeBusy: () => discardAutoSaveRef.current(),
+  const selectedBackgroundKey = selected ? backgroundKey(selected) : "";
+  const { beginSectionBusy, hasRunningWork, isSectionBusy, resumeRevision, setSectionBusy } = useBackgroundSectionBusy({
+    activeBackgroundKeyRef,
+    currentBackgroundName,
+    discardAutoSaveRef,
+    openBackgroundNameRef,
+    selectedBackgroundKey,
   });
+
+  const captureOpenBackground = useCallback(
+    (): OpenBackground => ({ group: selected, openCount: openCountRef.current }),
+    [selected],
+  );
+
+  const isBackgroundOpen = useCallback(({ group, openCount }: OpenBackground) => {
+    const isSameGroup = Boolean(group && activeBackgroundKeyRef.current === (group.id || `name:${group.name}`));
+    return isSameGroup || openCountRef.current === openCount;
+  }, []);
 
   const invalidateBackgrounds = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: backgroundsQueryKey });
@@ -112,26 +148,38 @@ export function useBackgroundPageController(): BackgroundPageContext {
       if (options?.invalidate !== false) {
         void queryClient.invalidateQueries({ queryKey: backgroundsQueryKey });
       }
-      setDraft((current) => patchDraftFromBackground(current, background));
+      // An upload may end after another group was opened or a new one was started: leave that draft alone.
+      const isOpen =
+        openBackgroundNameRef.current === background.name ||
+        activeBackgroundKeyRef.current === (background.id || `name:${background.name}`);
+      if (isOpen) {
+        setDraft((current) => patchDraftFromBackground(current, background));
+      } else {
+        closedDrafts.amend(background, (current) => patchDraftFromBackground(current, background));
+      }
     },
-    [queryClient],
+    [closedDrafts, queryClient],
   );
 
   const {
     batchDeleteBackgrounds,
     batchExportBackgrounds,
     deleteMutation,
+    deletingNames,
     exportMutation,
     identityMutation,
     importMutation,
     saveMutation,
+    savingNames,
   } = useBackgroundCatalogMutations({
     activeBackgroundKeyRef,
     cancelAutoSaveRef,
+    closedDrafts,
     data,
     deletedBackgroundKeysRef,
     discardAutoSaveRef,
     isCreatingRef,
+    openCountRef,
     queryClient,
     restoreAutoSaveRef,
     setDraft,
@@ -155,15 +203,11 @@ export function useBackgroundPageController(): BackgroundPageContext {
       }
       setDraft((current) => {
         const baseDraft = draftMatchesSelection ? current : structuredClone(currentDraft);
-        const next = { ...baseDraft, [name]: value };
-        if (name === "name" && inCreateMode && !spritePrefixTouched) {
-          next.sprite_prefix = suggestUniqueSpritePrefix(String(value), existingPrefixes, "bg");
-        }
-        return next;
+        return { ...baseDraft, [name]: value };
       });
       setDraftSourceName(currentBackgroundName);
     },
-    [currentBackgroundName, currentDraft, draftMatchesSelection, existingPrefixes, inCreateMode, spritePrefixTouched],
+    [currentBackgroundName, currentDraft, draftMatchesSelection],
   );
 
   const patchActiveDraft = useCallback(
@@ -178,12 +222,16 @@ export function useBackgroundPageController(): BackgroundPageContext {
     setDraft(updater);
   }, []);
 
-  const selectedBackgroundKey = selected ? selected.id || `name:${selected.name}` : "";
   const isDraftSynced = Boolean(selected && syncedBackgroundKey === selectedBackgroundKey && draftMatchesSelection);
   const nameDirty = Boolean(!inCreateMode && isDraftSynced && currentDraft.name !== selected!.name);
   const spritePrefixDirty = Boolean(
     !inCreateMode && isDraftSynced && currentDraft.sprite_prefix !== selected!.sprite_prefix,
   );
+  const isGroupChanging = (key: string, name: string) =>
+    deletingNames.includes(name) ||
+    savingNames.includes(name) ||
+    (identityMutation.isPending && identityMutation.variables?.sourceKey === key);
+  const isOpenGroupBusy = isSectionBusy || isGroupChanging(selectedBackgroundKey, currentBackgroundName);
 
   const {
     autoSave,
@@ -195,24 +243,23 @@ export function useBackgroundPageController(): BackgroundPageContext {
   } = useBackgroundAutoSaveController({
     activeBackgroundKeyRef,
     busyResumeRevision: resumeRevision,
-    busySectionsCount: busyCount,
     cancelAutoSaveRef,
+    closedDrafts,
     currentDraft,
     data,
     deletedBackgroundKeysRef,
-    deletePending: deleteMutation.isPending,
     discardAutoSaveRef,
     identityMutation,
     identitySavingField,
     inCreateMode,
     isCreatingRef,
     isDraftSynced,
+    isOpenGroupBusy,
     nameDirty,
     nameError,
     pendingBackgroundDelete,
     queryClient,
     restoreAutoSaveRef,
-    savePending: saveMutation.isPending,
     selected,
     selectedBackgroundKey,
     setDraft,
@@ -222,6 +269,18 @@ export function useBackgroundPageController(): BackgroundPageContext {
     setSyncedBackgroundKey,
     spritePrefixDirty,
     spritePrefixError,
+  });
+
+  useClosedDraftSaving(closedDrafts, {
+    isBusy: ({ name }, key) => hasRunningWork(key, name) || isGroupChanging(key, name),
+    items: data,
+    open: isDraftSynced ? { draft: currentDraft, isBusy: isOpenGroupBusy, key: selectedBackgroundKey } : null,
+    save: (background, key) =>
+      autoSave.saveClosed({
+        currentKey: serializeBackgroundNonIdentity(background),
+        payload: { background, originalName: background.name },
+        resetKey: key,
+      }),
   });
 
   const saveDraft = useCallback(() => {
@@ -254,6 +313,7 @@ export function useBackgroundPageController(): BackgroundPageContext {
   const selectBackground = useCallback(
     (name: string) => {
       autoSave.flush();
+      openCountRef.current += 1;
       isCreatingRef.current = false;
       setIsCreating(false);
       setSpritePrefixTouched(false);
@@ -266,6 +326,7 @@ export function useBackgroundPageController(): BackgroundPageContext {
 
   const startCreatingBackground = useCallback(() => {
     autoSave.flush();
+    openCountRef.current += 1;
     previousSelectedNameRef.current = currentBackgroundName || data[0]?.name || "";
     activeBackgroundKeyRef.current = "";
     isCreatingRef.current = true;
@@ -279,6 +340,9 @@ export function useBackgroundPageController(): BackgroundPageContext {
   }, [autoSave, currentBackgroundName, data, existingPrefixes]);
 
   const cancelCreatingBackground = useCallback(() => {
+    openCountRef.current += 1;
+    isCreatingRef.current = false;
+    setIsCreating(false);
     if (!data.length) {
       return;
     }
@@ -287,8 +351,6 @@ export function useBackgroundPageController(): BackgroundPageContext {
         ? previousSelectedNameRef.current
         : data[0]?.name) || "";
     activeBackgroundKeyRef.current = "";
-    isCreatingRef.current = false;
-    setIsCreating(false);
     setSpritePrefixTouched(false);
     setNameError("");
     setSpritePrefixError("");
@@ -341,24 +403,29 @@ export function useBackgroundPageController(): BackgroundPageContext {
     cancelCreatingBackground,
     cancelDeleteBackground,
     cancelIdentityField,
+    captureOpenBackground,
     confirmDeleteBackground,
     confirmIdentityField,
     currentBackgroundName,
     currentDraft,
     data,
+    deletingNames,
     draftMatchesSelection,
     exportCurrentBackground,
+    exportingName: exportMutation.isPending ? exportMutation.variables : null,
     exportPending: exportMutation.isPending,
     identityPending: identitySavingField !== null || identityMutation.isPending,
     identitySavingField,
-    importBackgrounds: (paths: string[]) => importMutation.mutate(paths),
+    importBackgrounds: (paths, keepSelection) => importMutation.mutate({ keepSelection, paths }),
     importPending: importMutation.isPending,
     inCreateMode,
     invalidateBackgrounds,
+    isBackgroundOpen,
     isCreating,
     isError: backgroundsQuery.isError,
     isLoading,
     isSavedBackground,
+    latestBackground: closedDrafts.latest,
     liveNameError,
     liveSpritePrefixError,
     nameDirty,

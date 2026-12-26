@@ -72,6 +72,22 @@ export function upsertCatalogBackground(
   return next;
 }
 
+/** What a finished save returned, except for the fields that were edited after it was sent. */
+export function mergeSavedBackground(current: Background, sent: Background, saved: Background): Background {
+  const fields = Object.keys(sent) as (keyof Background)[];
+  const edited = fields.filter((field) => field !== "id" && current[field] !== sent[field]);
+  return { ...structuredClone(saved), ...Object.fromEntries(edited.map((field) => [field, current[field]])) };
+}
+
+export function backgroundKey(background: Pick<Background, "id" | "name">): string {
+  return background.id || `name:${background.name}`;
+}
+
+/** What is typed in a group and saved without asking. */
+export function backgroundText(background: Background): Pick<Background, "bg_tags" | "bgm_tags"> {
+  return { bg_tags: background.bg_tags ?? "", bgm_tags: background.bgm_tags ?? "" };
+}
+
 export function serializeBackgroundNonIdentity(background: Pick<Background, "bg_tags" | "bgm_tags">): string {
   return JSON.stringify({
     bg_tags: background.bg_tags ?? "",

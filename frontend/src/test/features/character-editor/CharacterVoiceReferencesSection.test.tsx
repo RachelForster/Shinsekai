@@ -29,6 +29,7 @@ vi.mock("../../../entities/files/repository", () => ({
 vi.mock("../../../entities/character/repository", () => ({
   annotateCharacterVoiceReferences: (...args: unknown[]) => mockAnnotateVoiceReferences(...args),
   cancelCharacterVoiceReferenceTask: (...args: unknown[]) => mockCancelVoiceReferenceTask(...args),
+  charactersQueryKey: ["characters"],
   deleteCharacterVoiceReferences: (...args: unknown[]) => mockDeleteVoiceReferences(...args),
   saveCharacter: (...args: unknown[]) => mockSaveCharacter(...args),
   smartPickCharacterVoiceReferences: (...args: unknown[]) => mockSmartPickVoiceReferences(...args),
@@ -145,8 +146,8 @@ function makeCtx(character: Character, overrides: Partial<CharacterPageContext> 
     patchDraft: vi.fn(),
     pendingDelete: null,
     pendingRenameText: null,
-    preserveImportedDraft: vi.fn(),
     pronunciationText: "",
+    reloadCharacters: vi.fn(),
     replaceCharacterInCache: vi.fn(),
     requestCharacterDelete: vi.fn(),
     selfPersonaReset: { cancel: vi.fn(), confirm: vi.fn(), open: false, pending: false, request: vi.fn() },
@@ -165,10 +166,11 @@ function makeCtx(character: Character, overrides: Partial<CharacterPageContext> 
     syncGeneratedSetting: vi.fn(),
     syncModelStateCharacter: vi.fn(),
     tryBeginAiAction: vi.fn(() => null),
+    updateCharacterInCache: vi.fn(),
     updateField: vi.fn(),
-    upsertCharacterInCache: vi.fn(),
     visionAvailable: true,
     voiceReferenceReadOnly: false,
+    whenSavesEnd: async () => {},
     ...overrides,
   };
 }

@@ -156,7 +156,10 @@ export function useCharacterGraphController({ graph: personalGraph, disabled, ac
     };
     const themeObserver = new MutationObserver(refreshTheme);
     for (const element of [document.documentElement, document.body]) {
-      themeObserver.observe(element, { attributes: true, attributeFilter: ["class", "style", "data-color-scheme"] });
+      themeObserver.observe(element, {
+        attributes: true,
+        attributeFilter: ["class", "style", "data-color-scheme", "data-color-palette"],
+      });
     }
     const colorScheme = window.matchMedia?.("(prefers-color-scheme: dark)");
     colorScheme?.addEventListener("change", refreshTheme);

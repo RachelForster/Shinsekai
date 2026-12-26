@@ -9,7 +9,7 @@ import { useI18n } from "../../shared/i18n";
 import { getCharacterDisplayName } from "../../shared/playerCharacterOptions";
 import { PluginSlot } from "../../shared/plugin/PluginSlot";
 import { AsyncButton, AutoSaveStatus, Button, PathPickerDialog, Select } from "../../shared/ui";
-import { CHARACTER_RESOURCES_URL, isSelfPersonaCharacter } from "./characterEditorUtils";
+import { CHARACTER_IMPORT_EXTENSIONS, CHARACTER_RESOURCES_URL, isSelfPersonaCharacter } from "./characterEditorUtils";
 
 interface CharacterPageHeaderProps {
   autoSaveError?: string;
@@ -176,7 +176,7 @@ export function CharacterPageHeader({
       </div>
       {sectionNav}
       <PathPickerDialog
-        acceptedExtensions={[".char", ".cha", ".png", ".json", ".charx"]}
+        acceptedExtensions={CHARACTER_IMPORT_EXTENSIONS}
         multiple
         onClose={() => setImportPickerOpen(false)}
         onSelect={(path) => onImport([path])}

@@ -1,4 +1,5 @@
 import { PortraitCropDialog } from "../../../shared/components/PortraitCropDialog";
+import { useIsPhoneViewport } from "../../../shared/hooks/useIsPhoneViewport";
 import { useI18n } from "../../../shared/i18n";
 import { AlertDialog, definePageSection, type PageSectionProps } from "../../../shared/ui";
 import { MediaAutoLabelProgressDialog } from "../../media-auto-label/MediaAutoLabelProgressDialog";
@@ -7,14 +8,16 @@ import { SmartOutfitGroupDialog } from "../SmartOutfitGroupDialog";
 import { SpriteTagsDialog } from "../SpriteTagsDialog";
 import type { CharacterPageContext, CharacterSectionSlot } from "../characterContext";
 import { useCharacterSpritesController } from "../controllers/useCharacterSpritesController";
+import { CharacterSpritesMobile } from "../mobile/CharacterSpritesMobile";
 
 export function CharacterSpritesPanel({ ctx, id }: PageSectionProps<CharacterPageContext>) {
   const { t } = useI18n();
   const sprites = useCharacterSpritesController(ctx);
+  const SpritesSection = useIsPhoneViewport() ? CharacterSpritesMobile : CharacterSpritesSection;
 
   return (
     <>
-      <CharacterSpritesSection
+      <SpritesSection
         activeSpriteGroup={sprites.activeSpriteGroup}
         autoLabelAvailable={ctx.visionAvailable}
         autoLabelDisabled={sprites.autoLabelDisabled}

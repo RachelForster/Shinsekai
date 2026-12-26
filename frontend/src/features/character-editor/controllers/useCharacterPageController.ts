@@ -8,23 +8,18 @@ import { suggestUniqueSpritePrefix } from "../../../shared/assets/spritePrefix";
 import { useI18n } from "../../../shared/i18n";
 import { useSectionBusyRegistry, useToast } from "../../../shared/ui";
 import { useVisionAvailability } from "../../media-auto-label/useVisionAvailability";
-import {
-  type CharacterImportGuide,
-  mergeGeneratedSpritesIntoDraft,
-  mergeSprites,
-  type CharacterPageContext,
-} from "../characterContext";
-import {
-  createCharacter,
-  isSelfPersonaCharacter,
-  pronunciationMapToText,
-  upsertCatalogCharacter,
-} from "../characterEditorUtils";
+import type { CharacterImportGuide, CharacterPageContext } from "../characterContext";
+import { createCharacter, isSelfPersonaCharacter } from "../characterEditorUtils";
+import { characterKey, characterNameKey, previousCharacter } from "../characterSelection";
 import { useCharacterAiSyncController } from "./useCharacterAiSyncController";
+import type { CharacterSavePayload } from "./useCharacterAutoSave";
+import { useCharacterBusyLeases } from "./useCharacterBusyLeases";
 import { useCharacterCatalogMutations } from "./useCharacterCatalogMutations";
+import { useCharacterDraftSync } from "./useCharacterDraftSync";
 import { useCharacterIdentityAndAutoSave } from "./useCharacterIdentityAndAutoSave";
-import { previousCharacter, rememberSelection } from "../characterSelection";
+import { useCharacterReplySync } from "./useCharacterReplySync";
 import { useSelfPersonaReset } from "./useSelfPersonaReset";
+import { useUnsavedCharacterEdits } from "./useUnsavedCharacterEdits";
 
 export type { CharacterPageContext } from "../characterContext";
 
@@ -42,6 +37,7 @@ export function useCharacterPageController(): CharacterPageContext {
   const [selectedName, setSelectedName] = useState("");
   const [draft, setDraft] = useState<Character>(() => createCharacter());
   const [isCreating, setIsCreating] = useState(false);
+  const [createFormCount, setCreateFormCount] = useState(0);
   const [deleteTarget, setPendingDelete] = useState<Pick<Character, "name" | "id"> | null>(null);
   const pendingDelete = deleteTarget?.name ?? null;
   const [spriteGenerationOpen, setSpriteGenerationOpen] = useState(false);
@@ -50,11 +46,9 @@ export function useCharacterPageController(): CharacterPageContext {
   const [identitySavingField, setIdentitySavingField] = useState<"name" | "sprite_prefix" | null>(null);
   const [nameError, setNameError] = useState("");
   const [pronunciationText, setPronunciationText] = useState("");
-  const [syncedCharacterKey, setSyncedCharacterKey] = useState("");
   const [importGuide, setImportGuide] = useState<CharacterImportGuide | null>(null);
 
   const generationReturnRef = useRef<{ element: HTMLElement | null; scrollTop: number } | null>(null);
-  const preserveImportedDraftRef = useRef<Character | null>(null);
   const previousSelectedNameRef = useRef("");
   const activeCharacterKeyRef = useRef("");
   const isCreatingRef = useRef(isCreating);
@@ -63,6 +57,8 @@ export function useCharacterPageController(): CharacterPageContext {
   const cancelAutoSaveRef = useRef<(targetKey?: string) => Promise<void>>(() => Promise.resolve());
   const discardAutoSaveRef = useRef<(targetKey?: string) => Promise<void>>(() => Promise.resolve());
   const restoreAutoSaveRef = useRef<(targetKey?: string) => void>(() => {});
+  const saveClosedCharacterRef = useRef<(key: string, payload: CharacterSavePayload) => void>(() => undefined);
+  const autoSavePausedRef = useRef(false);
   const identityPendingRef = useRef(false);
   const identityMutationEpochRef = useRef(0);
 
@@ -96,66 +92,100 @@ export function useCharacterPageController(): CharacterPageContext {
     (selected || (currentCharacterName && data.some((character) => character.name === currentCharacterName))),
   );
 
-  useEffect(() => {
-    if (!selected) {
-      activeCharacterKeyRef.current = "";
-      setSyncedCharacterKey("");
-      return;
-    }
-    rememberSelection(selected);
-    const selectedKey = selected.id || `name:${selected.name}`;
-    if (selected.name === preserveImportedDraftRef.current?.name) {
-      preserveImportedDraftRef.current = null;
-      activeCharacterKeyRef.current = selectedKey;
-      setSyncedCharacterKey(selectedKey);
-      return;
-    }
-    if (selectedKey !== activeCharacterKeyRef.current) {
-      activeCharacterKeyRef.current = selectedKey;
-      setSyncedCharacterKey(selectedKey);
-      setSelectedName(selected.name);
-      setDraft(structuredClone(selected));
-      setPronunciationText(pronunciationMapToText(selected.pronunciation_map));
-      setNameError("");
-      setSpritePrefixError("");
-      setSpritePrefixTouched(false);
-    } else if (selected.id) {
-      setDraft((current) => (current.id ? current : { ...current, id: selected.id }));
-    }
-  }, [selected]);
+  const createFormKey = `new:${createFormCount}`;
+  const createFormKeyRef = useRef(createFormKey);
+  createFormKeyRef.current = createFormKey;
+  const openNameKey = selected ? characterNameKey(selected) : "";
+  const openNameKeyRef = useRef(openNameKey);
+  openNameKeyRef.current = openNameKey;
+  const selectedCharacterKey = selected ? characterKey(selected) : inCreateMode ? createFormKey : "";
+  const selectedCharacterKeyRef = useRef(selectedCharacterKey);
+  selectedCharacterKeyRef.current = selectedCharacterKey;
 
-  const { beginSectionBusy, busyCount, resumeRevision, setSectionBusy } = useSectionBusyRegistry({
-    onBeforeBusy: () => discardAutoSaveRef.current(),
-  });
+  const clearIdentityErrors = useCallback(() => {
+    setNameError("");
+    setSpritePrefixError("");
+    setSpritePrefixTouched(false);
+  }, []);
+
+  const busyRegistry = useSectionBusyRegistry({ onBeforeBusy: () => discardAutoSaveRef.current() });
+  const { busyCount, resumeRevision, setSectionBusy } = busyRegistry;
+  const { beginCharacterJob, beginSectionBusy, busyHere, whenJobsEnd, whenSavesEnd } = useCharacterBusyLeases(
+    busyRegistry,
+    queryClient,
+    selectedCharacterKey,
+    openNameKey,
+  );
+  const unsavedEdits = useUnsavedCharacterEdits({ queryClient, saveClosedCharacterRef, whenJobsEnd });
+
+  const { loadDraft, markUnconfirmedRow, setSyncedCharacterKey, syncedCharacterKey, trackSave } = useCharacterDraftSync(
+    {
+      activeCharacterKeyRef,
+      autoSavePausedRef,
+      clearIdentityErrors,
+      draft,
+      pronunciationText,
+      queryClient,
+      selected,
+      setDraft,
+      setPronunciationText,
+      setSelectedName,
+      unsavedEdits,
+    },
+  );
 
   const invalidateCharacters = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: charactersQueryKey });
   }, [queryClient]);
 
-  const upsertCharacterInCache = useCallback(
-    (character: Character) => {
-      queryClient.setQueryData<Character[]>(charactersQueryKey, (current = []) =>
-        upsertCatalogCharacter(current, character),
-      );
-    },
-    [queryClient],
-  );
+  const { aiActionPending, isSelectionActive, pendingAiActionsRef, syncGeneratedSetting, tryBeginAiAction } =
+    useCharacterAiSyncController({
+      activeCharacterKeyRef,
+      createFormKeyRef,
+      deletedCharacterKeysRef,
+      identityMutationEpochRef,
+      identityPendingRef,
+      inCreateModeRef,
+      markUnconfirmedRow,
+      openNameKeyRef,
+      queryClient,
+      setDraft,
+      unsavedEdits,
+    });
 
-  const replaceCharacterInCache = useCallback(
-    (character: Character) => {
-      queryClient.setQueryData<Character[]>(charactersQueryKey, (current = []) =>
-        current.map((item) => (item.name === character.name ? character : item)),
-      );
-    },
-    [queryClient],
-  );
+  const {
+    applyCreatedCharacter,
+    applyGeneratedSprites,
+    applyResetCharacter,
+    applyUploadedCharacter,
+    replaceCharacterInCache,
+    syncModelStateCharacter,
+    updateCharacterInCache,
+    upsertCharacterInCache,
+  } = useCharacterReplySync({
+    isCreatingRef,
+    isSelectionActive,
+    loadDraft,
+    queryClient,
+    setDraft,
+    setIsCreating,
+    setSelectedName,
+    unsavedEdits,
+  });
 
-  const preserveImportedDraft = useCallback((character: Character) => {
-    preserveImportedDraftRef.current = character;
+  const openImportedCharacter = useCallback((name: string, sourceKey: string) => {
+    if (sourceKey !== selectedCharacterKeyRef.current && sourceKey !== openNameKeyRef.current) {
+      return;
+    }
+    isCreatingRef.current = false;
+    setIsCreating(false);
+    setSelectedName(name);
   }, []);
 
   const catalog = useCharacterCatalogMutations({
     activeCharacterKeyRef,
+    applyCreatedCharacter,
+    beginCharacterJob,
     cancelAutoSaveRef,
     deletedCharacterKeysRef,
     discardAutoSaveRef,
@@ -163,11 +193,11 @@ export function useCharacterPageController(): CharacterPageContext {
     identityPendingRef,
     isCreatingRef,
     onCardImportGuide: setImportGuide,
+    openImportedCharacter,
     queryClient,
     restoreAutoSaveRef,
     setDraft,
     setIdentitySavingField,
-    setIsCreating,
     setNameError,
     setPendingDelete,
     setPronunciationText,
@@ -175,70 +205,31 @@ export function useCharacterPageController(): CharacterPageContext {
     setSpritePrefixError,
     setSpritePrefixTouched,
     setSyncedCharacterKey,
+    trackSave,
+    whenSavesEnd,
   });
-
-  const applyUploadedCharacter = useCallback(
-    (character: Character, options: { originalName?: string; saveFirst: boolean }) => {
-      const nextKey = character.id || `name:${character.name}`;
-      activeCharacterKeyRef.current = nextKey;
-      setSyncedCharacterKey(nextKey);
-      queryClient.setQueryData<Character[]>(charactersQueryKey, (current = []) =>
-        upsertCatalogCharacter(current, character, options.originalName),
-      );
-      setIsCreating(false);
-      setSpritePrefixTouched(false);
-      setNameError("");
-      setSpritePrefixError("");
-      setSelectedName(character.name);
-      setDraft((current) => ({
-        ...structuredClone(character),
-        sprites: mergeSprites(character.sprites, current),
-      }));
-      setPronunciationText(pronunciationMapToText(character.pronunciation_map));
-      if (options.saveFirst && options.originalName && options.originalName !== character.name) {
-        void queryClient.invalidateQueries({ queryKey: ["knowledge", "binding-names"] });
-      }
-    },
-    [queryClient],
-  );
 
   const selfPersonaReset = useSelfPersonaReset({
     beginSectionBusy,
     busy: busyCount > 0,
     discardAutoSaveRef,
     onReset: (character, formerName) => {
-      applyUploadedCharacter(character, { originalName: formerName, saveFirst: false });
+      applyResetCharacter(character, formerName);
       catalog.syncRenamedCharacterCaches(formerName, character.name);
     },
     selected,
+    whenSavesEnd,
   });
-
-  const syncModelStateCharacter = useCallback(
-    (character: Character) => {
-      queryClient.setQueryData<Character[]>(charactersQueryKey, (current = [character]) =>
-        upsertCatalogCharacter(current, character),
-      );
-      setDraft((current) => ({
-        ...current,
-        ...(character.id ? { id: character.id } : {}),
-        avatar_type: character.avatar_type,
-        avatars: character.avatars,
-      }));
-    },
-    [queryClient],
-  );
 
   const handleSpriteGenerationImported = useCallback(
     (character: Character, replacedIndex?: number | number[]) => {
-      preserveImportedDraftRef.current = character;
-      replaceCharacterInCache(character);
-      setDraft((current) => mergeGeneratedSpritesIntoDraft(current, character, replacedIndex));
+      applyGeneratedSprites(character, replacedIndex);
       showToast({
         kind: "success",
         title: t(replacedIndex === undefined ? "spriteGeneration.saved" : "spriteGeneration.replaced"),
       });
     },
-    [replaceCharacterInCache, showToast, t],
+    [applyGeneratedSprites, showToast, t],
   );
 
   const openSpriteGeneration = useCallback(() => {
@@ -268,23 +259,12 @@ export function useCharacterPageController(): CharacterPageContext {
     [existingPrefixes, inCreateMode, spritePrefixTouched],
   );
 
-  const selectedCharacterKey = selected ? selected.id || `name:${selected.name}` : "";
   const isDraftSynced = Boolean(selected && syncedCharacterKey === selectedCharacterKey);
   const selectedIsPersona = isSelfPersonaCharacter(selected);
   const nameDirty = Boolean(!inCreateMode && isDraftSynced && draft.name !== selected!.name);
   const spritePrefixDirty = Boolean(!inCreateMode && isDraftSynced && draft.sprite_prefix !== selected!.sprite_prefix);
 
   const identityPending = identitySavingField !== null || catalog.identityMutation.isPending;
-  const { aiActionPending, isSelectionActive, pendingAiActionsRef, syncGeneratedSetting, tryBeginAiAction } =
-    useCharacterAiSyncController({
-      activeCharacterKeyRef,
-      deletedCharacterKeysRef,
-      identityMutationEpochRef,
-      identityPendingRef,
-      inCreateModeRef,
-      queryClient,
-      setDraft,
-    });
 
   const {
     autoSave,
@@ -300,8 +280,10 @@ export function useCharacterPageController(): CharacterPageContext {
   } = useCharacterIdentityAndAutoSave({
     activeCharacterKeyRef,
     aiActionPending,
+    autoSavePausedRef,
+    beginCharacterJob,
     busyResumeRevision: resumeRevision,
-    busySectionsCount: busyCount,
+    busySectionsCount: busyHere,
     cancelAutoSaveRef,
     data,
     deletedCharacterKeysRef,
@@ -323,6 +305,7 @@ export function useCharacterPageController(): CharacterPageContext {
     pronunciationText,
     queryClient,
     restoreAutoSaveRef,
+    saveClosedCharacterRef,
     savePending: catalog.saveMutation.isPending,
     selected,
     selectedCharacterKey,
@@ -334,6 +317,8 @@ export function useCharacterPageController(): CharacterPageContext {
     spriteGenerationOpen,
     spritePrefixDirty,
     spritePrefixError,
+    trackSave,
+    upsertCharacterInCache,
   });
 
   const saveDraft = useCallback(() => {
@@ -341,21 +326,19 @@ export function useCharacterPageController(): CharacterPageContext {
     if (!input) {
       return;
     }
-    catalog.saveMutation.mutate(input);
-  }, [buildCharacterCreateInput, catalog.saveMutation]);
+    catalog.saveMutation.mutate({ character: input.character, sourceKey: selectedCharacterKey });
+  }, [buildCharacterCreateInput, catalog.saveMutation, selectedCharacterKey]);
 
   const selectExistingCharacter = useCallback(
     (name: string) => {
       autoSave.flush();
-      setImportGuide(null);
+      setImportGuide((current) => (current?.characterName === name ? current : null));
       isCreatingRef.current = false;
       setIsCreating(false);
-      setSpritePrefixTouched(false);
-      setNameError("");
-      setSpritePrefixError("");
+      clearIdentityErrors();
       setSelectedName(name);
     },
-    [autoSave],
+    [autoSave, clearIdentityErrors],
   );
 
   const startCreatingCharacter = useCallback(() => {
@@ -365,13 +348,12 @@ export function useCharacterPageController(): CharacterPageContext {
     activeCharacterKeyRef.current = "";
     isCreatingRef.current = true;
     setIsCreating(true);
-    setSpritePrefixTouched(false);
+    setCreateFormCount((current) => current + 1);
     setSelectedName("");
     setDraft(createCharacter(existingPrefixes));
     setPronunciationText("");
-    setNameError("");
-    setSpritePrefixError("");
-  }, [autoSave, currentCharacterName, data, existingPrefixes]);
+    clearIdentityErrors();
+  }, [autoSave, clearIdentityErrors, currentCharacterName, data, existingPrefixes]);
 
   const cancelCreatingCharacter = useCallback(() => {
     if (!data.length) {
@@ -384,11 +366,9 @@ export function useCharacterPageController(): CharacterPageContext {
     activeCharacterKeyRef.current = "";
     isCreatingRef.current = false;
     setIsCreating(false);
-    setSpritePrefixTouched(false);
-    setNameError("");
-    setSpritePrefixError("");
+    clearIdentityErrors();
     setSelectedName(targetName);
-  }, [data]);
+  }, [clearIdentityErrors, data]);
 
   const exportCurrentCharacter = useCallback(() => {
     if (!currentCharacterName) {
@@ -452,7 +432,8 @@ export function useCharacterPageController(): CharacterPageContext {
     importGuide,
     identityPending,
     identitySavingField,
-    importCharacters: (items: string[]) => catalog.importMutation.mutate(items),
+    importCharacters: (items: string[], options?: { open: boolean }) =>
+      catalog.importMutation.mutate({ items, sourceKey: options?.open === false ? null : selectedCharacterKey }),
     importPending: catalog.importMutation.isPending,
     inCreateMode,
     invalidateCharacters,
@@ -462,13 +443,14 @@ export function useCharacterPageController(): CharacterPageContext {
     isSelectionActive,
     liveNameError,
     liveSpritePrefixError,
+    loadError: charactersQuery.error,
     nameDirty,
     openSpriteGeneration,
     patchDraft: setDraft,
     pendingDelete,
     pendingRenameText,
-    preserveImportedDraft,
     pronunciationText,
+    reloadCharacters: () => void charactersQuery.refetch(),
     replaceCharacterInCache,
     requestCharacterDelete,
     saveDraft,
@@ -488,9 +470,10 @@ export function useCharacterPageController(): CharacterPageContext {
     syncGeneratedSetting,
     syncModelStateCharacter,
     tryBeginAiAction,
+    updateCharacterInCache,
     updateField,
-    upsertCharacterInCache,
     visionAvailable,
     voiceReferenceReadOnly,
+    whenSavesEnd,
   };
 }

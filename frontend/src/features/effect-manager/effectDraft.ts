@@ -19,9 +19,13 @@ export function createEffect(): Effect {
   };
 }
 
+/** Fills in the lists that older data and older backends leave out or send as null. */
 export function normalizeEffect(effect: Effect): Effect {
   return {
     ...effect,
+    audio_list: effect.audio_list ?? [],
+    image_audio_list: effect.image_audio_list ?? [],
+    image_list: effect.image_list ?? [],
     ambient_list: effect.ambient_list ?? [],
     ambient_tags: effect.ambient_tags ?? "",
     ambient_audio_list: effect.ambient_audio_list ?? [],
@@ -56,6 +60,23 @@ export function buildCreateEffectPayload(draft: Effect): Effect {
     ...restDraft,
     color: draft.color.trim() || "#5b8def",
     name: draft.name.trim(),
+  };
+}
+
+export function effectKey(effect: Pick<Effect, "id" | "name">): string {
+  return effect.id || `name:${effect.name}`;
+}
+
+/** What is typed in a scheme; the prompts of the ambience are part of it, although they are saved with a button. */
+export function effectText(
+  effect: Effect,
+): Pick<Effect, "ambient_tags" | "audio_tags" | "color" | "image_tags" | "prompt_text"> {
+  return {
+    ambient_tags: effect.ambient_tags ?? "",
+    audio_tags: effect.audio_tags ?? "",
+    color: (effect.color ?? "").trim() || "#5b8def",
+    image_tags: effect.image_tags ?? "",
+    prompt_text: effect.prompt_text ?? "",
   };
 }
 

@@ -14,6 +14,12 @@ import { useI18n } from "../../../shared/i18n";
 import { useToast, withSectionBusy } from "../../../shared/ui";
 import type { EffectPageContext } from "../effectContext";
 
+/** Taken when the button is tapped: a running automatic save may delay the work until another scheme is open. */
+interface AmbientTagsRequest {
+  ambientTags: string;
+  name: string;
+}
+
 export function useEffectAmbientController(ctx: EffectPageContext) {
   const { showToast } = useToast();
   const { t } = useI18n();
@@ -22,8 +28,7 @@ export function useEffectAmbientController(ctx: EffectPageContext) {
 
   const ambientUploadMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "effect-ambient", {
-      mutationFn: (paths: string[]) =>
-        uploadEffectAmbient({ ambientTags: ctx.draft.ambient_tags, name: ctx.currentEffectName, paths }),
+      mutationFn: (request: AmbientTagsRequest & { paths: string[] }) => uploadEffectAmbient(request),
       onError(error) {
         showToast({
           kind: "error",
@@ -46,7 +51,7 @@ export function useEffectAmbientController(ctx: EffectPageContext) {
 
   const ambientTagsSaveMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "effect-ambient", {
-      mutationFn: () => saveEffectAmbientTags({ ambientTags: ctx.draft.ambient_tags, name: ctx.currentEffectName }),
+      mutationFn: (request: AmbientTagsRequest) => saveEffectAmbientTags(request),
       onError(error) {
         showToast({
           kind: "error",
@@ -54,8 +59,11 @@ export function useEffectAmbientController(ctx: EffectPageContext) {
           title: t("common.saveFailed"),
         });
       },
-      onSuccess(effect) {
-        ctx.syncSavedEffect(effect, (current, saved) => ({ ...current, ambient_tags: saved.ambient_tags }));
+      onSuccess(effect, { ambientTags }) {
+        ctx.syncSavedEffect(effect, (current, saved) => ({
+          ...current,
+          ambient_tags: current.ambient_tags === ambientTags ? saved.ambient_tags : current.ambient_tags,
+        }));
         showToast({ kind: "success", title: t("effect.action.saveAmbientTags") });
       },
     }),
@@ -63,7 +71,7 @@ export function useEffectAmbientController(ctx: EffectPageContext) {
 
   const ambientLayersSaveMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "effect-ambient", {
-      mutationFn: (layers: string[]) => saveEffectAmbientLayers({ layers, name: ctx.currentEffectName }),
+      mutationFn: (request: { layers: string[]; name: string }) => saveEffectAmbientLayers(request),
       onError(error) {
         showToast({
           kind: "error",
@@ -79,8 +87,7 @@ export function useEffectAmbientController(ctx: EffectPageContext) {
 
   const ambientAudioUploadMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "effect-ambient", {
-      mutationFn: ({ index, path }: { index: number; path: string }) =>
-        uploadEffectAmbientAudio({ index, name: ctx.currentEffectName, path }),
+      mutationFn: (request: { index: number; name: string; path: string }) => uploadEffectAmbientAudio(request),
       onError(error) {
         showToast({
           kind: "error",
@@ -97,7 +104,7 @@ export function useEffectAmbientController(ctx: EffectPageContext) {
 
   const ambientDeleteMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "effect-ambient", {
-      mutationFn: (index: number) => deleteEffectAmbient(ctx.currentEffectName, index),
+      mutationFn: ({ index, name }: { index: number; name: string }) => deleteEffectAmbient(name, index),
       onError(error) {
         showToast({
           kind: "error",
@@ -134,9 +141,15 @@ export function useEffectAmbientController(ctx: EffectPageContext) {
       while (layers.length < ctx.draft.ambient_list.length) layers.push("back");
       layers[index] = layer === "front" ? "front" : "back";
       ctx.patchDraft((current) => ({ ...current, ambient_layers: layers }));
-      ambientLayersSaveMutation.mutate(layers);
+      ambientLayersSaveMutation.mutate({ layers, name: ctx.currentEffectName });
     },
-    [ambientLayersSaveMutation, ctx.draft.ambient_layers, ctx.draft.ambient_list.length, ctx.patchDraft],
+    [
+      ambientLayersSaveMutation,
+      ctx.currentEffectName,
+      ctx.draft.ambient_layers,
+      ctx.draft.ambient_list.length,
+      ctx.patchDraft,
+    ],
   );
 
   const handleUploadAmbient = useCallback(() => {
@@ -144,6 +157,11 @@ export function useEffectAmbientController(ctx: EffectPageContext) {
       requireNonEmptyNameWhenSaved: true,
     });
   }, [ctx.ensureSavedForAction]);
+
+  const saveRowAmbientTags = useCallback(
+    () => ambientTagsSaveMutation.mutate({ ambientTags: ctx.draft.ambient_tags, name: ctx.currentEffectName }),
+    [ambientTagsSaveMutation, ctx.currentEffectName, ctx.draft.ambient_tags],
+  );
 
   const saveAmbientTags = useCallback(() => {
     if (!ctx.currentEffectName) {
@@ -154,8 +172,8 @@ export function useEffectAmbientController(ctx: EffectPageContext) {
       });
       return;
     }
-    ambientTagsSaveMutation.mutate();
-  }, [ambientTagsSaveMutation, ctx.currentEffectName, showToast, t]);
+    saveRowAmbientTags();
+  }, [ctx.currentEffectName, saveRowAmbientTags, showToast, t]);
 
   const ambientRowTags = useMemo(
     () => tagContents(ctx.draft.ambient_tags, ctx.draft.ambient_list.length, true),
@@ -166,20 +184,21 @@ export function useEffectAmbientController(ctx: EffectPageContext) {
     ambientAudioTargetIndex,
     ambientRowTags,
     ambientUploadPickerOpen,
-    deleteAmbient: (index: number) => ambientDeleteMutation.mutate(index),
+    deleteAmbient: (index: number) => ambientDeleteMutation.mutate({ index, name: ctx.currentEffectName }),
     deletingAmbient: ambientDeleteMutation.isPending,
     handleUploadAmbient,
     saveAmbientTags,
-    saveRowAmbientTags: () => ambientTagsSaveMutation.mutate(),
+    saveRowAmbientTags,
     savingTags: ambientTagsSaveMutation.isPending,
     setAmbientAudioTargetIndex,
     setAmbientUploadPickerOpen,
     updateAmbientLayer,
     updateAmbientRowTag,
-    uploadAmbient: (paths: string[]) => ambientUploadMutation.mutate(paths),
+    uploadAmbient: (paths: string[]) =>
+      ambientUploadMutation.mutate({ ambientTags: ctx.draft.ambient_tags, name: ctx.currentEffectName, paths }),
     uploadAmbientAudio: (path: string) => {
       if (ambientAudioTargetIndex !== null) {
-        ambientAudioUploadMutation.mutate({ index: ambientAudioTargetIndex, path });
+        ambientAudioUploadMutation.mutate({ index: ambientAudioTargetIndex, name: ctx.currentEffectName, path });
       }
     },
     uploadingAmbient: ambientUploadMutation.isPending,

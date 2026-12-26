@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction } from "react";
 import { useCallback } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import {
   annotateCharacterVoiceReferences,
@@ -20,7 +20,9 @@ import type {
   VoiceReferenceUpdateItem,
 } from "../../../shared/platform/types";
 import { useToast, withSectionBusy } from "../../../shared/ui";
+import { requestCharacterRow } from "../characterCatalogCache";
 import type { CharacterPageContext } from "../characterContext";
+import { characterNameKey } from "../characterSelection";
 import type { VoiceRefRowDraft } from "./voiceReferenceValidation";
 
 export interface ScopedVoiceMutationTarget {
@@ -79,6 +81,9 @@ export function useCharacterVoiceReferenceMutations(
 ) {
   const { showToast } = useToast();
   const { t } = useI18n();
+  const queryClient = useQueryClient();
+  const changeRow = (name: string, request: () => Promise<Character>) =>
+    requestCharacterRow(queryClient, characterNameKey({ name }), request);
 
   const notifyError = useCallback(
     (error: unknown) => {
@@ -106,13 +111,14 @@ export function useCharacterVoiceReferenceMutations(
   );
 
   const applySavedCharacterResult = useCallback(
-    (saved: Character, variables: ScopedVoiceMutationTarget & { originalName?: string; saveFirst: boolean }) => {
+    (saved: Character, variables: ScopedVoiceMutationTarget & { character: Character; saveFirst: boolean }) => {
       const active = ctx.isSelectionActive(variables.sourceKey, variables.wasCreating);
       if (variables.saveFirst) {
         if (active) {
           ctx.applyUploadedCharacter(saved, {
-            originalName: variables.originalName,
             saveFirst: true,
+            sent: variables.character,
+            sourceKey: variables.sourceKey,
           });
         } else {
           ctx.replaceCharacterInCache(saved);
@@ -129,7 +135,7 @@ export function useCharacterVoiceReferenceMutations(
     withSectionBusy(ctx.beginSectionBusy, "character-voice-references", {
       mutationFn: async ({ character, originalName, paths, saveFirst }: UploadVoiceRefsVars) => {
         const targetChar = saveFirst ? await saveCharacter(character, originalName) : character;
-        return uploadCharacterVoiceReferences({ name: targetChar.name, paths });
+        return changeRow(targetChar.name, () => uploadCharacterVoiceReferences({ name: targetChar.name, paths }));
       },
       onError: notifyError,
       onSuccess(saved, variables) {
@@ -147,7 +153,7 @@ export function useCharacterVoiceReferenceMutations(
   const updateMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "character-voice-references", {
       mutationFn: ({ characterName, items }: UpdateVoiceRefsVars) =>
-        updateCharacterVoiceReferences({ name: characterName, items }),
+        changeRow(characterName, () => updateCharacterVoiceReferences({ name: characterName, items })),
       onError: notifyError,
       onSuccess(saved, variables) {
         if (ctx.isSelectionActive(variables.sourceKey, variables.wasCreating)) {
@@ -167,7 +173,7 @@ export function useCharacterVoiceReferenceMutations(
   const deleteMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "character-voice-references", {
       mutationFn: ({ characterName, ids }: DeleteVoiceRefsVars) =>
-        deleteCharacterVoiceReferences({ name: characterName, ids }),
+        changeRow(characterName, () => deleteCharacterVoiceReferences({ name: characterName, ids })),
       onError: notifyError,
       onSuccess(saved, variables) {
         if (ctx.isSelectionActive(variables.sourceKey, variables.wasCreating)) {

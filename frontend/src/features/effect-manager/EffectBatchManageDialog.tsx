@@ -3,18 +3,21 @@ import { useMemo } from "react";
 import type { Effect } from "../../entities/config/types";
 import { useOpenAssetFolder } from "../../entities/files/useOpenAssetFolder";
 import { useI18n } from "../../shared/i18n";
+import { isDesktopOnlyFeaturesHidden } from "../../shared/platform/runtimeTarget";
 import {
   BatchManageCountButton,
   BatchManageDialog,
+  listBatchNames,
   resolveSafeSwatchColor,
   type BatchManageColumn,
+  type BatchRunner,
 } from "../../shared/ui";
 
 interface EffectBatchManageDialogProps {
   deletePending?: boolean;
   effects: Effect[];
-  onBatchDelete: (targets: Effect[]) => Promise<string[]>;
-  onBatchExport: (targets: Effect[]) => Promise<void>;
+  onBatchDelete: BatchRunner<Effect>;
+  onBatchExport: BatchRunner<Effect>;
   onClose: () => void;
   open: boolean;
 }
@@ -28,7 +31,7 @@ export function EffectBatchManageDialog({
   open,
 }: EffectBatchManageDialogProps) {
   const { t } = useI18n();
-  const { isOpening, openFolder } = useOpenAssetFolder();
+  const { folderProps } = useOpenAssetFolder();
 
   const columns = useMemo<BatchManageColumn<Effect>[]>(
     () => [
@@ -63,13 +66,12 @@ export function EffectBatchManageDialog({
           };
           return (
             <BatchManageCountButton
-              busy={isOpening(request)}
+              {...folderProps(request)}
               count={effect.audio_list?.length ?? 0}
               label={t("common.batchOpenFolder", {
                 folder: t("effect.batch.colAudio"),
                 name: effect.name,
               })}
-              onClick={() => void openFolder(request)}
             />
           );
         },
@@ -88,13 +90,12 @@ export function EffectBatchManageDialog({
           };
           return (
             <BatchManageCountButton
-              busy={isOpening(request)}
+              {...folderProps(request)}
               count={effect.image_list?.length ?? 0}
               label={t("common.batchOpenFolder", {
                 folder: t("effect.batch.colImages"),
                 name: effect.name,
               })}
-              onClick={() => void openFolder(request)}
             />
           );
         },
@@ -113,25 +114,32 @@ export function EffectBatchManageDialog({
           };
           return (
             <BatchManageCountButton
-              busy={isOpening(request)}
+              {...folderProps(request)}
               count={effect.ambient_list?.length ?? 0}
               label={t("common.batchOpenFolder", {
                 folder: t("effect.batch.colAmbient"),
                 name: effect.name,
               })}
-              onClick={() => void openFolder(request)}
             />
           );
         },
         width: "22%",
       },
     ],
-    [isOpening, openFolder, t],
+    [folderProps, t],
   );
 
   return (
     <BatchManageDialog
       cancelLabel={t("common.cancel")}
+      card={(effect) => ({
+        color: resolveSafeSwatchColor(effect.color),
+        name: effect.name,
+        summary: t("effect.mobile.count", {
+          audio: effect.audio_list?.length ?? 0,
+          images: (effect.image_list?.length ?? 0) + (effect.ambient_list?.length ?? 0),
+        }),
+      })}
       clearSearchLabel={t("common.clearSearch")}
       clearSelectionLabel={t("common.clearSelection")}
       closeLabel={t("common.close")}
@@ -139,7 +147,10 @@ export function EffectBatchManageDialog({
       deleteConfirmBody={(rows) =>
         t("effect.batch.deleteConfirmBody", {
           count: rows.length,
-          names: rows.map((item) => item.name).join(", "),
+          names: listBatchNames(
+            rows.map((item) => item.name),
+            t,
+          ),
         })
       }
       deleteConfirmLabel={t("common.delete")}
@@ -154,7 +165,7 @@ export function EffectBatchManageDialog({
       getRowSearchText={(effect) => effect.name}
       noResultsTitle={t("common.batchNoResults")}
       onBatchDelete={onBatchDelete}
-      onBatchExport={onBatchExport}
+      onBatchExport={isDesktopOnlyFeaturesHidden() ? undefined : onBatchExport}
       onClose={onClose}
       open={open}
       rowSelectLabel={(effect) => t("common.batchSelectItem", { name: effect.name })}

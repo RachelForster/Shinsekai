@@ -3,20 +3,20 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { backgroundsQueryKey, saveBackground } from "../../../entities/background/repository";
 import type { Background } from "../../../entities/config/types";
+import type { ClosedDrafts } from "../../../shared/hooks/useClosedDrafts";
 import { useDebouncedAutoSave } from "../../../shared/hooks/useDebouncedAutoSave";
 import { useI18n } from "../../../shared/i18n";
 import { useToast } from "../../../shared/ui";
-import { serializeBackgroundNonIdentity, upsertCatalogBackground } from "../backgroundUtils";
+import { backgroundKey, serializeBackgroundNonIdentity, upsertCatalogBackground } from "../backgroundUtils";
 
 interface UseBackgroundAutoSaveControllerOptions {
   activeBackgroundKeyRef: MutableRefObject<string>;
   busyResumeRevision: number;
-  busySectionsCount: number;
   cancelAutoSaveRef: MutableRefObject<(targetKey?: string) => Promise<void>>;
+  closedDrafts: ClosedDrafts<Background>;
   currentDraft: Background;
   data: Background[];
   deletedBackgroundKeysRef: MutableRefObject<Set<string>>;
-  deletePending: boolean;
   discardAutoSaveRef: MutableRefObject<(targetKey?: string) => Promise<void>>;
   identityMutation: {
     isPending: boolean;
@@ -34,12 +34,13 @@ interface UseBackgroundAutoSaveControllerOptions {
   inCreateMode: boolean;
   isCreatingRef: MutableRefObject<boolean>;
   isDraftSynced: boolean;
+  /** Something that is still running changes the open group, so it must not be saved now. */
+  isOpenGroupBusy: boolean;
   nameDirty: boolean;
   nameError: string;
   pendingBackgroundDelete: string | null;
   queryClient: QueryClient;
   restoreAutoSaveRef: MutableRefObject<(targetKey?: string) => void>;
-  savePending: boolean;
   selected: Background | undefined;
   selectedBackgroundKey: string;
   setDraft: Dispatch<SetStateAction<Background>>;
@@ -54,24 +55,23 @@ interface UseBackgroundAutoSaveControllerOptions {
 export function useBackgroundAutoSaveController({
   activeBackgroundKeyRef,
   busyResumeRevision,
-  busySectionsCount,
   cancelAutoSaveRef,
+  closedDrafts,
   currentDraft,
   data,
   deletedBackgroundKeysRef,
-  deletePending,
   discardAutoSaveRef,
   identityMutation,
   identitySavingField,
   inCreateMode,
   isCreatingRef,
   isDraftSynced,
+  isOpenGroupBusy,
   nameDirty,
   nameError,
   pendingBackgroundDelete,
   queryClient,
   restoreAutoSaveRef,
-  savePending,
   selected,
   selectedBackgroundKey,
   setDraft,
@@ -157,16 +157,7 @@ export function useBackgroundAutoSaveController({
       };
     },
     currentKey: currentAutoSaveKey,
-    enabled: Boolean(
-      !inCreateMode &&
-      isDraftSynced &&
-      identitySavingField === null &&
-      !identityMutation.isPending &&
-      !savePending &&
-      !deletePending &&
-      busySectionsCount === 0 &&
-      !pendingBackgroundDelete,
-    ),
+    enabled: Boolean(!inCreateMode && isDraftSynced && !isOpenGroupBusy && !pendingBackgroundDelete),
     onError(error) {
       showToast({
         kind: "error",
@@ -174,24 +165,32 @@ export function useBackgroundAutoSaveController({
         title: t("common.saveFailed"),
       });
     },
-    async onSave({ background, originalName }, { isSuperseded, resetKey }) {
-      const saved = await saveBackground(background, originalName);
-      if (
-        isSuperseded() ||
-        deletedBackgroundKeysRef.current.has(resetKey) ||
-        deletedBackgroundKeysRef.current.has(`name:${originalName}`)
-      ) {
-        return;
-      }
-      queryClient.setQueryData<Background[]>(backgroundsQueryKey, (current = []) =>
-        upsertCatalogBackground(current, saved, originalName),
-      );
-      if (saved.id && !isCreatingRef.current && activeBackgroundKeyRef.current === resetKey) {
-        activeBackgroundKeyRef.current = saved.id;
-        setSyncedBackgroundKey(saved.id);
-        setDraft((current) => (current.id ? current : { ...current, id: saved.id }));
-      }
-    },
+    onSave: ({ background, originalName }, { resetKey }) =>
+      closedDrafts.trackSave(resetKey, async () => {
+        const listed = () =>
+          queryClient.getQueryData<Background[]>(backgroundsQueryKey)?.find((item) => backgroundKey(item) === resetKey);
+        const before = listed();
+        const saved = await saveBackground(background, originalName);
+        const row = listed();
+        if (
+          !row &&
+          (deletedBackgroundKeysRef.current.has(resetKey) ||
+            deletedBackgroundKeysRef.current.has(`name:${originalName}`))
+        ) {
+          return;
+        }
+        // Also when a job has taken over from this save: what is typed next is compared with the list.
+        const next = closedDrafts.rowAfterSave(saved, before, row);
+        queryClient.setQueryData<Background[]>(backgroundsQueryKey, (current = []) =>
+          upsertCatalogBackground(current, next, originalName),
+        );
+        if (saved.id && !isCreatingRef.current && activeBackgroundKeyRef.current === resetKey) {
+          activeBackgroundKeyRef.current = saved.id;
+          setSyncedBackgroundKey(saved.id);
+          setDraft((current) => (current.id ? current : { ...current, id: saved.id }));
+        }
+      }),
+    opensLatestDraft: true,
     rescheduleToken: busyResumeRevision,
     resetKey: selected ? selected.id || `name:${selected.name}` : "__creating__",
   });

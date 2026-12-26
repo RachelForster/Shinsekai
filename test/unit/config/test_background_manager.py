@@ -119,3 +119,25 @@ def test_background_creation_allocates_unique_prefixes_and_protects_shared_legac
     )
     assert not img_a.exists()
     assert img_b.exists()
+
+
+def test_a_background_whose_files_are_in_use_still_counts_as_deleted(tmp_path, monkeypatch):
+    from config.background_ops import ConfigManagerBackgroundTarget, delete_background_and_assets
+
+    folder = tmp_path / "backgrounds" / "school"
+    folder.mkdir(parents=True)
+    manager = build_manager([Background(name="School", sprite_prefix="school")])
+
+    def in_use(_path):
+        raise PermissionError("in use")
+
+    monkeypatch.setattr("config.background_ops.profile.shutil.rmtree", in_use)
+    _message, names = delete_background_and_assets(
+        ConfigManagerBackgroundTarget(manager._config_manager),
+        "School",
+        upload_dir=tmp_path / "backgrounds",
+        bgm_dir=tmp_path / "bgm",
+    )
+
+    assert names == []
+    assert manager._config_manager.config.background_list == []

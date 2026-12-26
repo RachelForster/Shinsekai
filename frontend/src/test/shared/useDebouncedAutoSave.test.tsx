@@ -316,4 +316,161 @@ describe("useDebouncedAutoSave", () => {
     });
     expect(onSave).toHaveBeenCalledWith({ currentKey: "edited-2" }, expect.objectContaining({ resetKey: "item-1" }));
   });
+
+  it("saves again after restore() lifts a cancel", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const { rerender, result } = renderHook(
+      ({ currentKey, enabled }: { currentKey: string; enabled: boolean }) =>
+        useDebouncedAutoSave({
+          baselineKey: "base",
+          buildPayload: () => currentKey,
+          currentKey,
+          debounceMs: 600,
+          enabled,
+          onSave,
+          resetKey: "item-1",
+        }),
+      { initialProps: { currentKey: "edited-1", enabled: true } },
+    );
+    await act(async () => {
+      await result.current.cancel("item-1");
+    });
+    rerender({ currentKey: "edited-2", enabled: false });
+    rerender({ currentKey: "edited-2", enabled: true });
+    await act(async () => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(onSave).not.toHaveBeenCalled();
+
+    // The delete failed: the edit that waited is saved once the item can be edited again.
+    act(() => result.current.restore("item-1"));
+    rerender({ currentKey: "edited-2", enabled: false });
+    rerender({ currentKey: "edited-2", enabled: true });
+    await act(async () => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith("edited-2", expect.objectContaining({ resetKey: "item-1" }));
+    expect(result.current.phase).toBe("saved");
+  });
+
+  describe("while a save is slow", () => {
+    interface Item {
+      baselineKey: string;
+      currentKey: string;
+      enabled?: boolean;
+      resetKey: string;
+    }
+
+    /** An item editor whose first save waits for `answer`; every later one succeeds at once. */
+    function renderItem(initial: Item) {
+      let answer!: { reject: (error: Error) => void; resolve: () => void };
+      const onError = vi.fn();
+      const onSave = vi
+        .fn<(payload: string, context: { isSuperseded: () => boolean; resetKey: string }) => Promise<void>>()
+        .mockImplementationOnce(() => new Promise((resolve, reject) => (answer = { reject, resolve })))
+        .mockResolvedValue(undefined);
+      const hook = renderHook(
+        (item: Item) =>
+          useDebouncedAutoSave<string>({
+            baselineKey: item.baselineKey,
+            buildPayload: () => item.currentKey,
+            currentKey: item.currentKey,
+            enabled: item.enabled ?? true,
+            onError,
+            onSave,
+            resetKey: item.resetKey,
+            validate: (payload) => (payload === "invalid" ? "Not allowed" : null),
+          }),
+        { initialProps: initial },
+      );
+      return {
+        ...hook,
+        answer: (error?: Error) =>
+          act(async () => {
+            if (error) {
+              answer.reject(error);
+            } else {
+              answer.resolve();
+            }
+          }),
+        onError,
+        onSave,
+        sent: () => onSave.mock.calls.map(([payload, { resetKey }]) => `${resetKey}: ${payload}`),
+        wait: () =>
+          act(async () => {
+            await vi.advanceTimersByTimeAsync(600);
+          }),
+      };
+    }
+
+    it("still sends what waits behind it when the item is opened again with its former text", async () => {
+      const { answer, rerender, sent, wait } = renderItem({ baselineKey: "old", currentKey: "first", resetKey: "a" });
+      await wait();
+      rerender({ baselineKey: "old", currentKey: "second", resetKey: "a" });
+      rerender({ baselineKey: "other", currentKey: "other", resetKey: "b" });
+      rerender({ baselineKey: "old", currentKey: "old", resetKey: "a" });
+
+      await answer();
+      expect(sent()).toEqual(["a: first", "a: second"]);
+
+      // The replies move the baseline; the text on screen is from before them, and nobody has typed it.
+      rerender({ baselineKey: "first", currentKey: "old", resetKey: "a" });
+      rerender({ baselineKey: "second", currentKey: "old", resetKey: "a" });
+      await wait();
+      expect(sent()).toEqual(["a: first", "a: second"]);
+
+      rerender({ baselineKey: "second", currentKey: "third", resetKey: "a" });
+      await wait();
+      expect(sent()).toEqual(["a: first", "a: second", "a: third"]);
+    });
+
+    it("sends a text that was put back before the item was left", async () => {
+      const { answer, rerender, sent, wait } = renderItem({ baselineKey: "old", currentKey: "first", resetKey: "a" });
+      await wait();
+      rerender({ baselineKey: "old", currentKey: "old", resetKey: "a" });
+      rerender({ baselineKey: "other", currentKey: "other", resetKey: "b" });
+      await answer();
+      expect(sent()).toEqual(["a: first", "a: old"]);
+    });
+
+    it("tells about its failure again once the draft relies on it again", async () => {
+      const { answer, onError, rerender, result, sent, wait } = renderItem({
+        baselineKey: "old",
+        currentKey: "first",
+        resetKey: "a",
+      });
+      await wait();
+      // A dialog takes over for a moment, and is closed without having done anything.
+      act(() => void result.current.discardPending());
+      rerender({ baselineKey: "old", currentKey: "first", enabled: false, resetKey: "a" });
+      rerender({ baselineKey: "old", currentKey: "first", resetKey: "a" });
+      expect(result.current.phase).toBe("saving");
+
+      await answer(new Error("offline"));
+      expect(result.current.phase).toBe("error");
+      expect(onError).toHaveBeenCalledTimes(1);
+      await act(async () => result.current.retry());
+      expect(sent()).toEqual(["a: first", "a: first"]);
+      expect(result.current.phase).toBe("saved");
+    });
+
+    it("saves a closed item after it, and not at all when its content is invalid", async () => {
+      const { answer, onError, rerender, result, sent, wait } = renderItem({
+        baselineKey: "old",
+        currentKey: "first",
+        resetKey: "a",
+      });
+      await wait();
+      rerender({ baselineKey: "other", currentKey: "other", resetKey: "b" });
+      act(() => result.current.saveClosed({ currentKey: "second", payload: "second", resetKey: "a" }));
+      expect(sent()).toEqual(["a: first"]);
+      await answer();
+      expect(sent()).toEqual(["a: first", "a: second"]);
+
+      act(() => result.current.saveClosed({ currentKey: "invalid", payload: "invalid", resetKey: "a" }));
+      expect(sent()).toHaveLength(2);
+      expect(onError).toHaveBeenCalledWith(new Error("Not allowed"), expect.objectContaining({ resetKey: "a" }));
+    });
+  });
 });

@@ -1,0 +1,131 @@
+import { useMemo, type MutableRefObject } from "react";
+import type { QueryClient } from "@tanstack/react-query";
+
+import type { Character } from "../../../entities/config/types";
+import { findCatalogCharacter } from "../characterCatalogCache";
+import { mergePronunciationText, mergeSavedCharacter } from "../characterDraftMerge";
+import {
+  buildCommittedCharacterPayload,
+  pronunciationTextToMap,
+  serializeCharacterNonIdentity,
+} from "../characterEditorUtils";
+import { characterKey, characterNameKey } from "../characterSelection";
+import { characterWorkOf, type UnsavedCharacterEdits } from "../characterWork";
+import type { CharacterSavePayload } from "./useCharacterAutoSave";
+
+export interface UnsavedCharacterEditsStore {
+  /** Changes the text of a closed character along with what a job has written into it. */
+  amend: (key: string, changes: Partial<Character>) => void;
+  /** Gives up what was typed in a character. */
+  forget: (character: Pick<Character, "id" | "name">) => void;
+  /**
+   * Takes over from the page when it opens something else. While `paused`, the page had not been allowed to save the
+   * character yet; it is saved from here as soon as nothing works on it any more.
+   */
+  keep: (key: string, edits: UnsavedCharacterEdits, paused: boolean) => void;
+  settleSave: (character: Partial<Character>, taken: Partial<Character>) => void;
+  startSave: (key: string, character: Partial<Character>) => void;
+  /** Hands the edits back, on top of the character's current `row`, when it is opened again. */
+  take: (row: Character) => UnsavedCharacterEdits | undefined;
+}
+
+interface UseUnsavedCharacterEditsOptions {
+  queryClient: QueryClient;
+  saveClosedCharacterRef: MutableRefObject<(key: string, payload: CharacterSavePayload) => void>;
+  whenJobsEnd: (keys: string[]) => Promise<void>;
+}
+
+function committedCharacter({ draft, pronunciationText }: UnsavedCharacterEdits, row: Character): Character {
+  return buildCommittedCharacterPayload(draft, pronunciationTextToMap(pronunciationText), row);
+}
+
+function isSaved({ base, draft, pronunciationText, sent }: UnsavedCharacterEdits): boolean {
+  const typed = serializeCharacterNonIdentity(draft, pronunciationTextToMap(pronunciationText));
+  return !sent && typed === serializeCharacterNonIdentity(base);
+}
+
+function editsOnRow(edits: UnsavedCharacterEdits, row: Character): UnsavedCharacterEdits {
+  const merged = {
+    ...edits,
+    draft: mergeSavedCharacter(edits.draft, edits.base, row, edits.sent),
+    pronunciationText: mergePronunciationText(edits.pronunciationText, edits.base, row, edits.sent),
+  };
+  return { ...merged, base: row, draft: { ...structuredClone(row), ...committedCharacter(merged, row) } };
+}
+
+/** Keeps what was typed in characters that are not open any more, until the server has it. */
+export function useUnsavedCharacterEdits({
+  queryClient,
+  saveClosedCharacterRef,
+  whenJobsEnd,
+}: UseUnsavedCharacterEditsOptions): UnsavedCharacterEditsStore {
+  return useMemo(() => {
+    const work = characterWorkOf(queryClient);
+    const { edits } = work;
+
+    const saveWhenJobsEnd = async (key: string, kept: UnsavedCharacterEdits) => {
+      await whenJobsEnd([key, characterNameKey(kept.base)]);
+      if (edits.get(key) !== kept) {
+        return;
+      }
+      const row = findCatalogCharacter(queryClient, key);
+      const current = row && editsOnRow(kept, row);
+      if (!row || !current || isSaved(current)) {
+        edits.delete(key);
+        return;
+      }
+      edits.set(key, current);
+      saveClosedCharacterRef.current(key, { character: committedCharacter(current, row), originalName: row.name });
+    };
+
+    return {
+      amend(key, changes) {
+        const kept = edits.get(key);
+        if (kept) {
+          kept.draft = { ...kept.draft, ...changes };
+        }
+      },
+      forget(character) {
+        edits.delete(characterKey(character));
+        edits.delete(characterNameKey(character));
+      },
+      keep(key, kept, paused) {
+        if (isSaved(kept)) {
+          return;
+        }
+        edits.set(key, kept);
+        if (paused) {
+          void saveWhenJobsEnd(key, kept);
+        }
+      },
+      settleSave(character, taken) {
+        work.settleSave(character, taken);
+        const [key, kept] = [...edits].find(([, item]) => item.sent === character) ?? [];
+        if (!key || !kept) {
+          return;
+        }
+        kept.base = { ...kept.base, ...taken };
+        kept.sent = undefined;
+        if (isSaved(kept)) {
+          edits.delete(key);
+        }
+      },
+      startSave(key, character) {
+        work.startSave(key, character);
+        const kept = edits.get(key);
+        if (kept) {
+          kept.sent = character;
+        }
+      },
+      take(row) {
+        const key = [characterKey(row), characterNameKey(row)].find((item) => edits.has(item));
+        const kept = key && edits.get(key);
+        if (!key || !kept) {
+          return undefined;
+        }
+        edits.delete(key);
+        return editsOnRow(kept, row);
+      },
+    };
+  }, [queryClient, saveClosedCharacterRef, whenJobsEnd]);
+}

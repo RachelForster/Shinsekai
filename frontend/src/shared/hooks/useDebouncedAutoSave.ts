@@ -1,33 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-export type AutoSavePhase = "idle" | "pending" | "saving" | "saved" | "error";
+import type {
+  AutoSavePhase,
+  OpenedDraft,
+  PendingAutoSave,
+  RunningAutoSave,
+  UseDebouncedAutoSaveOptions,
+} from "./autoSaveTypes";
 
-export interface AutoSaveContext {
-  isSuperseded: () => boolean;
-  resetKey: string;
-}
-
-export interface UseDebouncedAutoSaveOptions<TPayload> {
-  baselineKey: string;
-  buildPayload: () => TPayload;
-  currentKey: string;
-  debounceMs?: number;
-  enabled: boolean;
-  onError?: (error: unknown, context: AutoSaveContext) => void;
-  onSave: (payload: TPayload, context: AutoSaveContext) => Promise<unknown>;
-  rescheduleToken?: number;
-  resetKey: string;
-  validate?: (payload: TPayload) => string | null;
-}
-
-interface PendingAutoSave<TPayload> {
-  compositeKey: string;
-  onError?: (error: unknown, context: AutoSaveContext) => void;
-  onSave: (payload: TPayload, context: AutoSaveContext) => Promise<unknown>;
-  payload: TPayload;
-  resetKey: string;
-  useCapturedPayload?: boolean;
-}
+export type { AutoSaveContext, AutoSavePhase, UseDebouncedAutoSaveOptions } from "./autoSaveTypes";
 
 export function useDebouncedAutoSave<TPayload>({
   baselineKey,
@@ -37,6 +18,7 @@ export function useDebouncedAutoSave<TPayload>({
   enabled,
   onError,
   onSave,
+  opensLatestDraft = false,
   rescheduleToken,
   resetKey,
   validate,
@@ -61,7 +43,7 @@ export function useDebouncedAutoSave<TPayload>({
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingRef = useRef<PendingAutoSave<TPayload> | null>(null);
   const inFlightByKeyRef = useRef<Map<string, Promise<void>>>(new Map());
-  const inFlightCompositeByKeyRef = useRef<Map<string, string>>(new Map());
+  const runningByKeyRef = useRef<Map<string, RunningAutoSave>>(new Map());
   const queuedByKeyRef = useRef<Map<string, PendingAutoSave<TPayload>>>(new Map());
   const cancelledKeysRef = useRef<Set<string>>(new Set());
   const keyGenerationRef = useRef<Map<string, number>>(new Map());
@@ -69,6 +51,7 @@ export function useDebouncedAutoSave<TPayload>({
   const failedMessageRef = useRef("");
   const lastSavedResetKeyRef = useRef<string | null>(null);
   const activeResetKeyRef = useRef(resetKey);
+  const openedDraftRef = useRef<OpenedDraft | null>(null);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -156,10 +139,13 @@ export function useDebouncedAutoSave<TPayload>({
             queuedByKeyRef.current.delete(key);
             break;
           }
-          const runGen = keyGenerationRef.current.get(key) ?? 0;
+          const running: RunningAutoSave = {
+            compositeKey: current.compositeKey,
+            generation: keyGenerationRef.current.get(key) ?? 0,
+          };
           const isSuperseded = () =>
-            cancelledKeysRef.current.has(key) || (keyGenerationRef.current.get(key) ?? 0) !== runGen;
-          inFlightCompositeByKeyRef.current.set(key, current.compositeKey);
+            cancelledKeysRef.current.has(key) || (keyGenerationRef.current.get(key) ?? 0) !== running.generation;
+          runningByKeyRef.current.set(key, running);
           try {
             await current.onSave(current.payload, { isSuperseded, resetKey: key });
             if (failedKeyRef.current === current.compositeKey) {
@@ -203,7 +189,7 @@ export function useDebouncedAutoSave<TPayload>({
 
       const flightPromise = runLoop(preparedSnapshot).finally(() => {
         inFlightByKeyRef.current.delete(key);
-        inFlightCompositeByKeyRef.current.delete(key);
+        runningByKeyRef.current.delete(key);
         if (activeResetKeyRef.current !== key) {
           cancelledKeysRef.current.delete(key);
         }
@@ -231,7 +217,10 @@ export function useDebouncedAutoSave<TPayload>({
       if (pendingRef.current?.resetKey === key) {
         pendingRef.current = null;
       }
-      queuedByKeyRef.current.delete(key);
+      if (queuedByKeyRef.current.delete(key) && activeResetKeyRef.current === key) {
+        // That save had what the open draft shows, so the draft itself has to be saved now.
+        openedDraftRef.current = { clean: false, currentKey: "", edited: true };
+      }
       if (failedKeyRef.current?.startsWith(`${key}::`)) {
         failedKeyRef.current = null;
         failedMessageRef.current = "";
@@ -271,6 +260,27 @@ export function useDebouncedAutoSave<TPayload>({
     [bumpGeneration, clearTimer],
   );
 
+  /** Saves an item that is not open any more; it takes its turn after a save of that item that is still running. */
+  const saveClosed = useCallback(
+    (closed: { currentKey: string; payload: TPayload; resetKey: string }) => {
+      const validationError = validateRef.current ? validateRef.current(closed.payload) : null;
+      if (validationError) {
+        onErrorRef.current?.(new Error(validationError), { isSuperseded: () => false, resetKey: closed.resetKey });
+        return;
+      }
+      void executePending({
+        compositeKey: `${closed.resetKey}::${closed.currentKey}`,
+        onError: onErrorRef.current,
+        onSave: onSaveRef.current,
+        payload: closed.payload,
+        resetKey: closed.resetKey,
+        useCapturedPayload: true,
+      });
+    },
+    [executePending],
+  );
+
+  /** Lifts `cancel` for a key when what it was cancelled for did not happen, such as a delete that failed. */
   const restore = useCallback((targetResetKey?: string) => {
     const key = targetResetKey ?? activeResetKeyRef.current;
     if (!cancelledKeysRef.current.delete(key)) {
@@ -296,6 +306,7 @@ export function useDebouncedAutoSave<TPayload>({
       }
       cancelledKeysRef.current.delete(resetKey);
       activeResetKeyRef.current = resetKey;
+      openedDraftRef.current = null;
       failedKeyRef.current = null;
       failedMessageRef.current = "";
       setPhase(inFlightByKeyRef.current.has(resetKey) ? "saving" : "idle");
@@ -320,10 +331,21 @@ export function useDebouncedAutoSave<TPayload>({
       return;
     }
 
-    if (currentKey === baselineKey) {
+    const compositeKey = `${resetKey}::${currentKey}`;
+    const running = runningByKeyRef.current.get(resetKey);
+    const opened = openedDraftRef.current ?? { clean: currentKey === baselineKey, currentKey, edited: false };
+    opened.edited ||= opened.currentKey !== currentKey;
+    openedDraftRef.current = opened;
+    // Nothing has been typed since the item was opened: a save from before that is still on its way has the newer text.
+    const untouched = !opensLatestDraft && opened.clean && !opened.edited;
+    // What has been put back still has to be saved when a running save is about to leave something else behind.
+    const undoesRunning = running !== undefined && running.compositeKey !== compositeKey;
+    if (untouched || (currentKey === baselineKey && !undoesRunning)) {
       clearTimer();
       pendingRef.current = null;
-      queuedByKeyRef.current.delete(resetKey);
+      if (!untouched) {
+        queuedByKeyRef.current.delete(resetKey);
+      }
       failedKeyRef.current = null;
       failedMessageRef.current = "";
       if (!inFlightByKeyRef.current.has(resetKey)) {
@@ -344,7 +366,6 @@ export function useDebouncedAutoSave<TPayload>({
       return;
     }
 
-    const compositeKey = `${resetKey}::${currentKey}`;
     if (failedKeyRef.current === compositeKey) {
       clearTimer();
       pendingRef.current = null;
@@ -359,7 +380,9 @@ export function useDebouncedAutoSave<TPayload>({
       return;
     }
 
-    if (inFlightCompositeByKeyRef.current.get(resetKey) === compositeKey) {
+    if (running?.compositeKey === compositeKey) {
+      // The draft relies on that save again, also when something else had taken over from it for a while.
+      running.generation = keyGenerationRef.current.get(resetKey) ?? 0;
       clearTimer();
       pendingRef.current = null;
       queuedByKeyRef.current.delete(resetKey);
@@ -393,6 +416,7 @@ export function useDebouncedAutoSave<TPayload>({
     debounceMs,
     enabled,
     executePending,
+    opensLatestDraft,
     rescheduleToken,
     resetKey,
     restoreRevision,
@@ -441,5 +465,6 @@ export function useDebouncedAutoSave<TPayload>({
     phase,
     restore,
     retry,
+    saveClosed,
   };
 }
