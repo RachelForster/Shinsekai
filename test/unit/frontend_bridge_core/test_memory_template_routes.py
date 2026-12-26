@@ -71,6 +71,7 @@ def test_template_route_contracts_remain_stable() -> None:
         ("POST", "/api/templates/generate"),
         ("POST", "/api/templates/presets"),
         ("POST", "/api/templates/session"),
+        ("POST", "/api/templates/session/draft"),
         ("PUT", "/api/templates"),
         ("PUT", "/api/templates/presets"),
     }

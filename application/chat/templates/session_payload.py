@@ -11,6 +11,7 @@ from application.chat.presentation.initial_sprite import (
 )
 from application.runtime.state import BridgeState
 from config.config_manager import character_name_key
+from core.chat_history.models import VALID_MEMORY_MODES
 
 from .catalog import _resolve_template_character_names
 from .presets import _normalize_applied_presets
@@ -22,7 +23,11 @@ from .serialization import (
     _session_string_list,
     _template_dir,
 )
-from .session_reconcile import _reconcile_template_session_characters
+from .session_reconcile import (
+    PersistRepair,
+    _persist_template_session_repair,
+    _reconcile_template_session_characters,
+)
 
 
 def _template_session_to_frontend(
@@ -67,6 +72,8 @@ def _template_session_to_frontend(
     payload["playerCharacter"] = str(raw.get("player_character") or "")
     payload["readPlayerSpeech"] = bool(raw.get("read_player_speech", False))
     payload["allowPlayerDialogue"] = bool(raw.get("allow_player_dialogue", True))
+    if (memory_mode := str(raw.get("memory_mode") or "")) in VALID_MEMORY_MODES:
+        payload["memoryMode"] = memory_mode
     if isinstance(auto_switch := raw.get("auto_outfit_switch"), bool):
         payload["autoOutfitSwitch"] = auto_switch
     if isinstance(initial_outfits := raw.get("initial_outfits"), dict):
@@ -93,7 +100,9 @@ def _has_untranslated_template_keys(*values: Any) -> bool:
 
 
 def _repair_template_session_if_needed(
-    state: BridgeState, raw: dict[str, Any] | None
+    state: BridgeState,
+    raw: dict[str, Any] | None,
+    persist: PersistRepair = _persist_template_session_repair,
 ) -> dict[str, Any] | None:
     if not raw or not _has_untranslated_template_keys(
         raw.get("scenario_text"), raw.get("system_template_text")
@@ -133,9 +142,7 @@ def _repair_template_session_if_needed(
         repaired["scenario_text"] = ""
     repaired["system_template_text"] = content
     try:
-        from application.chat.history.session_store import save_template_session
-
-        save_template_session(state.template_dir_path, repaired)
+        persist(state, repaired)
     except Exception:
         pass
     return repaired
@@ -208,8 +215,23 @@ def _load_template_session_payload(state: BridgeState) -> dict[str, Any] | None:
 def _save_template_session_payload(
     state: BridgeState, payload: dict[str, Any]
 ) -> dict[str, Any]:
+    """Record a launch; an ordinary chat also becomes the setup page's latest options."""
     from application.chat.history.session_store import save_template_session
 
+    save_template_session(
+        state.template_dir_path,
+        _template_session_record(state, payload),
+        as_setup_draft=not str(payload.get("behaviorId") or "").strip(),
+    )
+    loaded = _load_template_session_payload(state)
+    if loaded is None:
+        raise RuntimeError("template session was saved but not found")
+    return loaded
+
+
+def _template_session_record(
+    state: BridgeState, payload: dict[str, Any]
+) -> dict[str, Any]:
     selected_characters = _resolve_template_character_names(
         state,
         payload.get("selectedCharacters") or [],
@@ -265,6 +287,10 @@ def _save_template_session_payload(
             payload.get("mediaSelectionMode")
         ),
     }
+    if (memory_mode := str(payload.get("memoryMode") or "")) in VALID_MEMORY_MODES:
+        data["memory_mode"] = memory_mode
+    if payload.get("systemStale") is True:
+        data["system_stale"] = True
     if isinstance(auto_switch := payload.get("autoOutfitSwitch"), bool):
         data["auto_outfit_switch"] = auto_switch
     if isinstance(initial_outfits := payload.get("initialOutfits"), dict):
@@ -285,8 +311,4 @@ def _save_template_session_payload(
         data["system_manually_edited"] = system_manually_edited
     if "outputFormat" in payload:
         data["output_format"] = normalize_output_format(payload.get("outputFormat"))
-    save_template_session(state.template_dir_path, data)
-    loaded = _load_template_session_payload(state)
-    if loaded is None:
-        raise RuntimeError("template session was saved but not found")
-    return loaded
+    return data
