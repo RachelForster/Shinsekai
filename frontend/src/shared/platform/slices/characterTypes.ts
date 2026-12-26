@@ -42,7 +42,7 @@ import type {
   SpriteTransitionRecommendation,
 } from "./characterSpriteMediaTypes";
 import type { CharacterVoiceReferencesPlatform, VoiceReference } from "./characterVoiceTypes";
-import type { ImageAutoLabelResult, TaskProgressOptions } from "./taskTypes";
+import type { ImageAutoLabelResult, PackageExportOptions, TaskProgressOptions } from "./taskTypes";
 
 export type * from "./characterImportTypes";
 export type * from "./characterMemoryTypes";
@@ -333,7 +333,7 @@ export interface CharactersPlatform extends CharacterVoiceReferencesPlatform {
   awakenMemory: (input: { name: string; memoryId: string; sessionId?: string }) => Promise<CharacterMemoryList>;
   deleteSpriteVoice: (name: string, spriteIndex: number) => Promise<Character>;
   ensureBriefs: (names: string[]) => Promise<CharacterBriefBatchResult>;
-  export: (name: string) => Promise<string>;
+  export: (name: string, options?: PackageExportOptions) => Promise<string>;
   generateBrief: (input: { name: string; setting: string }) => Promise<CharacterBriefResult>;
   generateSetting: (input: { name: string; setting: string }) => Promise<CharacterSettingResult>;
   import: (items: File[] | string[]) => Promise<ImportedCharacter[]>;

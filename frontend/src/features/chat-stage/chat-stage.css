@@ -36,6 +36,7 @@
 @import "./styles/mini-avatar.css";
 @import "./styles/stage-effects.css";
 @import "./styles/plugin-extensions.css";
+@import "./styles/phone-stage.css";
 @import "./layers/StageLayerHost.css";
 
 .chat-stage__audio-unlock {

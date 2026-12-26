@@ -15,7 +15,8 @@ export function rememberPlayer(characters: Character[], name: string) {
   }
 }
 
-function previousPlayer(characters: Character[]) {
+/** The player of the last new chat: `undefined` when none was recorded, "" when it was nobody. */
+export function previousPlayer(characters: Character[]): string | undefined {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw === null) return undefined;

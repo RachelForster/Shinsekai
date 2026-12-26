@@ -18,6 +18,11 @@
   box-shadow: 0 22px 58px var(--color-shadow);
 }
 
+/* A dialog that cannot be closed yet holds the focus itself; it is no control, so it shows no ring. */
+.dialog:focus {
+  outline: 0;
+}
+
 .dialog__header,
 .dialog__body,
 .dialog__footer {

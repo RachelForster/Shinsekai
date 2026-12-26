@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { loadAgentImage } from "./loadAgentImage";
+import { agentScreenshot, loadAgentImage } from "./loadAgentImage";
 import { AgentPanel } from "../../../features/agent/AgentPanel";
 import { AgentDrawer } from "../../../features/agent/AgentDrawer";
 import { createAgentPreviewPlatform } from "../../../shared/platform/agentPreviewPlatform";
@@ -62,22 +62,11 @@ describe("Agent conversation", () => {
     expect(screen.getByRole("button", { name: "New session" })).toBeDisabled();
   });
 
-  const screenshot = () =>
-    new File(
-      [
-        Uint8Array.from(
-          atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="),
-          (c) => c.charCodeAt(0),
-        ),
-      ],
-      "shot.png",
-      { type: "image/png" },
-    );
   async function pasteScreenshot(load = true) {
     await api.createSession();
     renderPanel();
     const box = await screen.findByRole("textbox", { name: "Message" });
-    fireEvent.paste(box, { clipboardData: { files: [screenshot()] } });
+    fireEvent.paste(box, { clipboardData: { files: [agentScreenshot()] } });
     const img = await screen.findByRole("img", { name: "Attach image" });
     const send = screen.getByRole("button", { name: "Send" });
     if (load) {

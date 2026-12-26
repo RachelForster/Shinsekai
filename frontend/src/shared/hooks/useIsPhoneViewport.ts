@@ -9,9 +9,13 @@ function phoneQuery(): MediaQueryList | null {
     : null;
 }
 
+function isPhoneViewport(): boolean {
+  return phoneQuery()?.matches ?? false;
+}
+
 /** Whether the window is phone-sized now; updates when it is resized or turned. */
 export function useIsPhoneViewport(): boolean {
-  const [isPhone, setIsPhone] = useState(() => phoneQuery()?.matches ?? false);
+  const [isPhone, setIsPhone] = useState(isPhoneViewport);
 
   useEffect(() => {
     const query = phoneQuery();

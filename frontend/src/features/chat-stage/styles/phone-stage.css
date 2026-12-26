@@ -1,0 +1,364 @@
+/*
+ * The phone stage has two boxes at the bottom: the dialogue, and under it the composer, which is the input,
+ * a row of flat icons and the drawer they open, all in one piece. Choices are cards of their own above them.
+ * Sizes and colours of the older phone rules (app/shell/mobile-chat-stage*.css) still apply where nothing
+ * here replaces them.
+ */
+
+/*
+ * Two grounds, both the theme's windows. The dialogue takes the theme's panel, or its dialogue.
+ * The top bar's pills and the composer take the panel, or the toolbar, as the history window does:
+ * a theme's toolbar may be bare icons on the stage, which cannot be read over a sprite at this size.
+ */
+.chat-stage[data-phone-layout="true"] {
+  --phone-stage-accent: var(--chat-config-accent, var(--stage-accent));
+  /* The accent as the colour of a word or an icon on the dock. */
+  --phone-stage-accent-text: color-mix(in oklch, var(--phone-stage-accent) 72%, var(--phone-stage-card-text));
+  --phone-stage-on-accent: color-mix(in oklch, var(--phone-stage-accent) 16%, black);
+  --phone-stage-card: var(--chat-panel-background, var(--chat-dialog-background));
+  --phone-stage-card-text: var(--chat-panel-color, var(--chat-panel-default-color, var(--chat-dialog-color)));
+  --phone-stage-card-border: var(--chat-panel-border-color, var(--chat-dialog-border-color));
+  --phone-stage-bar: var(--chat-panel-background, var(--chat-toolbar-background, var(--chat-dialog-background)));
+  --phone-stage-bar-text: var(
+    --chat-panel-color,
+    var(--chat-panel-default-color, var(--chat-toolbar-color, var(--chat-dialog-color)))
+  );
+  --phone-stage-bar-border: var(
+    --chat-panel-border-color,
+    var(--chat-toolbar-border-color, var(--chat-dialog-border-color))
+  );
+  /* What the dialogue is painted with; a fill picked in the settings wins. The composer has its own, below. */
+  --phone-dock-plate: var(--chat-dialog-runtime-background, var(--phone-stage-card));
+  /* Where the composer's plate ends: on the dock's floor, or under the drawer the dock stands on (PhoneStageDrawer.css). */
+  --phone-dock-plate-floor: var(--stage-dock-floor);
+  /* A width picked in the settings is the whole dock's, never only the dialogue's. */
+  --phone-dock-full-width: calc(var(--stage-vw, 100vw) - 2 * var(--mobile-stage-gutter));
+  --phone-dock-width: min(
+    var(--phone-dock-full-width),
+    var(--chat-dialog-responsive-width, calc(var(--phone-dock-full-width) / var(--chat-dialog-composed-scale, 1))) *
+      var(--chat-dialog-composed-scale, 1)
+  );
+  /*
+   * The dialogue's text goes with the card it stands on, not with the theme's own dialogue. These are the
+   * theme's defaults, inline on the stage; a colour or alignment picked in the settings still wins.
+   */
+  --chat-dialog-text-theme-color: var(--phone-stage-card-text) !important;
+  --chat-dialog-text-theme-align: start !important;
+  --chat-name-theme-color: var(--phone-stage-accent-text) !important;
+}
+
+/*
+ * The composer, its icons and the drawer take the ground of the top bar's pills. The fill and opacity in the settings
+ * are the dialogue's, as is their text colour, and a theme's dialogue may be a see-through band: neither leaves
+ * something to read an input on.
+ */
+.chat-stage[data-phone-layout="true"]
+  :is(.input-layer[data-phone-row="true"], .phone-stage-controls-layer, .phone-stage-drawer) {
+  --phone-dock-plate: var(--phone-stage-bar);
+  --phone-stage-card-text: var(--phone-stage-bar-text);
+  --phone-stage-card-border: var(--phone-stage-bar-border);
+  --phone-stage-accent-text: color-mix(in oklch, var(--phone-stage-accent) 72%, var(--phone-stage-bar-text));
+  --chat-dialog-runtime-opacity: 1;
+}
+
+/* --- The two plates ---
+ * The dialogue's is its own. The composer paints one for the input, the icons and the open drawer, so there is
+ * no seam between them whatever the theme fills it with; without a composer the row of icons paints it. */
+.chat-stage.chat-stage[data-phone-layout="true"] .dialog-layer.dialog-layer::before,
+.chat-stage.chat-stage[data-phone-layout="true"]
+  :is(.input-layer[data-phone-row="true"], .phone-stage-controls-layer:has(> .phone-stage-controls))::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 calc(var(--phone-dock-plate-floor) - var(--stage-dock-floor));
+  display: block;
+  box-sizing: border-box;
+  width: auto;
+  height: auto;
+  margin: 0;
+  border: 1px solid var(--phone-stage-card-border);
+  border-radius: 22px;
+  background: var(--phone-dock-plate);
+  box-shadow: none;
+  content: "";
+  mask-image: none;
+  opacity: var(--chat-dialog-runtime-opacity, 1);
+  pointer-events: none;
+  backdrop-filter: blur(14px) saturate(1.05);
+}
+
+/* In the dialogue's own pixels: the stack is scaled by the dialogue size setting. */
+.chat-stage.chat-stage[data-phone-layout="true"] .dialog-layer.dialog-layer::before {
+  bottom: 0;
+  border-radius: calc(22px / var(--chat-dialog-composed-scale, 1));
+}
+
+/* --- Composer: the input and send on one line, the icons under it --- */
+.chat-stage[data-phone-layout="true"] .input-layer.input-layer[data-phone-row="true"] {
+  --chat-input-pill-control-display: inline-flex;
+  display: grid !important;
+  width: var(--phone-dock-width);
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  grid-template-rows: auto;
+  align-items: end;
+  gap: 2px 4px;
+  padding: 8px 8px 6px;
+  border: 0;
+  border-image: none;
+  border-radius: 0;
+  color: var(--phone-stage-card-text);
+  background: none;
+  box-shadow: none;
+  /* The parts of the dock keep their places: a theme's offsets are for the desktop's separate ones. */
+  translate: none;
+  backdrop-filter: none;
+}
+
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] > .theme-frame,
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"]::before,
+.chat-stage.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"]::after,
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__field::before {
+  display: none;
+}
+
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__phone-bar {
+  min-width: 0;
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__phone-bar:empty {
+  display: none;
+}
+
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__field.input-layer__field {
+  display: flex !important;
+  min-width: 0;
+  flex-flow: column nowrap;
+  grid-column: 1 !important;
+  grid-row: 1;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/*
+ * Written straight on the plate, with no box of its own. One line to start with; it grows with the text up to three lines, then
+ * scrolls. The theme's field styles (styles/input-line.css) are !important, so the shape and ground here are too.
+ */
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__input.input-layer__input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 48px;
+  min-height: 48px;
+  max-height: 92px;
+  flex: none;
+  padding: 13px 12px !important;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border: 0 !important;
+  border-radius: 0 !important;
+  color: var(--phone-stage-card-text) !important;
+  background: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none;
+  font-size: 16px !important;
+  line-height: 22px;
+  /* The pill layout keeps its desktop field on one line; a phone's wraps. */
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  resize: none;
+  scrollbar-width: none;
+}
+
+.chat-stage[data-phone-layout="true"]
+  .input-layer[data-phone-row="true"]
+  .input-layer__input.input-layer__input::placeholder {
+  color: color-mix(in oklch, var(--phone-stage-card-text) 58%, transparent) !important;
+}
+
+.chat-stage[data-phone-layout="true"]
+  .input-layer[data-phone-row="true"]
+  .input-layer__input.input-layer__input:focus-visible {
+  outline: none;
+}
+
+/* While it is being written in, the whole box says so. */
+.chat-stage.chat-stage[data-phone-layout="true"]
+  .input-layer[data-phone-row="true"]:has(.input-layer__input:focus-visible)::before {
+  border-color: color-mix(in oklch, var(--phone-stage-accent) 72%, transparent);
+}
+
+/* The doubled classes outrank the standalone pill layout's own columns (mobile-chat-stage-input.css). */
+.chat-stage.chat-stage[data-phone-layout="true"]
+  .input-layer[data-phone-row="true"]
+  .input-layer__pill-actions.input-layer__pill-actions {
+  position: static;
+  display: inline-flex !important;
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  align-items: center;
+  align-self: end;
+  gap: 4px;
+}
+
+/* Send keeps the theme's own look (styles/stage-icon-buttons.css), and the width of its picture if it has one. */
+.chat-stage.chat-stage[data-phone-layout="true"]
+  .input-layer[data-phone-row="true"]
+  .input-layer__quick-submit.input-layer__quick-submit {
+  width: var(--chat-send-button-width, 48px) !important;
+}
+
+/* The plugin toggle beside it is plain. */
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__extra-toggle {
+  border: 0 !important;
+  border-radius: 14px !important;
+  color: inherit !important;
+  background: none !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
+
+/* What plugins add to the input opens in place below the rows, on the same plate. */
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__panel {
+  grid-row: 3;
+  color: inherit;
+}
+
+/* --- Dialogue and choices: one column, the choices above the box with the line they answer --- */
+.chat-stage[data-phone-layout="true"] .dialog-stack.dialog-stack {
+  display: flex;
+  width: calc(var(--phone-dock-width) / var(--chat-dialog-composed-scale, 1));
+  max-width: none;
+  /* Up to the top bar: with the drawer or the keyboard open on a small screen, both parts give way and scroll. */
+  max-height: calc(
+    (
+        var(--stage-vh, 100dvh) - var(--mobile-stage-dialog-bottom) - var(--stage-safe-top) -
+          var(--mobile-stage-top-bar-height) - var(--mobile-stage-stack-gap, 8px)
+      ) /
+      var(--chat-dialog-composed-scale, 1)
+  );
+  flex-direction: column;
+  gap: var(--mobile-stage-stack-gap, 8px);
+}
+
+.chat-stage[data-phone-layout="true"] .dialog-stack > .dialog-layer-shell:not([hidden]) {
+  display: flex;
+  min-height: 76px;
+  flex: 0 1 auto;
+  flex-direction: column;
+  order: 2;
+}
+
+.chat-stage[data-phone-layout="true"] .dialog-stack > .options-layer {
+  min-height: 56px;
+  flex: 0 1 auto;
+  order: 1;
+}
+
+/* The dialogue. Its ground is the plate above, whatever the theme draws around its desktop dialogue. */
+.chat-stage[data-phone-layout="true"] .dialog-layer.dialog-layer {
+  min-height: 0 !important;
+  flex: 0 1 auto;
+  gap: 2px;
+  margin-bottom: 0;
+  padding: 14px 20px !important;
+  padding-inline: 20px !important;
+  border: 0;
+  border-image: none;
+  border-radius: 0;
+  color: var(--phone-stage-card-text);
+  background: none;
+  box-shadow: none;
+  /* The opacity setting is the plate's: on the whole layer it would cut the glass off from the stage. */
+  opacity: 1;
+  /* It changes with every line; an entrance each time would only flicker. */
+  animation: none;
+  backdrop-filter: none;
+}
+
+.chat-stage.chat-stage[data-phone-layout="true"] .dialog-layer.dialog-layer::after,
+.chat-stage[data-phone-layout="true"] .dialog-layer > .theme-frame,
+.chat-stage.chat-stage[data-phone-layout="true"] .dialog-layer .dialog-layer__name.dialog-layer__name::before,
+.chat-stage.chat-stage[data-phone-layout="true"] .dialog-layer .dialog-layer__name.dialog-layer__name::after {
+  display: none;
+}
+
+/* The speaker's name is the first line of the box, not a tag hanging above it. */
+.chat-stage[data-phone-layout="true"] .dialog-layer .dialog-layer__name.dialog-layer__name {
+  position: static;
+  display: block;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 0;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-image: none;
+  border-radius: 0;
+  clip-path: none;
+  color: var(--chat-name-runtime-color);
+  background: none;
+  box-shadow: none;
+  font-size: 14px !important;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: start;
+  text-overflow: ellipsis;
+  text-shadow: none;
+  transform: none;
+  white-space: nowrap;
+}
+
+/* Next to the speaker's face the name starts where the text does (dialog-speaker.css). */
+.chat-stage[data-phone-layout="true"]
+  .dialog-layer-shell[data-speaker-portrait="true"]
+  .dialog-layer
+  .dialog-layer__name.dialog-layer__name {
+  margin-left: var(--speaker-text-indent, 0);
+}
+
+.chat-stage[data-phone-layout="true"] .dialog-layer .dialog-layer__name > .theme-frame {
+  display: none;
+}
+
+.chat-stage[data-phone-layout="true"] .dialog-layer .dialog-layer__body.dialog-layer__body {
+  min-height: 0 !important;
+}
+
+.chat-stage[data-phone-layout="true"] .dialog-layer .dialog-layer__text.dialog-layer__text {
+  font-size: 16px !important;
+  line-height: 1.55;
+  text-align: var(--chat-dialog-text-align, start);
+  /* A shadow is for words over a picture; on the plate it only looks like smudges. */
+  text-shadow: none;
+}
+
+/* What a plugin adds to the dialogue keeps a phone-size button and readable text. */
+.chat-stage[data-phone-layout="true"] .dialog-layer .plugin-slot[data-plugin-slot="chat-output"] .plugin-slot__output {
+  font-size: 13px;
+}
+
+.chat-stage[data-phone-layout="true"]
+  .dialog-layer
+  .plugin-slot[data-plugin-slot="chat-output"]
+  .plugin-slot__output
+  :is(strong, span, small) {
+  font-size: inherit;
+}
+
+.chat-stage[data-phone-layout="true"]
+  .dialog-layer
+  .plugin-slot[data-plugin-slot="chat-output"]
+  .plugin-slot__output
+  .button {
+  min-width: 48px;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 13px;
+}

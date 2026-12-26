@@ -3,6 +3,16 @@ import { isSelfPersonaCharacter } from "./characterEditorUtils";
 
 const SELECTION_KEY = "shinsekai.character-editor.last";
 
+/** What a character without an id goes by, and what it went by before it got one. */
+export function characterNameKey(character: Pick<Character, "name">): string {
+  return `name:${character.name}`;
+}
+
+/** What tells one character from another while the page works on it. */
+export function characterKey(character: Pick<Character, "id" | "name">): string {
+  return character.id || characterNameKey(character);
+}
+
 export function rememberSelection(character: Character) {
   try {
     localStorage.setItem(SELECTION_KEY, JSON.stringify({ id: character.id, name: character.name }));

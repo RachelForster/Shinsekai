@@ -1294,9 +1294,8 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         await baseEffects.delete(name);
         await persistAppConfig();
       },
-      async export(name) {
-        await ensureInitialized();
-        return baseEffects.export(name);
+      async export() {
+        throw new PlatformRequestError(tr("error.local_app_required"), 501, "local_app_required");
       },
       async import(items) {
         await ensureInitialized();
@@ -1782,9 +1781,17 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         if (!generatedSetting) {
           throw new Error(tr("plat.standalone.llmEmpty"));
         }
+        const characterBrief = tr("plat.standalone.charBriefFallback", { name: charName });
+        // Stored right away, as on the computer: the page takes the reply as saved.
+        const character = ctx.config.characters.find((item) => item.name === input.name);
+        if (character) {
+          character.character_setting = generatedSetting;
+          character.character_brief = characterBrief;
+          await persistAppConfig();
+        }
         return {
           characterSetting: generatedSetting,
-          characterBrief: tr("plat.standalone.charBriefFallback", { name: charName }),
+          characterBrief,
           message: tr("plat.standalone.generateSuccess"),
         };
       },
@@ -1805,6 +1812,10 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         await ensureInitialized();
         await baseBackgrounds.delete(name);
         await persistAppConfig();
+      },
+      // There is no writer for .bg packages without the computer, and a made-up path would look like a saved file.
+      async export() {
+        throw new PlatformRequestError(tr("error.local_app_required"), 501, "local_app_required");
       },
       async import(items) {
         await ensureInitialized();
@@ -1916,6 +1927,12 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         await ensureInitialized();
         const session = await baseTemplates.getSession();
         return session ? normalizeStandaloneTemplateSession(session) : null;
+      },
+      async saveLaunch(session) {
+        await ensureInitialized();
+        const res = await baseTemplates.saveLaunch(normalizeStandaloneTemplateSession(session));
+        await persistTemplateSession();
+        return normalizeStandaloneTemplateSession(res);
       },
       async saveSession(session) {
         await ensureInitialized();

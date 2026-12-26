@@ -1,4 +1,4 @@
-import type { UsageBalance, UsageKind, UsageMoney, UsageRow } from "../../../shared/platform/types";
+import type { UsageBalance, UsageFeatureTotal, UsageKind, UsageMoney, UsageRow } from "../../../shared/platform/types";
 
 /** Shown until the user picks another of the currencies the backend has a rate for. */
 export const DEFAULT_DISPLAY_CURRENCY = "CNY";
@@ -47,6 +47,18 @@ export function sumInCurrency(amounts: UsageMoney[], target: string, rates: Reco
     sum += converted;
   }
   return sum;
+}
+
+/** What each feature cost, largest first; `share` is the length of its bar in percent of the longest one. */
+export function usageFeatureShares(features: UsageFeatureTotal[], currency: string, rates: Record<string, number>) {
+  const items = features
+    .map((feature) => ({ amount: sumInCurrency(feature.totals, currency, rates), feature }))
+    .sort((a, b) => (b.amount ?? -1) - (a.amount ?? -1));
+  const largest = Math.max(0, ...items.map((item) => item.amount ?? 0));
+  return items.map((item) => ({
+    ...item,
+    share: largest > 0 && item.amount ? Math.max(2, (item.amount / largest) * 100) : 0,
+  }));
 }
 
 export function formatTokenCount(value: number): string {

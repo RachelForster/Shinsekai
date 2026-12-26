@@ -1,0 +1,129 @@
+/* The guide's last step on the phone. Only a phone-sized screen ever renders it. */
+
+.onboarding-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.onboarding-summary__banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+}
+
+.onboarding-summary__banner-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.onboarding-summary__banner h2 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.onboarding-summary__banner p {
+  margin: 6px 0 0;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.onboarding-summary__banner img {
+  flex: none;
+  width: 128px;
+  height: 128px;
+  object-fit: contain;
+}
+
+.onboarding-summary__list {
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--m3-card-border);
+  border-radius: 20px;
+  background: var(--m3-card-bg);
+  list-style: none;
+}
+
+.onboarding-summary__list > li + li {
+  border-top: 1px solid var(--m3-card-border);
+}
+
+.onboarding-summary__row {
+  display: flex;
+  width: 100%;
+  min-height: 72px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 12px 12px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.onboarding-summary__row:active {
+  background: var(--m3-surface-container-highest);
+}
+
+.onboarding-summary__row:focus-visible {
+  outline: 2px solid var(--color-accent-primary);
+  outline-offset: -2px;
+}
+
+.onboarding-summary__row > svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--color-text-muted);
+}
+
+.onboarding-summary__row > svg:last-child {
+  width: 20px;
+  height: 20px;
+  margin-left: -4px;
+}
+
+.onboarding-summary__row[data-status="done"] > svg:first-child {
+  color: var(--color-success);
+}
+
+.onboarding-summary__row[data-status="pending"] > svg:first-child,
+.onboarding-summary__row[data-status="pending"] .onboarding-summary__status {
+  color: var(--m3-on-secondary-container);
+}
+
+.onboarding-summary__text {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.onboarding-summary__text strong {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.onboarding-summary__text span {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.onboarding-summary__status {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}

@@ -2,6 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import { useLayoutEffect, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
+import { useDismissOnBack } from "../../../shared/hooks/useDismissOnBack";
 import { useI18n } from "../../../shared/i18n";
 import { IconButton } from "../../../shared/ui";
 
@@ -27,6 +28,7 @@ export function MobileStagePage({
 }) {
   const { t } = useI18n();
   const [stage, setStage] = useState<HTMLElement | null>(null);
+  useDismissOnBack(open, onClose);
 
   useLayoutEffect(() => {
     setStage(open ? (anchorRef.current?.closest<HTMLElement>(".chat-stage") ?? null) : null);

@@ -21,15 +21,18 @@ import { AsyncButton, Button, Dialog, TaskProgress, TextInput } from "../../shar
 export function ModelStateDialog({
   character,
   index,
+  onChangeModel,
   onClose,
   onDelete,
   onSaved,
 }: {
   character: Character;
   index: number;
+  /** Runs a request that changes the model, and then `show`; it takes care of the result itself. */
+  onChangeModel: (run: () => Promise<Character>, show: () => void) => Promise<void>;
   onClose: () => void;
   onDelete?: () => void;
-  onSaved: (character: Character) => void;
+  onSaved: () => void;
 }) {
   const { t } = useI18n();
   const kind = characterAvatarType(character);
@@ -133,16 +136,22 @@ export function ModelStateDialog({
     setPending(true);
     setSaveError("");
     try {
-      const result = await saveCharacterModelState({
-        name: character.name,
-        avatar_type: kind,
-        model_path: modelPath,
-        sprite_index: index,
-        path,
-        state: session.readState(),
-        tags,
-      });
-      if (!signal.aborted) onSaved(result);
+      const state = session.readState();
+      await onChangeModel(
+        () =>
+          saveCharacterModelState({
+            name: character.name,
+            avatar_type: kind,
+            model_path: modelPath,
+            sprite_index: index,
+            path,
+            state,
+            tags,
+          }),
+        () => {
+          if (!signal.aborted) onSaved();
+        },
+      );
     } catch (failure) {
       if (!signal.aborted) setSaveError(String(failure));
     } finally {

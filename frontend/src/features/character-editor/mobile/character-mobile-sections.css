@@ -1,0 +1,274 @@
+/* How the character page's existing sections look inside the phone's tabs: flat fields on the page, large touch targets. */
+@media (max-width: 760px) {
+  .app-shell .character-page--mobile .section {
+    gap: 16px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .app-shell .character-page--mobile .section__header {
+    margin-bottom: 0;
+  }
+
+  .app-shell .character-page--mobile .section__title {
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  /* The tab already says what these two are. */
+  .app-shell .character-page--mobile #character-basic > .section__header,
+  .app-shell .character-page--mobile #character-personality .section__title {
+    display: none;
+  }
+
+  /* ── Fields: the name above, a 52 px box below ── */
+
+  .app-shell .character-page--mobile :is(.form-grid, .form-grid--two) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .app-shell .character-page--mobile .field-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .app-shell .character-page--mobile .field-row__label {
+    color: var(--color-text-muted);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .app-shell .character-page--mobile :is(.field-row__hint, .field-error, .inline-status) {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .app-shell .character-page--mobile :is(.input, .select, .custom-select__button) {
+    min-height: 52px;
+    padding: 0 16px;
+    border-radius: 16px;
+    font-size: 16px;
+  }
+
+  .app-shell .character-page--mobile .textarea {
+    padding: 14px 16px;
+    border-radius: 16px;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  .app-shell .character-page--mobile .button {
+    min-height: 48px;
+    padding-inline: 20px;
+    border-radius: var(--m3-shape-full);
+    font-size: 15px;
+  }
+
+  /* ── 资料 ── */
+
+  .app-shell .character-page--mobile .character-self-persona-banner {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--m3-card-border);
+    border-radius: 20px;
+    background: var(--m3-card-bg);
+  }
+
+  .app-shell .character-page--mobile .character-self-persona-banner strong {
+    font-size: 15px;
+  }
+
+  .app-shell .character-page--mobile .character-self-persona-banner p {
+    font-size: 13px;
+  }
+
+  .app-shell .character-page--mobile .identity-field-group {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .app-shell .character-page--mobile .identity-field-group > .input {
+    min-width: 0;
+    flex: 1 1 0;
+  }
+
+  .app-shell .character-page--mobile .identity-inline-actions {
+    gap: 8px;
+  }
+
+  .app-shell .character-page--mobile .identity-inline-actions__btn.button {
+    width: 48px;
+    height: 48px;
+    min-height: 48px;
+    padding: 0;
+  }
+
+  .app-shell .character-page--mobile .identity-inline-actions__btn .button__label {
+    display: none;
+  }
+
+  /* The colour: its swatch sits inside the box that holds the code, with the picker beside it. */
+  .app-shell .character-page--mobile .character-color-control {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .app-shell .character-page--mobile .character-color-control > .input {
+    min-width: 0;
+    padding-left: 56px;
+  }
+
+  .app-shell .character-page--mobile .character-color-control > .swatch {
+    position: absolute;
+    top: 50%;
+    left: 16px;
+    width: 28px;
+    height: 28px;
+    border-radius: 14px;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  .app-shell .character-page--mobile .character-color-control > .button {
+    min-height: 52px;
+    border: 1px solid var(--m3-primary-container-border);
+    background: var(--m3-secondary-container);
+    color: var(--m3-on-secondary-container);
+  }
+
+  /* ── 设定: the two text boxes first, the AI buttons under them ── */
+
+  .app-shell .character-page--mobile .character-personality-section {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .app-shell .character-page--mobile .character-personality-section > .section__header {
+    order: 2;
+  }
+
+  .app-shell .character-page--mobile .character-personality-section__body {
+    display: flex;
+    height: auto;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .app-shell .character-page--mobile .character-personality-section__brief-field .field-row__control {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .app-shell .character-page--mobile .character-personality-section__brief {
+    min-height: 100px !important;
+  }
+
+  .app-shell .character-page--mobile .character-personality-section__textarea {
+    height: auto;
+    min-height: 248px;
+  }
+
+  .app-shell .character-page--mobile .character-personality-section .page__actions {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .app-shell .character-page--mobile .character-personality-section :is(.page__actions, .field-row__control) > .button {
+    width: 100%;
+    border: 1px solid var(--m3-primary-container-border);
+    background: var(--m3-secondary-container);
+    color: var(--m3-on-secondary-container);
+    font-weight: 600;
+  }
+
+  /* ── 关系: each relation is a card; who, to whom, what, how warm ── */
+
+  .app-shell .character-page--mobile .character-relation-section .section__title {
+    display: none;
+  }
+
+  .app-shell .character-page--mobile .relation-header-title > .relation-tabs > .button[role="tab"][aria-selected] {
+    min-height: 44px;
+  }
+
+  .app-shell .character-page--mobile .relation-rows {
+    gap: 12px;
+  }
+
+  .app-shell .character-page--mobile .relation-row:not(.relation-row--header) {
+    grid-template-columns: 44px minmax(0, 1fr);
+    grid-template-areas:
+      "number source"
+      "swap target"
+      "relation relation"
+      "temperature temperature";
+    gap: 12px 8px;
+    padding: 16px;
+    border: 1px solid var(--m3-card-border);
+    border-radius: 20px;
+    background: var(--m3-card-bg);
+  }
+
+  .app-shell .character-page--mobile .relation-row__number {
+    align-content: end;
+    font-size: 14px;
+  }
+
+  .app-shell .character-page--mobile :is(.relation-row__number button, .relation-row__swap) {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    place-items: center;
+    border-radius: 22px;
+  }
+
+  .app-shell .character-page--mobile .relation-row__number button > svg,
+  .app-shell .character-page--mobile .relation-row__swap > svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .app-shell .character-page--mobile .relation-row__swap {
+    margin-bottom: 4px;
+  }
+
+  .app-shell .character-page--mobile .relation-row__inline-label {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .app-shell .character-page--mobile .relation-row .relation-person-select__button.custom-select__button {
+    width: 44px;
+    min-height: 52px;
+    border-radius: 16px;
+  }
+
+  .app-shell .character-page--mobile .relation-row .relation-person-select > .input {
+    margin-right: 52px;
+  }
+
+  .app-shell .character-page--mobile .relation-row__field .textarea {
+    height: 84px;
+    min-height: 84px;
+  }
+
+  .app-shell .character-page--mobile .relation-row__field--temperature {
+    grid-template-columns: auto minmax(96px, 128px);
+    gap: 12px;
+  }
+}

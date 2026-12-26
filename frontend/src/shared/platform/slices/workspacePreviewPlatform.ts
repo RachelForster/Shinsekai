@@ -1,4 +1,4 @@
-import { numberedTags, tagContents } from "../../assets/assetText";
+import { numberedTags, removeTagRows, tagContents } from "../../assets/assetText";
 import {
   TAG_PREFIX_AMBIENT,
   TAG_PREFIX_EFFECT,
@@ -165,16 +165,8 @@ export function createBackgroundsPreviewPlatform(ctx: BrowserPreviewContext): Ba
       if (!background || !background.bgm_list[index]) {
         throw new Error(tr("plat.preview.bg.musicNotFound"));
       }
+      background.bgm_tags = removeTagRows(background.bgm_tags, background.bgm_list.length, [index], TAG_PREFIX_MUSIC);
       background.bgm_list = background.bgm_list.filter((_, itemIndex) => itemIndex !== index);
-      background.bgm_tags = background.bgm_tags
-        .split(/\r?\n/)
-        .filter(Boolean)
-        .filter((_, itemIndex) => itemIndex !== index)
-        .map((line, itemIndex) => `${TAG_PREFIX_MUSIC} ${itemIndex + 1}：${line.split(/：|:/).slice(1).join("：")}`)
-        .join("\n");
-      if (background.bgm_tags) {
-        background.bgm_tags += "\n";
-      }
       return delay(background);
     },
     async deleteImage(name, index) {
@@ -182,16 +174,8 @@ export function createBackgroundsPreviewPlatform(ctx: BrowserPreviewContext): Ba
       if (!background || !background.sprites[index]) {
         throw new Error(tr("plat.preview.bg.imageNotFound"));
       }
+      background.bg_tags = removeTagRows(background.bg_tags, background.sprites.length, [index], TAG_PREFIX_SCENE);
       background.sprites = background.sprites.filter((_, itemIndex) => itemIndex !== index);
-      background.bg_tags = background.bg_tags
-        .split(/\r?\n/)
-        .filter(Boolean)
-        .filter((_, itemIndex) => itemIndex !== index)
-        .map((line, itemIndex) => `${TAG_PREFIX_SCENE} ${itemIndex + 1}：${line.split(/：|:/).slice(1).join("：")}`)
-        .join("\n");
-      if (background.bg_tags) {
-        background.bg_tags += "\n";
-      }
       return delay(background);
     },
     export: (name) => delay(`./data/export/${name}.bg`),
@@ -641,6 +625,13 @@ export function createTemplatesPreviewPlatform(ctx: BrowserPreviewContext): Temp
     async savePresets(library) {
       const next = clone(library);
       setUserPromptPresets(next);
+      return delay(next);
+    },
+    async saveLaunch(session) {
+      const next = clone(session);
+      if (!getTemplateSession()) {
+        setTemplateSession(next);
+      }
       return delay(next);
     },
     async saveSession(session) {

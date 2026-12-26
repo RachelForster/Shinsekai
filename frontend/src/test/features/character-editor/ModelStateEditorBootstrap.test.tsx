@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -11,16 +11,20 @@ import { ModelStateEditor } from "../../../features/character-editor/ModelStateE
 import { I18nProvider } from "../../../shared/i18n";
 import { createBrowserPreviewPlatform } from "../../../shared/platform/browserPreviewPlatform";
 import { PlatformRequestError } from "../../../shared/platform/errors";
+import * as runtimeTarget from "../../../shared/platform/runtimeTarget";
 import { sampleConfig } from "../../../shared/platform/sampleData";
 import type { ShinsekaiPlatform } from "../../../shared/platform/types";
+import { ToastProvider } from "../../../shared/ui";
 
-vi.mock("../../../shared/desktop/desktopApi", () => ({
+vi.mock("../../../shared/desktop/desktopApi", async (original) => ({
+  ...(await original<typeof import("../../../shared/desktop/desktopApi")>()),
   isTauriDesktop: () => false,
   pickDesktopNativePath: vi.fn(),
 }));
 
 describe("ModelStateEditor starter preset bootstrap", () => {
   const bootstrapModelStates = vi.fn();
+  const importModel = vi.fn();
   const beginBusy = vi.fn(() => ({ release: vi.fn(), settled: Promise.resolve() }));
   const modelUrl = vi.fn((_model: string, path: string) => `http://localhost/api/avatar/file?path=${path}`);
   const neutral = { parameters: {}, expressions: [], motion: "" };
@@ -43,17 +47,53 @@ describe("ModelStateEditor starter preset bootstrap", () => {
     }
     render(
       <I18nProvider language={language}>
-        <Harness />
+        <ToastProvider>
+          <Harness />
+        </ToastProvider>
       </I18nProvider>,
     );
     return { onSaved };
   }
 
+  function registerVrm() {
+    registerAvatarFormat({
+      ...vrmFormat,
+      load: async () => ({
+        create: async () => ({
+          capabilities: vrmFormat.capabilities,
+          controls: {},
+          apply: vi.fn(async () => {}),
+          readState: () => ({ expressions: {}, bones: {}, motion: "" }),
+          resize: vi.fn(),
+          setMouthOpen: vi.fn(),
+          dispose: vi.fn(),
+        }),
+        Editor: () => null,
+      }),
+    });
+  }
+
+  function vrmCharacter(presets: number): Character {
+    return {
+      ...structuredClone(sampleConfig.characters[0]),
+      avatar_type: "vrm",
+      avatars: {
+        vrm: {
+          model_path: "C:/models/haru.vrm",
+          sprites: Array.from({ length: presets }, (_, i) => ({ path: `C:/models/states/${i}.json` })),
+          emotion_tags: "",
+        },
+      },
+    };
+  }
+
+  const generateButton = () => screen.getByRole("button", { name: "Generate starter presets" });
+
   beforeEach(() => {
     vi.clearAllMocks();
     window.__SHINSEKAI_IPC__ = {
       characters: {
-        importModel: vi.fn(),
+        importModel,
         importModelStates: vi.fn(),
         bootstrapModelStates,
         saveModelState: vi.fn(),
@@ -76,6 +116,7 @@ describe("ModelStateEditor starter preset bootstrap", () => {
 
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
     clearRegisteredAvatarFormats();
     delete window.__SHINSEKAI_IPC__;
     vi.unstubAllGlobals();
@@ -178,6 +219,76 @@ describe("ModelStateEditor starter preset bootstrap", () => {
       expect(screen.getByRole("alert")).toHaveTextContent("No starter presets could be detected for this model"),
     );
     expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["how many presets were added", 1, 4, "Starter presets added: 3"],
+    ["that nothing was missing", 4, 4, "The starter presets are already complete"],
+  ])("says %s", async (_case, before, after, message) => {
+    registerVrm();
+    const draft = vrmCharacter(before);
+    const result = vrmCharacter(after);
+    bootstrapModelStates.mockResolvedValue(result);
+    const { onSaved } = renderEditor(draft);
+
+    fireEvent.click(generateButton());
+
+    expect((await screen.findByText(message)).closest(".toast")).toHaveClass("toast--success");
+    expect(onSaved).toHaveBeenCalledWith(result);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("waits for a running character save before it asks for presets", async () => {
+    registerVrm();
+    let finishSave!: () => void;
+    const release = vi.fn();
+    beginBusy.mockReturnValueOnce({ release, settled: new Promise<void>((resolve) => (finishSave = resolve)) });
+    const draft = vrmCharacter(0);
+    bootstrapModelStates.mockResolvedValue(vrmCharacter(2));
+    const { onSaved } = renderEditor(draft);
+
+    fireEvent.click(generateButton());
+    await act(async () => {});
+    expect(beginBusy).toHaveBeenCalledOnce();
+    expect(bootstrapModelStates).not.toHaveBeenCalled();
+    expect(generateButton().querySelector(".button__spinner")).toBeInTheDocument();
+
+    finishSave();
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(bootstrapModelStates).toHaveBeenCalledOnce();
+    await waitFor(() => expect(generateButton()).toBeEnabled());
+    expect(release).toHaveBeenCalledOnce();
+  });
+
+  it("is only disabled, without a spinner, while a model is being imported", async () => {
+    registerVrm();
+    importModel.mockReturnValue(new Promise(() => {}));
+    renderEditor(vrmCharacter(0));
+    fireEvent.change(screen.getByRole("textbox", { name: "Model entry" }), { target: { value: "C:/new.vrm" } });
+    fireEvent.click(screen.getByRole("button", { name: "Import model" }));
+
+    await waitFor(() => expect(generateButton()).toBeDisabled());
+    expect(generateButton().querySelector(".button__spinner")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New state" })).toBeDisabled();
+  });
+
+  it("shows both header actions in the card's action group, and only New state without a PC", () => {
+    registerVrm();
+    const draft = vrmCharacter(0);
+    renderEditor(draft);
+    const newState = () => screen.getByRole("button", { name: "New state" });
+    expect(generateButton()).toHaveClass("button--ghost");
+    expect(newState()).toHaveClass("button--primary");
+    for (const button of [generateButton(), newState()]) {
+      expect(button.parentElement).toHaveClass("page__actions");
+      expect(button.querySelector("svg.button__icon")).toBeInTheDocument();
+    }
+    cleanup();
+
+    vi.spyOn(runtimeTarget, "isDesktopOnlyFeaturesHidden").mockReturnValue(true);
+    renderEditor(draft);
+    expect(screen.queryByRole("button", { name: "Generate starter presets" })).not.toBeInTheDocument();
+    expect(newState()).toBeEnabled();
   });
 
   it("surfaces localized preview-unsupported errors from the browser preview platform", async () => {

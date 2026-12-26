@@ -270,23 +270,3 @@
   margin-inline: 0;
   padding-inline: 0;
 }
-
-/* Themes that put the toolbar above the dialog: dialog and input bar form one block, as in the desktop
- * dock, and the toolbar rests on the dialog's top edge, to the right of the name tag. */
-.chat-stage[data-phone-layout="true"]:has(:is(.dialog-toolbar-layer, .chat-replay-layer)[data-placement="dialog-top"]) {
-  --mobile-stage-dialog-bottom: calc(
-    var(--stage-dock-floor) + max(var(--mobile-stage-input-height), var(--chat-stage-input-actual-height, 0px))
-  );
-  --mobile-stage-toolbar-bottom: calc(
-    var(--chat-dock-body-top-offset, calc(var(--chat-dock-top-offset, 0px) + var(--mobile-stage-stack-gap))) - 1px
-  );
-}
-
-.chat-stage[data-phone-layout="true"] .dialog-toolbar-layer[data-placement="dialog-top"] {
-  justify-content: flex-end;
-  padding-left: calc(var(--chat-dock-name-reach, 0px) + 6px) !important;
-}
-
-.chat-stage[data-phone-layout="true"] .dialog-toolbar-layer[data-placement="dialog-top"] .dialog-stage-controls {
-  justify-content: flex-end;
-}

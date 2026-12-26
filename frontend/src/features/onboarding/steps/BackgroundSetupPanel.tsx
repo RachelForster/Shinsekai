@@ -3,6 +3,7 @@ import { ExternalLink, FileUp, Sparkles } from "lucide-react";
 
 import { backgroundsQueryKey, importBackgrounds, listBackgrounds } from "../../../entities/background/repository";
 import { openExternal } from "../../../entities/files/repository";
+import { useIsPhoneViewport } from "../../../shared/hooks/useIsPhoneViewport";
 import { formatBackgroundName, useI18n } from "../../../shared/i18n";
 import { Button, EmptyState, QueryErrorState, useToast } from "../../../shared/ui";
 import { CHARACTER_RESOURCES_URL } from "../../character-editor/characterEditorUtils";
@@ -10,6 +11,7 @@ import { ExistingList, OnboardingPanelLayout } from "../OnboardingPanelLayout";
 
 export function BackgroundSetupPanel() {
   const { t } = useI18n();
+  const isPhone = useIsPhoneViewport();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const backgroundsQuery = useQuery({ queryFn: listBackgrounds, queryKey: backgroundsQueryKey });
@@ -52,9 +54,9 @@ export function BackgroundSetupPanel() {
 
   return (
     <OnboardingPanelLayout
-      description={t("onboarding.backgrounds.description")}
+      description={t(isPhone ? "onboarding.mobile.backgrounds.description" : "onboarding.backgrounds.description")}
       done={backgrounds.length > 0}
-      title={t("onboarding.backgrounds.title")}
+      title={t(isPhone ? "onboarding.mobile.backgrounds.title" : "onboarding.backgrounds.title")}
     >
       <div className="onboarding-resource-steps">
         <section className="onboarding-resource-step">
@@ -106,12 +108,14 @@ export function BackgroundSetupPanel() {
         </section>
       </div>
 
-      <div className="onboarding-resource-transparent">
-        <div className="onboarding-resource-note onboarding-resource-note--soft">
-          <Sparkles aria-hidden size={18} />
-          <span>{t("onboarding.backgrounds.transparentBody")}</span>
+      {isPhone ? null : (
+        <div className="onboarding-resource-transparent">
+          <div className="onboarding-resource-note onboarding-resource-note--soft">
+            <Sparkles aria-hidden size={18} />
+            <span>{t("onboarding.backgrounds.transparentBody")}</span>
+          </div>
         </div>
-      </div>
+      )}
     </OnboardingPanelLayout>
   );
 }

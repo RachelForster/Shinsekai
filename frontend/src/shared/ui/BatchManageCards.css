@@ -1,0 +1,106 @@
+.batch-manage-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.batch-manage-card {
+  display: flex;
+  width: 100%;
+  min-height: 68px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border: 1px solid var(--m3-card-border);
+  border-radius: 20px;
+  background: var(--m3-card-bg);
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.batch-manage-card:active:not(:disabled) {
+  background: var(--m3-surface-container-highest);
+}
+
+.batch-manage-card:focus-visible {
+  outline: 2px solid var(--color-accent-primary);
+  outline-offset: 2px;
+}
+
+.batch-manage-card__dot {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border: 1px solid var(--m3-card-border);
+  border-radius: 14px;
+}
+
+.batch-manage-card__text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.batch-manage-card__name {
+  overflow: hidden;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.batch-manage-card__summary {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.batch-manage-card__lock {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--color-text-muted);
+}
+
+.batch-manage-card__lock > svg {
+  width: 18px;
+  height: 18px;
+}
+
+.batch-manage-card__tick {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  place-items: center;
+  border: 2px solid var(--color-border-hover);
+  border-radius: 13px;
+  color: transparent;
+}
+
+.batch-manage-card__tick > svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 3;
+}
+
+.batch-manage-card[aria-checked="true"] {
+  border-color: var(--m3-filled);
+}
+
+.batch-manage-card[aria-checked="true"] .batch-manage-card__tick {
+  border-color: var(--m3-filled);
+  background: var(--m3-filled);
+  color: var(--m3-on-filled);
+}

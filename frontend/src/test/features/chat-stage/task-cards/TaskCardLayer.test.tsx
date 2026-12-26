@@ -1,10 +1,16 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
+import { emptyTranscript, mergeAgentEvents } from "../../../../entities/agent/events";
+import { TaskCard } from "../../../../features/chat-stage/task-cards/TaskCard";
 import { TaskCardLayer } from "../../../../features/chat-stage/task-cards/TaskCardLayer";
 import { useAgentWorkWindow } from "../../../../features/chat-stage/hooks/useAgentWorkWindow";
-import { IDLE_POLL_MS } from "../../../../features/chat-stage/task-cards/useChatTaskCards";
+import {
+  chatTaskCards,
+  IDLE_POLL_MS,
+  useChatTaskCards,
+} from "../../../../features/chat-stage/task-cards/useChatTaskCards";
 import { I18nProvider } from "../../../../shared/i18n";
 import { createAgentPreviewPlatform } from "../../../../shared/platform/agentPreviewPlatform";
 import type { AgentEvent, AgentOrigin, AgentTask } from "../../../../shared/platform/agentTypes";
@@ -255,6 +261,25 @@ describe("stage task cards", () => {
     expect(api.readEvents).not.toHaveBeenCalledWith("parent", expect.anything(), expect.anything());
   });
 
+  it("says what goes on between two steps, how long it takes and how many are done, until the job ends", async () => {
+    const createdAt = new Date(Date.now() - 65_000).toISOString();
+    api.listChatTasks.mockResolvedValue({ scope, tasks: [task("t1", { createdAt })] });
+    const read = { activityId: "a1", kind: "tool", name: "read", target: "a.txt" };
+    events(
+      "t1",
+      ["activity.updated", { ...read, status: "running" }],
+      ["activity.updated", { ...read, status: "succeeded" }],
+    );
+    renderLayer();
+    const card = await screen.findByRole("article");
+    expect(within(card).getByText("Working out the next step")).toBeInTheDocument();
+    expect(within(card).getByText("Steps done: 1")).toBeInTheDocument();
+    expect(within(card).getByRole("timer")).toHaveTextContent(/^1:0\d$/);
+
+    api.listChatTasks.mockResolvedValue({ scope, tasks: [task("t1", { createdAt, status: "succeeded" })] });
+    await waitFor(() => expect(within(card).queryByRole("timer")).toBeNull(), { timeout: 3000 });
+  });
+
   it("keeps the stack open while a question waits, and folds it otherwise", async () => {
     api.listChatTasks.mockResolvedValue({ scope, tasks: [task("t1")] });
     renderLayer();
@@ -411,5 +436,65 @@ describe("stage task cards", () => {
     await flush(0);
     await flush(1000);
     expect(api.listChatTasks).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps every finished job of a conversation that is read back, and only the latest ones on the stage", () => {
+    const old = new Date(Date.now() - 24 * 3600_000).toISOString();
+    const tasks = ["a", "b", "c", "d"].map((id) => task(id, { status: "succeeded", updatedAt: old }));
+    expect(chatTaskCards({ scope, tasks })).toHaveLength(0);
+    expect(chatTaskCards({ scope, tasks }, Date.now(), true)).toHaveLength(4);
+  });
+
+  it("offers the steps of a finished job only when there were any, and its result once", () => {
+    const show = (steps: AgentEvent[]) => {
+      const head = task("done", {
+        status: "succeeded",
+        result: { summary: "All fine.", artifacts: [], effects: [], warnings: [] },
+      });
+      const transcript = mergeAgentEvents(emptyTranscript("done"), { taskId: "done", events: steps, nextSeq: 9 });
+      return render(
+        <QueryClientProvider client={new QueryClient()}>
+          <I18nProvider language="en">
+            <TaskCard
+              alone
+              card={{ attempts: [head], head, rootTaskId: "done", transcript }}
+              onAnswered={vi.fn()}
+              onDismiss={vi.fn()}
+            />
+          </I18nProvider>
+        </QueryClientProvider>,
+      );
+    };
+    const step = (kind: string, name: string) =>
+      ["activity.updated", { activityId: name, kind, name, status: "succeeded", target: "" }] as [
+        string,
+        Record<string, unknown>,
+      ];
+    const answer = ["message.completed", { messageId: "m", text: "All fine." }] as [string, Record<string, unknown>];
+    events("done", step("model", "responding"), answer);
+    const { unmount } = show(history.done);
+    expect(screen.queryByRole("button", { name: "Watch it work" })).toBeNull();
+    unmount();
+
+    events("done", step("model", "responding"), step("tool", "logs.read"), answer);
+    show(history.done);
+    fireEvent.click(screen.getByRole("button", { name: "Watch it work" }));
+    expect(within(screen.getByRole("list", { name: "Thinking and actions" })).getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getAllByText("All fine.")).toHaveLength(1);
+  });
+
+  it("goes on asking about a running job after one failed answer, also with nobody watching", async () => {
+    vi.useFakeTimers();
+    api.listChatTasks.mockResolvedValue({ scope, tasks: [task("busy")] });
+    const { rerender } = renderHook(({ watching }) => useChatTaskCards({ watching }), {
+      initialProps: { watching: true },
+    });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    rerender({ watching: false });
+    api.listChatTasks.mockRejectedValueOnce(new Error("offline"));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    api.listChatTasks.mockClear();
+    await act(() => vi.advanceTimersByTimeAsync(IDLE_POLL_MS));
+    expect(api.listChatTasks).toHaveBeenCalled();
   });
 });

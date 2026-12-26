@@ -273,7 +273,7 @@ export class StandaloneSessionStore {
       title: session.title,
       characters: [...session.characters],
       preview: session.preview,
-      updatedAt: Math.floor(session.updatedAtMs / 1000),
+      updatedAt: session.updatedAtMs, // milliseconds, as the computer's chat list reports
       kind: session.payload.storyPath ? "story" : "normal",
       storyPath: session.payload.storyPath ?? "",
       historyPath: session.historyPath,

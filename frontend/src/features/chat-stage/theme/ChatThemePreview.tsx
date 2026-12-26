@@ -15,7 +15,7 @@ import { mergeTierTokens } from "../../../shared/theme/chat-theme/resolveLayout"
 import { resolveChatTheme, type ChatThemeManifest } from "../../../shared/theme/chatTheme";
 import { Button } from "../../../shared/ui";
 import "../chat-stage.css";
-import { DialogLayer, NotificationLayer, OptionsLayer, StatLayer } from "../components/StageLayers";
+import { NotificationLayer, StatLayer } from "../components/StageLayers";
 import { useStageDockMetrics } from "../hooks/useStageDockMetrics";
 import { useStageRailMetrics } from "../hooks/useStageRailMetrics";
 import { resolveStageAutoScale } from "../dialogViewportLayout";
@@ -29,7 +29,9 @@ import { PreviewModePicker } from "./customizer/PreviewModePicker";
 import { PreviewCharacterPicker } from "./customizer/PreviewCharacterPicker";
 import { usePreviewCharacter } from "./customizer/usePreviewCharacter";
 import { PreviewBackdrop, PreviewInput, PreviewToolbar, PreviewTopTools } from "./customizer/PreviewStageParts";
+import { previewStats } from "./customizer/previewStats";
 import { previewSpeakerPortrait } from "./customizer/previewSpeaker";
+import { PreviewDialogStack } from "./customizer/PreviewDialogStack";
 import { PreviewBackdropPicker } from "./customizer/PreviewBackdropPicker";
 import { PREVIEW_DEFAULT_BACKDROP, type PreviewBackdropId } from "./customizer/previewBackdrops";
 import { PreviewStageBox } from "./customizer/PreviewStageBox";
@@ -106,8 +108,9 @@ export function ChatThemePreview({
     }
   }, [tierRequest]);
   const viewport = viewportSpec.id;
-  const stageTier = viewport === "mobile" ? null : resolveStageTier(viewportSpec);
-  const activeTier = viewport === "mobile" ? "phone" : (stageTier ?? "standard");
+  const phone = viewport === "mobile";
+  const stageTier = phone ? null : resolveStageTier(viewportSpec);
+  const activeTier = phone ? "phone" : (stageTier ?? "standard");
   const [backdrop, setBackdrop] = useState<PreviewBackdropId>(PREVIEW_DEFAULT_BACKDROP);
   const [showSprite, setShowSprite] = useState(true);
   const character = usePreviewCharacter();
@@ -162,7 +165,7 @@ export function ChatThemePreview({
   }, [assetThemeId, manifest, resolveAssetUrl]);
 
   const resolved = useControlArtwork(baseResolved);
-  const maxFrameHeight = expanded ? Math.max(320, windowHeight - 220) : viewport === "mobile" ? 448 : 480;
+  const maxFrameHeight = expanded ? Math.max(320, windowHeight - 220) : phone ? 448 : 480;
   const scale = Math.min(
     1,
     Math.max(0.1, Math.min(frameWidth / viewportSpec.width, maxFrameHeight / viewportSpec.height)),
@@ -286,8 +289,8 @@ export function ChatThemePreview({
   const toolbarNode = (
     <PreviewToolbar
       collapse={showOptions}
-      mobile={viewport === "mobile"}
-      phone={viewport === "mobile"}
+      mobile={phone}
+      phone={phone}
       inspectActive={inspectEnabled && activeSection === "toolbar"}
       onCommand={character.onCommand}
       onInspect={() => pickSection("toolbar")}
@@ -384,14 +387,14 @@ export function ChatThemePreview({
             <div
               className="chat-theme-customizer__preview-stage chat-stage"
               data-background="scene"
-              data-desktop-dock={viewport === "mobile" ? "false" : "true"}
-              data-phone-layout={viewport === "mobile" ? "true" : "false"}
+              data-desktop-dock={phone ? "false" : "true"}
+              data-phone-layout={phone ? "true" : "false"}
               data-option-preview-state={optionState}
               data-preview-inspect={inspectEnabled ? "true" : "false"}
               data-preview-inspect-section={inspectEnabled ? activeSection : undefined}
               data-preview-viewport={viewport}
               data-stage-tier={stageTier ?? undefined}
-              data-stat-visible={isFullScene ? "true" : "false"}
+              data-stat-visible={isFullScene && viewport !== "mobile" ? "true" : "false"}
               onClick={handleStageClick}
               ref={stageRef}
               style={stageStyle as CSSProperties}
@@ -409,17 +412,15 @@ export function ChatThemePreview({
 
               <PreviewTopTools
                 inspectActive={inspectEnabled && activeSection === "toolbar"}
+                name={mode === "narration" ? undefined : previewName}
                 onInspect={() => pickSection("toolbar")}
+                phone={phone}
+                stats={isFullScene ? previewStats(t) : []}
               />
 
               {isFullScene ? (
                 <>
-                  <StatLayer
-                    stats={[
-                      { icon: "heart", label: t("chat.theme.customizer.previewName"), max: 100, value: 82 },
-                      { icon: "sparkles", label: t("chat.theme.customizer.previewStatBond"), max: 10, value: 7 },
-                    ]}
-                  />
+                  {phone ? null : <StatLayer stats={previewStats(t)} />}
                   <NotificationLayer
                     hidden={false}
                     spritesVisible={showSprite}
@@ -428,41 +429,24 @@ export function ChatThemePreview({
                 </>
               ) : null}
 
-              <div className="dialog-stack">
-                {showOptions ? (
-                  <>
-                    <OptionsLayer
-                      hidden={false}
-                      onSelect={() => pickSection("options")}
-                      options={[
-                        t("chat.theme.customizer.previewOptionOne"),
-                        t("chat.theme.customizer.previewOptionTwo"),
-                        t("chat.theme.customizer.previewOptionThree"),
-                      ]}
-                    />
-                    {!toolbarDetached ? <div className="dialog-layer__toolbar">{toolbarNode}</div> : null}
-                  </>
-                ) : (
-                  <DialogLayer
-                    canAdvance={!typing}
-                    characterName={mode === "narration" ? undefined : previewName}
-                    hidden={false}
-                    onAdvance={() => undefined}
-                    readOnly
-                    speakerPortrait={previewSpeakerPortrait(
-                      showSprite && mode !== "narration",
-                      character.spriteUrl,
-                      previewName,
-                      character.portraitCrop,
-                    )}
-                    text={shownText}
-                    toolbar={toolbarDetached ? undefined : toolbarNode}
-                    typing={typing}
-                  />
+              <PreviewDialogStack
+                characterName={mode === "narration" ? undefined : previewName}
+                onSelectOption={() => pickSection("options")}
+                phone={phone}
+                showOptions={showOptions}
+                speakerPortrait={previewSpeakerPortrait(
+                  showSprite && mode !== "narration",
+                  character.spriteUrl,
+                  previewName,
+                  character.portraitCrop,
                 )}
-              </div>
+                text={shownText}
+                toolbar={phone || toolbarDetached ? undefined : toolbarNode}
+                typing={typing}
+              />
 
-              {toolbarDetached ? (
+              {phone ? <div className="phone-stage-controls-layer">{toolbarNode}</div> : null}
+              {!phone && toolbarDetached ? (
                 <div
                   className="dialog-toolbar-layer"
                   data-locked="true"
@@ -478,7 +462,7 @@ export function ChatThemePreview({
                 inspectInput={inspectEnabled && activeSection === "input"}
                 inspectSend={inspectEnabled && activeSection === "send"}
                 layout={inputLayout}
-                phone={viewport === "mobile"}
+                phone={phone}
                 onInspectInput={() => pickSection("input")}
                 onInspectSend={() => pickSection("send")}
               />

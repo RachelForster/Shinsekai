@@ -8,7 +8,7 @@ import { TAG_PREFIX_SPRITE } from "../../../shared/constants";
 import { useI18n } from "../../../shared/i18n";
 import { useToast } from "../../../shared/ui";
 import type { SpriteGroupsPatch } from "../CharacterSpritesSection";
-import { mergeSprites, type CharacterPageContext } from "../characterContext";
+import type { CharacterPageContext } from "../characterContext";
 import {
   DEFAULT_SPRITE_GROUP,
   normalizeSpriteGroupName,
@@ -130,9 +130,9 @@ export function useCharacterSpritesController(ctx: CharacterPageContext) {
         });
         return;
       }
-      spriteGroupsMutation.mutate(patch);
+      spriteGroupsMutation.mutate({ name: ctx.currentCharacterName, patch });
     },
-    [ctx.isSavedCharacter, ctx.patchDraft, spriteGroupsMutation],
+    [ctx.currentCharacterName, ctx.isSavedCharacter, ctx.patchDraft, spriteGroupsMutation],
   );
 
   const handleSavePortraitCrop = useCallback(
@@ -151,9 +151,17 @@ export function useCharacterSpritesController(ctx: CharacterPageContext) {
         showToast({ kind: "success", title: t("character.sprite.portraitCropSaved") });
         return;
       }
-      portraitCropMutation.mutate(nextCharacter);
+      portraitCropMutation.mutate({ nextCharacter, sourceKey: ctx.selectedCharacterKey });
     },
-    [ctx.isSavedCharacter, ctx.patchDraft, ctx.setSectionBusy, portraitCropMutation, showToast, t],
+    [
+      ctx.isSavedCharacter,
+      ctx.patchDraft,
+      ctx.selectedCharacterKey,
+      ctx.setSectionBusy,
+      portraitCropMutation,
+      showToast,
+      t,
+    ],
   );
 
   const uploadSprites = useCallback(
@@ -169,11 +177,12 @@ export function useCharacterSpritesController(ctx: CharacterPageContext) {
           return;
         }
         spriteUploadMutation.mutate({
-          ...input,
+          character: input.character,
           emotionTags: input.character.emotion_tags,
           group,
           paths,
           saveFirst: true,
+          sourceKey: ctx.selectedCharacterKey,
         });
         return;
       }
@@ -181,9 +190,9 @@ export function useCharacterSpritesController(ctx: CharacterPageContext) {
         character: ctx.selected,
         emotionTags: ctx.draft.emotion_tags,
         group,
-        originalName: ctx.selected.name,
         paths,
         saveFirst: false,
+        sourceKey: ctx.selectedCharacterKey,
       });
     },
     [
@@ -192,6 +201,7 @@ export function useCharacterSpritesController(ctx: CharacterPageContext) {
       ctx.draft.emotion_tags,
       ctx.isSavedCharacter,
       ctx.selected,
+      ctx.selectedCharacterKey,
       spriteUploadMutation,
     ],
   );
@@ -228,18 +238,25 @@ export function useCharacterSpritesController(ctx: CharacterPageContext) {
       });
       return;
     }
-    emotionTagsMutation.mutate(ctx.draft.emotion_tags);
-  }, [ctx.draft.emotion_tags, ctx.isSavedCharacter, emotionTagsMutation, showToast, t]);
+    emotionTagsMutation.mutate({ emotionTags: ctx.draft.emotion_tags, name: ctx.currentCharacterName });
+  }, [ctx.currentCharacterName, ctx.draft.emotion_tags, ctx.isSavedCharacter, emotionTagsMutation, showToast, t]);
 
   const confirmBulkSpriteTags = useCallback(() => {
     const nextTags = bulkSpriteTagsDraft;
     ctx.updateField("emotion_tags", nextTags);
     if (ctx.isSavedCharacter && nextTags.trim() && !emotionTagsMutation.isPending) {
-      emotionTagsMutation.mutate(nextTags);
+      emotionTagsMutation.mutate({ emotionTags: nextTags, name: ctx.currentCharacterName });
     }
     ctx.setSectionBusy("character-sprites:bulk-tags", false);
     setBulkSpriteTagsOpen(false);
-  }, [bulkSpriteTagsDraft, ctx.isSavedCharacter, ctx.setSectionBusy, ctx.updateField, emotionTagsMutation]);
+  }, [
+    bulkSpriteTagsDraft,
+    ctx.currentCharacterName,
+    ctx.isSavedCharacter,
+    ctx.setSectionBusy,
+    ctx.updateField,
+    emotionTagsMutation,
+  ]);
 
   const requestSelectedSpriteVoiceDelete = useCallback(() => {
     if (!ctx.currentCharacterName || !selectedSprite?.voice_path) {
@@ -274,17 +291,13 @@ export function useCharacterSpritesController(ctx: CharacterPageContext) {
     const target = pendingDelete;
     setPendingDelete(null);
     if (target.kind === "sprite") {
-      spriteDeleteMutation.mutate({
-        draft: structuredClone(ctx.draft),
-        index: target.index,
-        name: target.characterName,
-      });
+      spriteDeleteMutation.mutate({ index: target.index, name: target.characterName });
     } else if (target.kind === "all-sprites") {
       spriteDeleteAllMutation.mutate(target.characterName);
     } else {
       voice.deleteSpriteVoice(target.index, target.characterName);
     }
-  }, [ctx.draft, pendingDelete, spriteDeleteAllMutation, spriteDeleteMutation, voice]);
+  }, [pendingDelete, spriteDeleteAllMutation, spriteDeleteMutation, voice]);
 
   const spriteTags = useMemo(
     () => tagContents(ctx.draft.emotion_tags, ctx.draft.sprites.length),
@@ -370,15 +383,7 @@ export function useCharacterSpritesController(ctx: CharacterPageContext) {
         ? t("spriteGeneration.settingRequired")
         : undefined,
     handleApplySmartGroup: (character: Character, groupCount: number) => {
-      ctx.preserveImportedDraft(character);
-      ctx.upsertCharacterInCache(character);
-      ctx.patchDraft((current) => ({
-        ...current,
-        default_sprite_group: character.default_sprite_group,
-        fallback_to_default_group: character.fallback_to_default_group,
-        sprite_groups: character.sprite_groups,
-        sprites: mergeSprites(character.sprites, current),
-      }));
+      ctx.replaceCharacterInCache(character);
       showToast({
         kind: "success",
         title: t("spriteGroup.autoGroupApplied", { groups: groupCount }),
@@ -388,7 +393,7 @@ export function useCharacterSpritesController(ctx: CharacterPageContext) {
     handleAutoLabel: () => {
       setAutoLabelTask(null);
       setAutoLabelDialogOpen(true);
-      autoLabelMutation.mutate();
+      autoLabelMutation.mutate({ key: ctx.selectedCharacterKey, name: ctx.currentCharacterName });
     },
     handleOpenPortraitCrop: () => {
       ctx.setSectionBusy("character-sprites:portrait-crop", true);

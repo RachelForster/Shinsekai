@@ -1,0 +1,236 @@
+/* The phone stage's top bar: three pills on one row, and the stats panel that opens under them. */
+.chat-stage .phone-stage-top-bar {
+  --phone-top-pill-background: var(--phone-stage-bar);
+  --phone-top-pill-border: var(--phone-stage-bar-border);
+  --phone-top-accent: var(--chat-config-accent, var(--stage-accent));
+  position: absolute;
+  top: var(--stage-safe-top);
+  right: var(--mobile-stage-gutter, 12px);
+  left: var(--mobile-stage-gutter, 12px);
+  z-index: 8;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  color: var(--phone-stage-bar-text);
+  pointer-events: auto;
+}
+
+.chat-stage
+  .phone-stage-top-bar
+  :is(.phone-stage-top-bar__back, .phone-stage-top-bar__title, .phone-stage-top-bar__stats) {
+  box-sizing: border-box;
+  height: 48px;
+  border: 1px solid var(--phone-top-pill-border);
+  border-radius: 24px;
+  color: inherit;
+  background: var(--phone-top-pill-background);
+  backdrop-filter: blur(14px) saturate(1.05);
+}
+
+.chat-stage .phone-stage-top-bar :is(.phone-stage-top-bar__back, .phone-stage-top-bar__stats) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Pressed: a tint laid over the ground, which may be a gradient. */
+.chat-stage .phone-stage-top-bar :is(.phone-stage-top-bar__back, .phone-stage-top-bar__stats):active {
+  box-shadow: inset 0 0 0 48px color-mix(in oklch, var(--phone-top-accent) 22%, transparent);
+}
+
+.chat-stage .phone-stage-top-bar :is(.phone-stage-top-bar__back, .phone-stage-top-bar__stats):focus-visible {
+  outline: 2px solid var(--phone-top-accent);
+  outline-offset: 2px;
+}
+
+.chat-stage .phone-stage-top-bar__back {
+  width: 48px;
+  padding: 0;
+}
+
+.chat-stage .phone-stage-top-bar__back > svg {
+  width: 24px;
+  height: 24px;
+}
+
+.chat-stage .phone-stage-top-bar__title {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 0;
+  align-items: baseline;
+  align-content: flex-start;
+  /* The status drops to a second line, out of sight, when the name leaves it too little to read. */
+  flex-wrap: wrap;
+  gap: 0 8px;
+  padding: 0 16px;
+  overflow: hidden;
+  line-height: 46px;
+}
+
+.chat-stage .phone-stage-top-bar__title:has(> .phone-stage-top-bar__status[data-offline="true"]) {
+  flex-wrap: nowrap;
+}
+
+.chat-stage .phone-stage-top-bar__name {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A long name takes the room first: the status gives way before the name is cut. */
+.chat-stage .phone-stage-top-bar__status {
+  min-width: 0;
+  flex: 1 1 3em;
+  overflow: hidden;
+  color: color-mix(in oklch, currentColor 72%, transparent);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A lost connection is the one status that goes before the name. */
+.chat-stage .phone-stage-top-bar__status[data-offline="true"] {
+  max-width: 75%;
+  flex: 0 0 auto;
+  color: color-mix(in oklch, var(--color-warning) 78%, currentColor);
+}
+
+.chat-stage .phone-stage-top-bar__stats {
+  max-width: 46%;
+  gap: 12px;
+  padding: 0 14px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.chat-stage .phone-stage-top-bar__stats[aria-expanded="true"] {
+  border-color: var(--phone-top-accent);
+}
+
+.chat-stage .phone-stage-top-bar__stat {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.chat-stage .phone-stage-top-bar__stat > svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--phone-top-accent);
+}
+
+.chat-stage .phone-stage-top-bar__panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  left: 0;
+  display: grid;
+  max-height: calc(var(--stage-vh, 100dvh) * 0.4);
+  gap: 14px;
+  padding: 16px;
+  overflow-y: auto;
+  border: 1px solid var(--phone-top-pill-border);
+  border-radius: 20px;
+  background: var(--phone-top-pill-background);
+  color: inherit;
+  backdrop-filter: blur(20px) saturate(1.1);
+}
+
+.chat-stage .phone-stage-top-bar__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px 12px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.chat-stage .phone-stage-top-bar__row-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-stage .phone-stage-top-bar__row-value {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.chat-stage .phone-stage-top-bar__row-bar {
+  width: 100%;
+  height: 8px;
+  grid-column: 1 / -1;
+  overflow: hidden;
+  border: 0;
+  border-radius: 4px;
+  appearance: none;
+  background: color-mix(in oklch, currentColor 16%, transparent);
+}
+
+.chat-stage .phone-stage-top-bar__row-bar::-webkit-progress-bar {
+  border-radius: 4px;
+  background: transparent;
+}
+
+.chat-stage .phone-stage-top-bar__row-bar::-webkit-progress-value {
+  border-radius: 4px;
+  background: var(--phone-top-accent);
+}
+
+.chat-stage .phone-stage-top-bar__row-bar::-moz-progress-bar {
+  border-radius: 4px;
+  background: var(--phone-top-accent);
+}
+
+/* The plugin layers' manager opens from the "more" sheet: here only its panel shows, under the bar. */
+.chat-stage .phone-stage-top-bar .stage-layer-manager {
+  position: static;
+}
+
+.chat-stage .phone-stage-top-bar .stage-layer-manager > .icon-button {
+  display: none;
+}
+
+.chat-stage .phone-stage-top-bar .stage-layer-manager__popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  left: 0;
+  width: auto;
+  max-width: none;
+  border-radius: 20px;
+}
+
+/* The line about the link to the computer sits under the bar and is made of the same material. */
+.chat-stage[data-phone-layout="true"] .p2p-connection-banner {
+  position: absolute;
+  top: calc(var(--stage-safe-top) + 56px);
+  right: var(--mobile-stage-gutter, 12px);
+  left: var(--mobile-stage-gutter, 12px);
+  border-color: var(--phone-stage-bar-border);
+  border-radius: 24px;
+  color: var(--phone-stage-bar-text);
+  background: var(--phone-stage-bar);
+  backdrop-filter: blur(14px) saturate(1.05);
+}
+
+.chat-stage[data-phone-layout="true"] .p2p-connection-banner__action {
+  color: color-mix(in oklch, var(--chat-config-accent, var(--stage-accent)) 72%, var(--phone-stage-bar-text));
+}
+
+.chat-stage[data-phone-layout="true"] :is(.p2p-connection-banner__chevron, .p2p-connection-banner__meta) {
+  color: inherit;
+}

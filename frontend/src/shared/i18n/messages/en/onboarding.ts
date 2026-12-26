@@ -1,6 +1,10 @@
 import type { OnboardingMessageKey } from "../zh_CN/onboarding";
+import { onboardingMobileEnMessages } from "./onboardingMobile";
+import { quickStartEnMessages } from "./quickStart";
 
 export const onboardingEnMessages: Record<OnboardingMessageKey, string> = {
+  ...onboardingMobileEnMessages,
+  ...quickStartEnMessages,
   "onboarding.actions.add": "Add",
   "onboarding.actions.api": "Configure API",
   "onboarding.actions.backgrounds": "Backgrounds",
@@ -8,14 +12,11 @@ export const onboardingEnMessages: Record<OnboardingMessageKey, string> = {
   "onboarding.actions.chat": "Chat",
   "onboarding.actions.create": "Create",
   "onboarding.actions.fetchModels": "Fetch models",
-  "onboarding.actions.goConfigure": "Configure",
-  "onboarding.actions.goEdit": "Edit",
   "onboarding.actions.import": "Import",
   "onboarding.actions.install": "Install",
   "onboarding.actions.installed": "Ready",
   "onboarding.actions.launch": "Launch",
   "onboarding.actions.next": "Next",
-  "onboarding.actions.openCharactersPage": "Create in Characters",
   "onboarding.actions.plugins": "Plugin market",
   "onboarding.actions.previous": "Previous",
   "onboarding.actions.resume": "Resume last chat",
@@ -38,12 +39,8 @@ export const onboardingEnMessages: Record<OnboardingMessageKey, string> = {
     "Extraction after download can take a while. Keep this step open until progress finishes.",
   "onboarding.api.connected": "Connection passed and configuration saved",
   "onboarding.api.connectionPassed": "Connection verified",
-  "onboarding.api.description":
-    "Configure your AI chat model connection, and optionally download a local character-likeness voice bundle.",
   "onboarding.api.fetchingModels": "Fetching models automatically...",
   "onboarding.api.llmReadyStatus": "Saved configuration: {summary}",
-  "onboarding.api.llmSectionDesc":
-    "Models load automatically after entering your API key. Complete settings auto-save; click Test connection to verify.",
   "onboarding.api.llmSectionTitle": "LLM connection",
   "onboarding.api.missingFieldsHint": "Fill in Base URL, API key, and Model ID to auto-save and test connection.",
   "onboarding.api.missingFieldsHintNoKey": "Fill in Base URL and Model ID to auto-save and test connection.",
@@ -53,7 +50,6 @@ export const onboardingEnMessages: Record<OnboardingMessageKey, string> = {
   "onboarding.api.modelsFetchFailedNoDetail": "Could not fetch models automatically; enter a Model ID manually.",
   "onboarding.api.modelsFetched": "Fetched {count} models",
   "onboarding.api.provider": "Provider",
-  "onboarding.api.title": "API setup",
   "onboarding.api.ttsPath": "TTS service path / URL",
   "onboarding.api.ttsProvider": "Voice provider",
   "onboarding.api.ttsSpeed": "Speech speed",
@@ -89,26 +85,19 @@ export const onboardingEnMessages: Record<OnboardingMessageKey, string> = {
     "Backgrounds are optional. With a transparent stage, characters can float on your desktop like a companion.",
   "onboarding.backgrounds.transparentTitle": "Transparent desktop companion",
   "onboarding.characters.color": "Theme color",
-  "onboarding.characters.description":
-    "Import .char / .cha packages or SillyTavern character cards (.png / .json / .charx), or create characters from scratch in Characters.",
   "onboarding.characters.empty": "No AI characters yet.",
   "onboarding.characters.importHint":
     "Select one or more .char / .cha packages or SillyTavern cards (.png / .json / .charx); current AI characters:",
   "onboarding.characters.importTitle": "Import character packages or cards",
   "onboarding.characters.imported": "Characters imported",
   "onboarding.characters.importedCount": "Imported {count} character(s).",
-  "onboarding.characters.missingWarning":
-    "You haven't imported or created any AI characters yet, so there won't be a partner to chat with. Skip anyway?",
   "onboarding.characters.name": "Character name",
   "onboarding.characters.prefix": "Sprite prefix",
   "onboarding.characters.resourceBody":
     "Download character packages (.char or .cha) from the resource library, then import them in step 2.",
   "onboarding.characters.resourceLink": "Open resource library",
-  "onboarding.characters.selfPersonaHint":
-    "The built-in Self persona represents you, not an AI character. You can also create a new AI character from scratch in Characters.",
   "onboarding.characters.setting": "Character setting",
   "onboarding.characters.tags": "Emotion tags",
-  "onboarding.characters.title": "Characters",
   "onboarding.common.done": "Done",
   "onboarding.common.loading": "Loading",
   "onboarding.common.moreCount": "+{count} more",
@@ -117,26 +106,14 @@ export const onboardingEnMessages: Record<OnboardingMessageKey, string> = {
   "onboarding.common.selectPlaceholder": "Select",
   "onboarding.common.taskInProgressWarning":
     "A download or installation task is still running. Switching steps now may interrupt tracking or saving. Leave this step anyway?",
-  "onboarding.complete.bannerBody":
-    "Open Chat workspace and click New chat to pick a character, background, and mode for your first conversation.",
-  "onboarding.complete.bannerIncompleteBody":
-    "We recommend finishing the pending required items below first, or you can open Chat workspace now and return to Onboarding anytime from the sidebar.",
-  "onboarding.complete.bannerIncompleteTitle": "A few required steps are still pending",
-  "onboarding.complete.bannerTitle": "Setup complete. Time to chat.",
   "onboarding.complete.checklistApiEmpty": "LLM connection not configured yet",
   "onboarding.complete.checklistBackgroundsCount": "{count} background(s) imported",
-  "onboarding.complete.checklistBackgroundsTransparent": "None imported (transparent desktop stage)",
   "onboarding.complete.checklistCharactersCount": "{count} AI character(s) ready: {names}",
   "onboarding.complete.checklistCharactersEmpty": "No AI characters yet",
   "onboarding.complete.checklistPluginsCount": "{count} recommended plugin(s) installed",
-  "onboarding.complete.checklistPluginsNone": "No recommended plugins installed (optional)",
   "onboarding.complete.checklistTitle": "Setup checklist",
-  "onboarding.complete.description":
-    "Review your setup status below, then open Chat workspace to start your first conversation.",
-  "onboarding.complete.incompleteEyebrow": "Almost ready",
   "onboarding.complete.openTemplates": "Open Chat workspace",
   "onboarding.complete.title": "Ready",
-  "onboarding.finishLabel": "Open Chat workspace",
   "onboarding.languageAria": "Interface language",
   "onboarding.optionalLabel": "Skippable",
   "onboarding.plugins.allInstalledHint": "All recommended plugins are already installed.",

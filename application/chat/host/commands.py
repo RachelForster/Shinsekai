@@ -124,14 +124,15 @@ class CommandContext:
             self.state, next_status, next_message, extra=extra_patch or None
         )
 
-    def current_status(self) -> str:
+    def current_snapshot(self) -> dict[str, Any]:
         if self.session_id and self.chat_stream is not None:
             snapshot = self.chat_stream.get_snapshot(self.session_id)
             if isinstance(snapshot, dict):
-                status = str(snapshot.get("status") or "").strip()
-                if status:
-                    return status
-        return "idle"
+                return snapshot
+        return {}
+
+    def current_status(self) -> str:
+        return str(self.current_snapshot().get("status") or "").strip() or "idle"
 
 
 CommandHandler = Callable[[CommandContext], dict[str, Any]]
@@ -357,8 +358,12 @@ class InputCommands:
                 fallback_message="Message content cannot be empty.",
                 http_status=400,
             )
+        snapshot_patch: dict[str, Any] = {"inputDraft": ""}
+        # The stage takes the options away when the user speaks; a window opened later reads it here.
+        speaks_over_options = command == "send-message" and not ctx.current_snapshot().get("story")
+        if speaks_over_options:
+            snapshot_patch["options"] = []
         if self.turn_options(state)["batchEnabled"]:
-            snapshot_patch: dict[str, Any] = {"inputDraft": ""}
             if command == "send-message":
                 snapshot_patch["userDisplayName"] = self.user_name(state)
             return ctx.forward(ctx.current_status(), snapshot_patch=snapshot_patch)
@@ -369,15 +374,16 @@ class InputCommands:
                 message_key="chat.command.optionSelected",
                 message_params={"text": submitted_text},
             )
+        if speaks_over_options:
+            snapshot_patch.update(isSystemDialog=False, systemMessageText="")
         user_display_name = self.user_name(state)
+        snapshot_patch.update(
+            characterName=user_display_name, userDisplayName=user_display_name
+        )
         return ctx.forward(
             "generating",
             chat_attachment_display_text(submitted_text, attachments),
-            snapshot_patch={
-                "characterName": user_display_name,
-                "inputDraft": "",
-                "userDisplayName": user_display_name,
-            },
+            snapshot_patch=snapshot_patch,
         )
 
 

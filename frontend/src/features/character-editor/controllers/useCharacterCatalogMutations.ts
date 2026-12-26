@@ -14,12 +14,20 @@ import { templatesQueryKey } from "../../../entities/template/repository";
 import { useI18n } from "../../../shared/i18n";
 import { formatPlatformError } from "../../../shared/platform/errors";
 import type { TemplateLaunchSession } from "../../../shared/platform/types";
-import { runBatchSequence, useToast } from "../../../shared/ui";
-import { type CharacterImportGuide, mergeSprites } from "../characterContext";
-import { createCharacter, pronunciationMapToText, upsertCatalogCharacter } from "../characterEditorUtils";
+import { useToast } from "../../../shared/ui";
+import { findCatalogCharacter, writeCharacterCatalog } from "../characterCatalogCache";
+import type { CharacterImportGuide } from "../characterContext";
+import { mergeSavedCharacter } from "../characterDraftMerge";
+import { buildCommittedCharacterPayload, createCharacter, upsertCatalogCharacter } from "../characterEditorUtils";
+import { characterKey, characterNameKey } from "../characterSelection";
+import type { CharacterJob } from "../characterWork";
+import { useCharacterBatchMutations } from "./useCharacterBatchMutations";
+import type { UnsavedCharacterEditsStore } from "./useUnsavedCharacterEdits";
 
 interface UseCharacterCatalogMutationsOptions {
   activeCharacterKeyRef: MutableRefObject<string>;
+  applyCreatedCharacter: (character: Character, sent: Character, sourceKey: string) => void;
+  beginCharacterJob: (key: string, kind?: CharacterJob["kind"]) => () => void;
   cancelAutoSaveRef: MutableRefObject<(targetKey?: string) => Promise<void>>;
   deletedCharacterKeysRef: MutableRefObject<Set<string>>;
   discardAutoSaveRef: MutableRefObject<(targetKey?: string) => Promise<void>>;
@@ -27,11 +35,12 @@ interface UseCharacterCatalogMutationsOptions {
   identityPendingRef: MutableRefObject<boolean>;
   isCreatingRef: MutableRefObject<boolean>;
   onCardImportGuide?: (guide: CharacterImportGuide) => void;
+  /** Shows an imported character, unless something else has been opened since the import from `sourceKey` began. */
+  openImportedCharacter: (name: string, sourceKey: string) => void;
   queryClient: QueryClient;
   restoreAutoSaveRef: MutableRefObject<(targetKey?: string) => void>;
   setDraft: Dispatch<SetStateAction<Character>>;
   setIdentitySavingField: Dispatch<SetStateAction<"name" | "sprite_prefix" | null>>;
-  setIsCreating: Dispatch<SetStateAction<boolean>>;
   setNameError: Dispatch<SetStateAction<string>>;
   setPendingDelete: Dispatch<SetStateAction<Pick<Character, "name" | "id"> | null>>;
   setPronunciationText: Dispatch<SetStateAction<string>>;
@@ -39,10 +48,15 @@ interface UseCharacterCatalogMutationsOptions {
   setSpritePrefixError: Dispatch<SetStateAction<string>>;
   setSpritePrefixTouched: Dispatch<SetStateAction<boolean>>;
   setSyncedCharacterKey: Dispatch<SetStateAction<string>>;
+  trackSave: <T>(key: string, character: Partial<Character>, save: () => Promise<T>) => Promise<T>;
+  unsavedEdits: Pick<UnsavedCharacterEditsStore, "forget">;
+  whenSavesEnd: (key: string, endRename?: () => void) => Promise<void>;
 }
 
 export function useCharacterCatalogMutations({
   activeCharacterKeyRef,
+  applyCreatedCharacter,
+  beginCharacterJob,
   cancelAutoSaveRef,
   deletedCharacterKeysRef,
   discardAutoSaveRef,
@@ -50,11 +64,11 @@ export function useCharacterCatalogMutations({
   identityPendingRef,
   isCreatingRef,
   onCardImportGuide,
+  openImportedCharacter,
   queryClient,
   restoreAutoSaveRef,
   setDraft,
   setIdentitySavingField,
-  setIsCreating,
   setNameError,
   setPendingDelete,
   setPronunciationText,
@@ -62,6 +76,9 @@ export function useCharacterCatalogMutations({
   setSpritePrefixError,
   setSpritePrefixTouched,
   setSyncedCharacterKey,
+  trackSave,
+  unsavedEdits,
+  whenSavesEnd,
 }: UseCharacterCatalogMutationsOptions) {
   const { showToast } = useToast();
   const { t } = useI18n();
@@ -94,8 +111,7 @@ export function useCharacterCatalogMutations({
   );
 
   const saveMutation = useMutation({
-    mutationFn: ({ character, originalName }: { character: Character; originalName?: string }) =>
-      saveCharacter(character, originalName),
+    mutationFn: ({ character }: { character: Character; sourceKey: string }) => saveCharacter(character),
     onError(error) {
       showToast({
         kind: "error",
@@ -104,23 +120,9 @@ export function useCharacterCatalogMutations({
       });
     },
     onSuccess(character, variables) {
-      const nextKey = character.id || `name:${character.name}`;
-      deletedCharacterKeysRef.current.delete(nextKey);
-      deletedCharacterKeysRef.current.delete(`name:${character.name}`);
-      isCreatingRef.current = false;
-      activeCharacterKeyRef.current = nextKey;
-      setSyncedCharacterKey(nextKey);
-      queryClient.setQueryData<Character[]>(charactersQueryKey, (current = []) =>
-        upsertCatalogCharacter(current, character, variables.originalName),
-      );
-      setIsCreating(false);
-      setSpritePrefixTouched(false);
-      setNameError("");
-      setSpritePrefixError("");
-      setSelectedName(character.name);
-      setDraft(structuredClone(character));
-      setPronunciationText(pronunciationMapToText(character.pronunciation_map));
-      syncRenamedCharacterCaches(variables.originalName, character.name);
+      deletedCharacterKeysRef.current.delete(characterKey(character));
+      deletedCharacterKeysRef.current.delete(characterNameKey(character));
+      applyCreatedCharacter(character, variables.character, variables.sourceKey);
       showToast({ kind: "success", title: t("character.toast.saved") });
     },
   });
@@ -130,6 +132,7 @@ export function useCharacterCatalogMutations({
       character,
       originalName,
       sourceKey,
+      syncedText,
     }: {
       character: Character;
       field: "name" | "sprite_prefix";
@@ -146,21 +149,32 @@ export function useCharacterCatalogMutations({
       ) {
         return character;
       }
-      await discardAutoSaveRef.current(sourceKey);
-      const request = saveCharacter(character, originalName);
-      const tracked = request.then(
-        (saved) => ({ id: saved.id, name: saved.name, originalName }),
-        () => undefined,
-      );
-      identityInFlightRef.current = tracked;
+      const endRename = beginCharacterJob(sourceKey, "rename");
       try {
+        await discardAutoSaveRef.current(sourceKey);
+        await whenSavesEnd(sourceKey, endRename);
+        // The save that was still running may have changed the row since the name was confirmed.
+        const row = findCatalogCharacter(queryClient, sourceKey);
+        const committed = row
+          ? buildCommittedCharacterPayload(character, character.pronunciation_map, row, character)
+          : character;
+        // The fields still show the text from before the new name was put into it.
+        const typed = syncedText
+          ? { ...committed, character_brief: syncedText.previousBrief, character_setting: syncedText.previousSetting }
+          : committed;
+        const request = trackSave(sourceKey, typed, () => saveCharacter(committed, originalName));
+        identityInFlightRef.current = request.then(
+          (saved) => ({ id: saved.id, name: saved.name, originalName }),
+          () => undefined,
+        );
         return await request;
       } finally {
-        if (identityInFlightRef.current === tracked) {
-          identityInFlightRef.current = null;
-        }
+        identityInFlightRef.current = null;
+        endRename();
       }
     },
+    // Counts as a rename only once it starts: it may wait for a batch delete, and that one waits for renames.
+    onMutate: ({ sourceKey }) => beginCharacterJob(sourceKey),
     onError(error) {
       showToast({
         kind: "error",
@@ -168,9 +182,10 @@ export function useCharacterCatalogMutations({
         title: t("common.saveFailed"),
       });
     },
-    onSettled() {
+    onSettled(_character, _error, _variables, endJob) {
       identityPendingRef.current = false;
       setIdentitySavingField(null);
+      endJob?.();
     },
     onSuccess(character, variables) {
       identityMutationEpochRef.current += 1;
@@ -180,12 +195,12 @@ export function useCharacterCatalogMutations({
       ) {
         return;
       }
-      const nextKey = character.id || `name:${character.name}`;
-      queryClient.setQueryData<Character[]>(charactersQueryKey, (current = []) =>
+      const nextKey = characterKey(character);
+      writeCharacterCatalog(queryClient, (current) =>
         upsertCatalogCharacter(current, character, variables.originalName),
       );
       syncRenamedCharacterCaches(variables.originalName, character.name);
-      if (!isCreatingRef.current && activeCharacterKeyRef.current === variables.sourceKey) {
+      if (!isCreatingRef.current && [variables.sourceKey, nextKey].includes(activeCharacterKeyRef.current)) {
         activeCharacterKeyRef.current = nextKey;
         setSyncedCharacterKey(nextKey);
         setSelectedName(character.name);
@@ -222,7 +237,7 @@ export function useCharacterCatalogMutations({
           sprite_groups: character.sprite_groups,
           sprite_prefix: variables.field === "sprite_prefix" ? character.sprite_prefix : current.sprite_prefix,
           sprite_transitions: character.sprite_transitions,
-          sprites: mergeSprites(character.sprites, current),
+          sprites: mergeSavedCharacter(current, variables.character, character).sprites,
           undeletable: character.undeletable,
           voice_references: character.voice_references ?? [],
         }));
@@ -236,17 +251,14 @@ export function useCharacterCatalogMutations({
     },
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: async ({ name: targetName, id }: Pick<Character, "name" | "id">) => {
-      const targetKey = id || `name:${targetName}`;
-      deletedCharacterKeysRef.current.add(targetKey);
-      deletedCharacterKeysRef.current.add(`name:${targetName}`);
-      await cancelAutoSaveRef.current(targetKey);
-      return id ? deleteCharacter(targetName, id) : deleteCharacter(targetName);
-    },
-    onSuccess(_result, { name: deletedName, id }) {
+  /** Takes deleted characters out of every list on screen; the next one opens by itself. */
+  const forgetCharacters = useCallback(
+    (isDeleted: (row: Character) => boolean, formerNames: Iterable<string>) => {
+      const deleted = (queryClient.getQueryData<Character[]>(charactersQueryKey) ?? []).filter(isDeleted);
+      deleted.forEach(unsavedEdits.forget);
+      const names = new Set([...formerNames, ...deleted.map((row) => row.name)]);
       const remaining = queryClient.setQueryData<Character[]>(charactersQueryKey, (rows = []) =>
-        rows.filter((row) => (id ? row.id !== id : row.name !== deletedName)),
+        rows.filter((row) => !isDeleted(row)),
       );
       if (!remaining?.length) {
         setDraft(createCharacter());
@@ -255,36 +267,67 @@ export function useCharacterCatalogMutations({
         setNameError("");
         setSpritePrefixError("");
       }
-      setSelectedName((current) => (current === deletedName ? "" : current));
-      queryClient.invalidateQueries({ queryKey: charactersQueryKey });
+      setSelectedName((current) => (names.has(current) ? "" : current));
+      void queryClient.invalidateQueries({ queryKey: charactersQueryKey });
       void queryClient.invalidateQueries({ queryKey: ["knowledge", "instances"] });
       void queryClient.invalidateQueries({ queryKey: ["knowledge", "binding-names"] });
       queryClient.setQueryData<TemplateLaunchSession | null>([...templatesQueryKey, "session"], (current) => {
         if (!current) {
           return current;
         }
-        const primaryCharacters = current.primaryCharacters?.filter((name) => name !== deletedName);
+        const primaryCharacters = current.primaryCharacters?.filter((name) => !names.has(name));
         return {
           ...current,
           characterPromptMode:
             current.characterPromptMode === "compact" && !primaryCharacters?.length
               ? undefined
               : current.characterPromptMode,
+          playerCharacter: current.playerCharacter && names.has(current.playerCharacter) ? "" : current.playerCharacter,
           primaryCharacters,
-          playerCharacter: current.playerCharacter === deletedName ? "" : current.playerCharacter,
-          selectedCharacters: current.selectedCharacters.filter((name) => name !== deletedName),
+          selectedCharacters: current.selectedCharacters.filter((name) => !names.has(name)),
         };
       });
+    },
+    [
+      queryClient,
+      setDraft,
+      setNameError,
+      setPronunciationText,
+      setSelectedName,
+      setSpritePrefixError,
+      setSpritePrefixTouched,
+      unsavedEdits,
+    ],
+  );
+
+  const deleteMutation = useMutation({
+    mutationFn: async ({ name: targetName, id }: Pick<Character, "name" | "id">) => {
+      const targetKey = id || `name:${targetName}`;
+      deletedCharacterKeysRef.current.add(targetKey);
+      deletedCharacterKeysRef.current.add(`name:${targetName}`);
+      await cancelAutoSaveRef.current(targetKey);
+      await whenSavesEnd(targetKey);
+      // A rename that was still running has given it another name.
+      const currentName = findCatalogCharacter(queryClient, targetKey)?.name ?? targetName;
+      return id ? deleteCharacter(currentName, id) : deleteCharacter(currentName);
+    },
+    onMutate: ({ name, id }) => beginCharacterJob(characterKey({ id, name })),
+    onSettled(_result, _error, _target, endJob) {
+      endJob?.();
+    },
+    onSuccess(_result, { name: deletedName, id }) {
+      forgetCharacters((row) => (id ? row.id === id : row.name === deletedName), [deletedName]);
       setPendingDelete(null);
       showToast({ kind: "success", title: t("character.toast.deleted") });
     },
     onError(error, { name: deletedName, id }) {
-      const targetKey = id || `name:${deletedName}`;
       if (id) {
         deletedCharacterKeysRef.current.delete(id);
       }
       deletedCharacterKeysRef.current.delete(`name:${deletedName}`);
-      restoreAutoSaveRef.current(targetKey);
+      restoreAutoSaveRef.current(characterKey({ id, name: deletedName }));
+      // Replies about the character were not taken in while it was being deleted.
+      void queryClient.invalidateQueries({ queryKey: charactersQueryKey });
       showToast({
         kind: "error",
         message: error instanceof Error ? error.message : t("character.error.deleteFallback"),
@@ -294,8 +337,8 @@ export function useCharacterCatalogMutations({
   });
 
   const importMutation = useMutation({
-    mutationFn: importCharacters,
-    onSuccess(imported, variables) {
+    mutationFn: ({ items }: { items: string[]; sourceKey: string | null }) => importCharacters(items),
+    onSuccess(imported, { items, sourceKey }) {
       for (const item of imported) {
         if (item.id) {
           deletedCharacterKeysRef.current.delete(item.id);
@@ -308,13 +351,11 @@ export function useCharacterCatalogMutations({
       }
       const lastImported = imported[imported.length - 1];
       if (lastImported) {
-        isCreatingRef.current = false;
-        setIsCreating(false);
-        setSelectedName(lastImported.name);
+        if (sourceKey !== null) {
+          openImportedCharacter(lastImported.name, sourceKey);
+        }
         const hasCardMeta = Boolean(lastImported.import_meta);
-        const hasCardExt =
-          Array.isArray(variables) &&
-          variables.some((v) => /\.(png|json|charx)$/i.test(typeof v === "string" ? v : v.name));
+        const hasCardExt = items.some((path) => /\.(png|json|charx)$/i.test(path));
         if (hasCardMeta || hasCardExt) {
           const lorebook = lastImported.import_meta?.lorebook ?? null;
           onCardImportGuide?.({
@@ -347,7 +388,7 @@ export function useCharacterCatalogMutations({
   });
 
   const exportMutation = useMutation({
-    mutationFn: exportCharacter,
+    mutationFn: (name: string) => exportCharacter(name),
     onSuccess(path) {
       showToast({ kind: "success", message: path, title: t("character.toast.exportComplete") });
     },
@@ -360,131 +401,20 @@ export function useCharacterCatalogMutations({
     },
   });
 
-  const batchDeleteCharacters = useCallback(
-    async (targets: Character[]): Promise<string[]> => {
-      if (targets.length === 0) {
-        return [];
-      }
-      const identityResult = identityInFlightRef.current
-        ? await identityInFlightRef.current.catch(() => undefined)
-        : undefined;
-      const runBatch = async () => {
-        const latestCatalog = queryClient.getQueryData<Character[]>(charactersQueryKey) ?? [];
-        const deletedNames = new Set<string>();
-        const { failed, succeeded } = await runBatchSequence(targets, async (target) => {
-          const renamedMatch =
-            identityResult &&
-            ((target.id && identityResult.id === target.id) || identityResult.originalName === target.name);
-          const latest = target.id ? latestCatalog.find((item) => item.id === target.id) : undefined;
-          const deleteName = (renamedMatch ? identityResult.name : undefined) ?? latest?.name ?? target.name;
-          const targetKey = target.id || `name:${deleteName}`;
-          deletedCharacterKeysRef.current.add(targetKey);
-          deletedCharacterKeysRef.current.add(`name:${target.name}`);
-          deletedCharacterKeysRef.current.add(`name:${deleteName}`);
-          await cancelAutoSaveRef.current(targetKey);
-          try {
-            await (target.id ? deleteCharacter(deleteName, target.id) : deleteCharacter(deleteName));
-            deletedNames.add(target.name);
-            deletedNames.add(deleteName);
-          } catch (error) {
-            if (target.id) {
-              deletedCharacterKeysRef.current.delete(target.id);
-            }
-            deletedCharacterKeysRef.current.delete(`name:${target.name}`);
-            deletedCharacterKeysRef.current.delete(`name:${deleteName}`);
-            restoreAutoSaveRef.current(targetKey);
-            throw error;
-          }
-        });
-        if (succeeded.length > 0) {
-          setSelectedName((current) => (deletedNames.has(current) ? "" : current));
-          void queryClient.invalidateQueries({ queryKey: charactersQueryKey });
-          void queryClient.invalidateQueries({ queryKey: ["knowledge", "instances"] });
-          void queryClient.invalidateQueries({ queryKey: ["knowledge", "binding-names"] });
-          queryClient.setQueryData<TemplateLaunchSession | null>([...templatesQueryKey, "session"], (current) => {
-            if (!current) {
-              return current;
-            }
-            const primaryCharacters = current.primaryCharacters?.filter((name) => !deletedNames.has(name));
-            return {
-              ...current,
-              characterPromptMode:
-                current.characterPromptMode === "compact" && !primaryCharacters?.length
-                  ? undefined
-                  : current.characterPromptMode,
-              playerCharacter:
-                current.playerCharacter && deletedNames.has(current.playerCharacter) ? "" : current.playerCharacter,
-              primaryCharacters,
-              selectedCharacters: current.selectedCharacters.filter((name) => !deletedNames.has(name)),
-            };
-          });
-        }
-        if (failed.length === 0) {
-          showToast({
-            kind: "success",
-            title: t("common.batchDeleteComplete", { count: succeeded.length }),
-          });
-        } else if (succeeded.length === 0) {
-          const firstError = failed[0]?.error;
-          showToast({
-            kind: "error",
-            message: firstError instanceof Error ? firstError.message : t("character.error.deleteFallback"),
-            title: t("common.deleteFailed"),
-          });
-        } else {
-          showToast({
-            kind: "error",
-            message: t("common.batchDeletePartial", { failed: failed.length, succeeded: succeeded.length }),
-            title: t("common.deleteFailed"),
-          });
-        }
-        return succeeded.map((item) => item.id || `name:${item.name}`);
-      };
-      const batchPromise = runBatch();
-      batchDeleteInFlightRef.current = batchPromise;
-      try {
-        return await batchPromise;
-      } finally {
-        if (batchDeleteInFlightRef.current === batchPromise) {
-          batchDeleteInFlightRef.current = null;
-        }
-      }
-    },
-    [cancelAutoSaveRef, deletedCharacterKeysRef, queryClient, restoreAutoSaveRef, setSelectedName, showToast, t],
-  );
-
-  const batchExportCharacters = useCallback(
-    async (targets: Character[]): Promise<void> => {
-      if (targets.length === 0) {
-        return;
-      }
-      const { failed, succeeded } = await runBatchSequence(targets, (target) => exportCharacter(target.name));
-      if (failed.length === 0) {
-        showToast({
-          kind: "success",
-          title: t("common.batchExportComplete", { count: succeeded.length }),
-        });
-      } else if (succeeded.length === 0) {
-        const firstError = failed[0]?.error;
-        showToast({
-          kind: "error",
-          message: firstError instanceof Error ? firstError.message : t("character.error.exportFallback"),
-          title: t("common.exportFailed"),
-        });
-      } else {
-        showToast({
-          kind: "error",
-          message: t("common.batchExportPartial", { failed: failed.length, succeeded: succeeded.length }),
-          title: t("common.exportFailed"),
-        });
-      }
-    },
-    [showToast, t],
-  );
+  const batch = useCharacterBatchMutations({
+    batchDeleteInFlightRef,
+    beginCharacterJob,
+    cancelAutoSaveRef,
+    deletedCharacterKeysRef,
+    forgetCharacters,
+    identityInFlightRef,
+    queryClient,
+    restoreAutoSaveRef,
+    whenSavesEnd,
+  });
 
   return {
-    batchDeleteCharacters,
-    batchExportCharacters,
+    ...batch,
     deleteMutation,
     exportMutation,
     identityMutation,

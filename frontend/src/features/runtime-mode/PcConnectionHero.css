@@ -1,0 +1,290 @@
+.pc-connect-hero {
+  --pc-link-colour: var(--m3-field-border, var(--color-border-hover));
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 28px 16px 16px;
+  border: 1px solid var(--m3-card-border, var(--color-border));
+  border-radius: 20px;
+  background: var(--m3-card-bg, var(--color-surface));
+  color: var(--color-text-primary);
+  text-align: center;
+}
+
+.pc-connect-hero[data-tone="ok"] {
+  --pc-link-colour: var(--color-success);
+}
+
+.pc-connect-hero[data-tone="warn"] {
+  --pc-link-colour: var(--color-warning);
+}
+
+.pc-connect-hero[data-tone="danger"] {
+  --pc-link-colour: var(--color-danger);
+}
+
+.pc-connect-hero[data-tone="busy"] {
+  --pc-link-colour: var(--m3-filled, var(--color-accent-primary));
+}
+
+.pc-connect-hero__scene {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin-bottom: 18px;
+}
+
+.pc-connect-hero__device {
+  display: grid;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  place-items: center;
+  border-radius: 20px;
+  background: var(--m3-secondary-container, var(--color-accent-bg-intense));
+  color: var(--m3-on-secondary-container, var(--color-accent-primary));
+  transition:
+    background-color 200ms ease,
+    color 200ms ease;
+}
+
+.pc-connect-hero__device > svg {
+  width: 30px;
+  height: 30px;
+  stroke-width: 1.75;
+}
+
+/* The computer lights up only while it is really there. */
+.pc-connect-hero:not([data-tone="ok"], [data-tone="busy"]) .pc-connect-hero__device--pc {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--m3-field-border, var(--color-border-hover));
+  color: var(--color-text-muted);
+}
+
+.pc-connect-hero__link {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  width: 108px;
+  padding: 0 12px;
+}
+
+.pc-connect-hero__link > i {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--pc-link-colour);
+}
+
+.pc-connect-hero[data-tone="ok"] .pc-connect-hero__link::before {
+  position: absolute;
+  right: 12px;
+  left: 12px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--pc-link-colour);
+  content: "";
+}
+
+.pc-connect-hero[data-tone="ok"] .pc-connect-hero__link > i {
+  visibility: hidden;
+}
+
+.pc-connect-hero__mark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 3px solid var(--m3-card-bg, var(--color-surface));
+  border-radius: 15px;
+  background: var(--pc-link-colour);
+  color: var(--m3-card-bg, var(--color-bg-panel));
+  transform: translate(-50%, -50%);
+}
+
+.pc-connect-hero__mark > svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 3;
+}
+
+.pc-connect-hero[data-tone="busy"] .pc-connect-hero__link > i {
+  animation: pc-connect-hero-travel 1.25s ease-in-out infinite;
+}
+
+.pc-connect-hero[data-tone="busy"] .pc-connect-hero__link > i:nth-child(2) {
+  animation-delay: 0.14s;
+}
+
+.pc-connect-hero[data-tone="busy"] .pc-connect-hero__link > i:nth-child(3) {
+  animation-delay: 0.28s;
+}
+
+.pc-connect-hero[data-tone="busy"] .pc-connect-hero__link > i:nth-child(4) {
+  animation-delay: 0.42s;
+}
+
+.pc-connect-hero[data-tone="busy"] .pc-connect-hero__link > i:nth-child(5) {
+  animation-delay: 0.56s;
+}
+
+@keyframes pc-connect-hero-travel {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+    transform: scale(1);
+  }
+
+  30% {
+    opacity: 1;
+    transform: scale(1.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-connect-hero[data-tone="busy"] .pc-connect-hero__link > i {
+    animation: none;
+  }
+}
+
+.pc-connect-hero__title {
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-connect-hero__status,
+.pc-connect-hero__note,
+.pc-connect-hero__error {
+  max-width: 100%;
+  text-wrap: balance;
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.pc-connect-hero__status {
+  color: var(--color-text-secondary);
+}
+
+.pc-connect-hero[data-tone="ok"] .pc-connect-hero__status {
+  color: var(--color-success);
+  font-weight: 600;
+}
+
+.pc-connect-hero__note {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.pc-connect-hero__error {
+  color: var(--color-danger);
+  font-size: 13px;
+}
+
+.pc-connect-hero__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  margin: 18px 0 0;
+  padding: 0;
+  counter-reset: pc-step;
+  list-style: none;
+  text-align: left;
+}
+
+.pc-connect-hero__steps > li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  line-height: 24px;
+  counter-increment: pc-step;
+}
+
+.pc-connect-hero__steps > li::before {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--m3-secondary-container, var(--color-accent-bg-intense));
+  color: var(--m3-on-secondary-container, var(--color-accent-primary));
+  content: counter(pc-step);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.pc-connect-hero__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  margin-top: 20px;
+}
+
+.pc-connect-hero__action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 20px;
+  border: 0;
+  border-radius: 24px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pc-connect-hero__action > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.pc-connect-hero__action[data-kind="primary"] {
+  background: var(--m3-filled, var(--color-accent-primary));
+  color: var(--m3-on-filled, var(--color-bg-panel));
+}
+
+.pc-connect-hero__action[data-kind="tonal"] {
+  background: var(--m3-secondary-container, var(--color-accent-bg-intense));
+  color: var(--m3-on-secondary-container, var(--color-accent-primary));
+}
+
+.pc-connect-hero__action:active:not(:disabled) {
+  opacity: 0.82;
+}
+
+.pc-connect-hero__action:focus-visible {
+  outline: 2px solid var(--color-accent-primary);
+  outline-offset: 2px;
+}
+
+.pc-connect-hero__action:disabled {
+  cursor: default;
+  opacity: 0.5;
+}

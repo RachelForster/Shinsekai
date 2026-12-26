@@ -4,6 +4,7 @@ import { VRMHumanBoneName, type VRM } from "@pixiv/three-vrm";
 import { createVrmAmbientPose } from "../../../modules/character-visual/adapters/vrm/ambientPose";
 import { emptyState, type VrmControls, type VrmState } from "../../../modules/character-visual/adapters/vrm/state";
 import type { AvatarSession } from "../../../modules/character-visual/contracts";
+import { makeRig } from "./vrmRig";
 
 const mockGltf = vi.hoisted(() => ({
   parseAsync: vi.fn(),
@@ -48,97 +49,6 @@ vi.mock("@pixiv/three-vrm-animation", () => ({
 }));
 
 import { create } from "../../../modules/character-visual/adapters/vrm/module";
-
-function makeRig(boneNames: VRMHumanBoneName[], withLookAt = false) {
-  const scene = new THREE.Group();
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.6, 0.3));
-  mesh.position.set(0, 0.8, 0);
-  scene.add(mesh);
-  const nodes = new Map<VRMHumanBoneName, THREE.Object3D>();
-  for (const name of boneNames) {
-    const node = new THREE.Object3D();
-    node.name = name;
-    scene.add(node);
-    nodes.set(name, node);
-  }
-  const expressionValues: Record<string, number> = {
-    aa: 0,
-    ih: 0,
-    ou: 0,
-    ee: 0,
-    oh: 0,
-    blink: 0,
-    customMouth: 0,
-    lookLeft: 0,
-    lookRight: 0,
-    lookUp: 0,
-    lookDown: 0,
-    happy: 0,
-  };
-  const expressionObjs = Object.fromEntries(Object.keys(expressionValues).map((name) => [name, { weight: 0 }]));
-  const expressionManager = {
-    expressionMap: expressionValues,
-    getExpression: (name: string) => expressionObjs[name],
-    setValue: vi.fn((name: string, value: number) => {
-      expressionValues[name] = value;
-      expressionObjs[name].weight = value;
-    }),
-  };
-  const lookAt = withLookAt
-    ? (() => {
-        let yaw = 0;
-        let pitch = 0;
-        let needsUpdate = true;
-        return {
-          autoUpdate: true,
-          get yaw() {
-            return yaw;
-          },
-          set yaw(value: number) {
-            yaw = value;
-            needsUpdate = true;
-          },
-          get pitch() {
-            return pitch;
-          },
-          set pitch(value: number) {
-            pitch = value;
-            needsUpdate = true;
-          },
-          reset: vi.fn(() => {
-            yaw = 0;
-            pitch = 0;
-            needsUpdate = true;
-          }),
-          update() {
-            if (!needsUpdate) return;
-            needsUpdate = false;
-            expressionManager.setValue("lookLeft", yaw > 0 ? Math.min(1, yaw / 30) : 0);
-            expressionManager.setValue("lookRight", yaw < 0 ? Math.min(1, -yaw / 30) : 0);
-            expressionManager.setValue("lookUp", pitch < 0 ? Math.min(1, -pitch / 30) : 0);
-            expressionManager.setValue("lookDown", pitch > 0 ? Math.min(1, pitch / 30) : 0);
-          },
-        };
-      })()
-    : null;
-  const vrm = {
-    scene,
-    humanoid: {
-      getNormalizedBoneNode: (name: VRMHumanBoneName) => nodes.get(name) ?? null,
-      getRawBoneNode: (name: VRMHumanBoneName) => nodes.get(name) ?? null,
-      getNormalizedPose: () => ({}),
-      setNormalizedPose: vi.fn(() => {
-        for (const node of nodes.values()) node.quaternion.identity();
-      }),
-    },
-    expressionManager,
-    lookAt,
-    update: vi.fn(() => {
-      lookAt?.update();
-    }),
-  };
-  return { vrm, nodes, expressionValues, lookAt };
-}
 
 describe("VRM ambient pose helper", () => {
   it("drives chest, shoulders, weighted neck/head, and eye bones with exact zero-drift restore", () => {
@@ -187,7 +97,7 @@ describe("VRM ambient pose helper", () => {
   });
 
   it("falls back to chest/spine, neck-only/head-only, expression lookAt, and ignores non-finite values", () => {
-    const { vrm, nodes, lookAt } = makeRig([VRMHumanBoneName.Spine, VRMHumanBoneName.Neck], true);
+    const { vrm, nodes, expressionValues, lookAt } = makeRig([VRMHumanBoneName.Spine, VRMHumanBoneName.Neck], true);
     const pose = createVrmAmbientPose(vrm as unknown as VRM);
     expect(lookAt!.autoUpdate).toBe(false);
     expect(pose.canGaze({})).toBe(true);
@@ -207,7 +117,11 @@ describe("VRM ambient pose helper", () => {
     });
     expect(nodes.get(VRMHumanBoneName.Spine)!.quaternion.toArray()).toEqual([0, 0, 0, 1]);
     expect(lookAt!.yaw).toBeGreaterThan(15);
-    expect(lookAt!.pitch).toBeGreaterThan(5);
+    // An upward gaze is a negative pitch in three-vrm.
+    expect(lookAt!.pitch).toBeLessThan(-5);
+    lookAt!.update();
+    expect(expressionValues.lookUp).toBeGreaterThan(0.1);
+    expect(expressionValues.lookDown).toBe(0);
 
     pose.apply({
       chestPitch: -0.01,
@@ -230,6 +144,55 @@ describe("VRM ambient pose helper", () => {
     const emptyPose = createVrmAmbientPose(empty.vrm as unknown as VRM);
     expect(emptyPose.canGaze({})).toBe(false);
     expect(emptyPose.canFollowHead()).toBe(false);
+  });
+
+  it("looks the same on VRM 0.x, whose bones face the other way", () => {
+    const names = [
+      VRMHumanBoneName.UpperChest,
+      VRMHumanBoneName.LeftShoulder,
+      VRMHumanBoneName.RightShoulder,
+      VRMHumanBoneName.Neck,
+      VRMHumanBoneName.Head,
+      VRMHumanBoneName.LeftEye,
+      VRMHumanBoneName.RightEye,
+    ];
+    const input = {
+      chestPitch: -0.02,
+      chestLift: 1,
+      head: { pitch: -0.03, yaw: 0.04, roll: 0.02 },
+      gaze: { yaw: 0.06, pitch: 0.05 },
+      gazeActive: true,
+    };
+    const vrm1 = makeRig(names, false, "1");
+    const vrm0 = makeRig(names, false, "0");
+    createVrmAmbientPose(vrm1.vrm as unknown as VRM).apply(input);
+    createVrmAmbientPose(vrm0.vrm as unknown as VRM).apply(input);
+
+    // rotateVRM0 turns the whole VRM 0.x scene by half a turn, so compare the rotations as seen from the camera.
+    const halfTurn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+    for (const name of names) {
+      const seen = halfTurn.clone().multiply(vrm0.nodes.get(name)!.quaternion).multiply(halfTurn.clone().invert());
+      expect(seen.angleTo(vrm1.nodes.get(name)!.quaternion), name).toBeCloseTo(0, 5);
+    }
+    const elevation = (rig: typeof vrm0, forward: number) =>
+      new THREE.Vector3(0, 0, forward).applyQuaternion(rig.nodes.get(VRMHumanBoneName.LeftEye)!.quaternion).y;
+    expect(elevation(vrm1, 1)).toBeGreaterThan(0.04);
+    expect(elevation(vrm0, -1)).toBeGreaterThan(0.04);
+  });
+
+  it("does not mirror the look expressions, which mean the same on both VRM versions", () => {
+    for (const version of ["0", "1"] as const) {
+      const { vrm, lookAt } = makeRig([VRMHumanBoneName.Head], true, version);
+      createVrmAmbientPose(vrm as unknown as VRM).apply({
+        chestPitch: 0,
+        chestLift: 0,
+        head: { pitch: 0, yaw: 0, roll: 0 },
+        gaze: { yaw: 0.05, pitch: 0.02 },
+        gazeActive: true,
+      });
+      expect(lookAt!.yaw).toBeGreaterThan(15);
+      expect(lookAt!.pitch).toBeLessThan(-5);
+    }
   });
 });
 
@@ -376,6 +339,48 @@ describe("VRM adapter shared micro-motion lifecycle", () => {
     stepFrames(60);
     expect(eyeMoved).toBe(false);
     expect(chestMoved).toBe(false);
+  });
+
+  it("reports the VRM version of the model to the editor", async () => {
+    for (const version of ["0", "1"] as const) {
+      const { vrm } = makeRig([VRMHumanBoneName.Head], false, version);
+      mockGltf.parseAsync.mockResolvedValue({ scene: vrm.scene, userData: { vrm } });
+      const session = await create(
+        { element: host, modelUrl: "/avatar.vrm", assetUrl: (p) => `/${p}`, reportError: vi.fn() },
+        new AbortController().signal,
+      );
+      sessions.push(session);
+      expect(session.controls.metaVersion).toBe(version);
+    }
+  });
+
+  it("keeps the eyes closed during blinks after an animation that ends with closed eyes", async () => {
+    const { vrm, expressionObjs } = makeRig([VRMHumanBoneName.Head]);
+    const clip = new THREE.AnimationClip("sleep", 0.5, [
+      new THREE.NumberKeyframeTrack("blinkExpression.weight", [0, 0.5], [0, 1]),
+    ]);
+    mockGltf.parseAsync.mockImplementation(async () => ({ scene: vrm.scene, userData: { vrm, vrmAnimations: [{}] } }));
+    mockGltf.createClip.mockReturnValue(clip);
+    const session = await create(
+      { element: host, modelUrl: "/avatar.vrm", assetUrl: (p) => `/${p}`, reportError: vi.fn() },
+      new AbortController().signal,
+    );
+    sessions.push(session);
+
+    for (const mode of ["play", "restore"] as const) {
+      await session.apply({ ...emptyState(), motion: "sleep.vrma" }, mode, new AbortController().signal);
+      stepFrames(60);
+      expect(expressionObjs.blink.weight).toBe(1);
+
+      vrm.expressionManager.setValue.mockClear();
+      let mostOpen = 1;
+      vrm.update.mockImplementation(() => {
+        mostOpen = Math.min(mostOpen, expressionObjs.blink.weight);
+      });
+      stepFrames(600);
+      expect(vrm.expressionManager.setValue).toHaveBeenCalledWith("blink", expect.any(Number));
+      expect(mostOpen).toBe(1);
+    }
   });
 
   it("preserves saved directional look expressions on expression-lookAt rigs across restore and stage play", async () => {

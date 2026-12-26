@@ -74,7 +74,6 @@ describe("useCharacterCatalogMutations identityMutation", () => {
         }));
         const [selectedName, setSelectedName] = useState("希耶尔");
         const [, setIdentitySavingField] = useState<"name" | "sprite_prefix" | null>(null);
-        const [, setIsCreating] = useState(false);
         const [, setNameError] = useState("");
         const [, setPendingDelete] = useState<Pick<Character, "name" | "id"> | null>(null);
         const [, setPronunciationText] = useState("");
@@ -93,17 +92,19 @@ describe("useCharacterCatalogMutations identityMutation", () => {
 
         const mutations = useCharacterCatalogMutations({
           activeCharacterKeyRef,
+          applyCreatedCharacter: () => {},
+          beginCharacterJob: () => () => {},
           cancelAutoSaveRef,
           deletedCharacterKeysRef,
           discardAutoSaveRef,
           identityMutationEpochRef,
           identityPendingRef,
           isCreatingRef,
+          openImportedCharacter: () => {},
           queryClient,
           restoreAutoSaveRef,
           setDraft,
           setIdentitySavingField,
-          setIsCreating,
           setNameError,
           setPendingDelete,
           setPronunciationText,
@@ -111,6 +112,9 @@ describe("useCharacterCatalogMutations identityMutation", () => {
           setSpritePrefixError,
           setSpritePrefixTouched,
           setSyncedCharacterKey,
+          trackSave: (_key, _character, save) => save(),
+          unsavedEdits: { forget: () => {} },
+          whenSavesEnd: async () => {},
         });
         return { draft, selectedName, ...mutations };
       },
@@ -187,7 +191,6 @@ describe("useCharacterCatalogMutations identityMutation", () => {
         const [, setDraft] = useState<Character>(() => structuredClone(initialCharacter));
         const [, setSelectedName] = useState("希耶尔");
         const [, setIdentitySavingField] = useState<"name" | "sprite_prefix" | null>(null);
-        const [, setIsCreating] = useState(false);
         const [, setNameError] = useState("");
         const [, setPendingDelete] = useState<Pick<Character, "name" | "id"> | null>(null);
         const [, setPronunciationText] = useState("");
@@ -197,17 +200,19 @@ describe("useCharacterCatalogMutations identityMutation", () => {
 
         return useCharacterCatalogMutations({
           activeCharacterKeyRef: useRef("char-1"),
+          applyCreatedCharacter: () => {},
+          beginCharacterJob: () => () => {},
           cancelAutoSaveRef: useRef(async () => {}),
           deletedCharacterKeysRef: useRef(new Set<string>()),
           discardAutoSaveRef: useRef(async () => {}),
           identityMutationEpochRef: useRef(0),
           identityPendingRef: useRef(false),
           isCreatingRef: useRef(false),
+          openImportedCharacter: () => {},
           queryClient,
           restoreAutoSaveRef: useRef((_targetResetKey?: string) => {}),
           setDraft,
           setIdentitySavingField,
-          setIsCreating,
           setNameError,
           setPendingDelete,
           setPronunciationText,
@@ -215,6 +220,9 @@ describe("useCharacterCatalogMutations identityMutation", () => {
           setSpritePrefixError,
           setSpritePrefixTouched,
           setSyncedCharacterKey,
+          trackSave: (_key, _character, save) => save(),
+          unsavedEdits: { forget: () => {} },
+          whenSavesEnd: async () => {},
         });
       },
       { wrapper },

@@ -1,33 +1,25 @@
-import { useEffect, useState } from "react";
 import { Brain, Check, CircleAlert, LoaderCircle } from "lucide-react";
 
 import { useI18n, type MessageKey } from "../../../shared/i18n";
 import type { AgentTaskStatus } from "../../../shared/platform/agentTypes";
-import { currentActivity, describeActivity } from "../activityLabels";
+import { currentActivity, describeActivity, describeNow } from "../activityLabels";
 import { isTerminal, type AgentActivityEntry, type AgentTranscript } from "../events";
+import { useNow } from "../useNow";
 import { MessageText } from "./MessageText";
 import "./WorkLog.css";
 
 /** The model's own phases only fill the live line at the end; a finished one says nothing. */
-const isStep = (activity: AgentActivityEntry) => activity.kind !== "model" && activity.name !== "starting";
-
-function secondsSince(activity: AgentActivityEntry, now: number) {
-  const seconds = Math.floor((now - Date.parse(activity.startedAt)) / 1000);
-  return Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
-}
+export const isStep = (activity: AgentActivityEntry) => activity.kind !== "model" && activity.name !== "starting";
 
 /** Thinking, actions and answers of one task in the order they happened. */
 export function WorkLog({ transcript, status }: { transcript: AgentTranscript; status: AgentTaskStatus }) {
   const { t } = useI18n();
   const running = status === "running";
   const terminal = isTerminal(status);
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    if (!running) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [running]);
-  const current = running ? currentActivity(transcript.activities) : undefined;
+  const now = useNow(running);
+  const current = currentActivity(transcript.activities);
+  /** A running step has its own line above; anything else, silence included, gets one at the end. */
+  const live = running && !(current && isStep(current)) ? describeNow(transcript.activities, now, t) : null;
   return (
     <ol aria-label={t("agent.work.log")} className="agent-work-log">
       {transcript.timeline.map(({ kind, id }) => {
@@ -66,11 +58,11 @@ export function WorkLog({ transcript, status }: { transcript: AgentTranscript; s
           </li>
         );
       })}
-      {current && !isStep(current) ? (
+      {live ? (
         <li className="agent-work-log__live">
           <LoaderCircle aria-hidden />
-          <span>{describeActivity(current, t).label}</span>
-          <small>{t("agent.activity.seconds", { count: secondsSince(current, now) })}</small>
+          <span>{live.label}</span>
+          <small>{t("agent.activity.seconds", { count: live.seconds })}</small>
         </li>
       ) : null}
     </ol>

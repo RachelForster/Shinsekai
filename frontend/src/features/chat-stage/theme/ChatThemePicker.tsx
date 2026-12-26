@@ -276,10 +276,13 @@ export function ChatThemePicker({
   onOpenChange,
   onThemesChange,
   open: controlledOpen,
+  trigger = true,
 }: ChatThemeManagerProps & {
   className?: string;
   onOpenChange?: (open: boolean) => void;
   open?: boolean;
+  /** False leaves the button out: something else (the phone's "more" sheet) opens the dialog. */
+  trigger?: boolean;
 } = {}) {
   const { t } = useI18n();
   const theme = useOptionalChatTheme();
@@ -298,9 +301,11 @@ export function ChatThemePicker({
 
   return (
     <>
-      <IconButton className={className} label={t("chat.theme.open")} onClick={() => setOpen(true)}>
-        <Palette aria-hidden className="icon-button__icon" />
-      </IconButton>
+      {trigger ? (
+        <IconButton className={className} label={t("chat.theme.open")} onClick={() => setOpen(true)}>
+          <Palette aria-hidden className="icon-button__icon" />
+        </IconButton>
+      ) : null}
       <Dialog
         bodyClassName="chat-theme-picker__dialog-body"
         className="chat-theme-picker__dialog"

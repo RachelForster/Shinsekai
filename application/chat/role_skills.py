@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 from ai.llm.template.core import TemplateContext
 from ai.llm.template.session import ROLE_SKILLS, SKILLS_CONTEXT_SPEC, SkillsContextPromptContext
@@ -12,8 +12,13 @@ from core.storage.skill_files import SkillFolder
 class RoleSkills:
     """A user's file with a built-in skill's name replaces that skill."""
 
-    def __init__(self, builtin: Sequence[str], folder: SkillFolder, *, locale: Callable[[], str]) -> None:
-        self._builtin = tuple(builtin)
+    def __init__(
+        self, builtin: Sequence[str], folder: SkillFolder, *, locale: Callable[[], str],
+        documents: Mapping[str, Callable[[], str]] | None = None,
+    ) -> None:
+        """``documents`` are built-in too, but written at the moment they are read."""
+        self._documents = dict(documents or {})
+        self._builtin = (*builtin, *self._documents)
         self._folder = folder
         self._locale = locale
 
@@ -24,6 +29,8 @@ class RoleSkills:
         for skill in self._folder.read_all():
             if skill.name == name:
                 return skill.text
+        if name in self._documents:
+            return self._documents[name]()
         if name in self._builtin:
             return ROLE_SKILLS[name].render_system(TemplateContext(locale=self._locale()))
         return None

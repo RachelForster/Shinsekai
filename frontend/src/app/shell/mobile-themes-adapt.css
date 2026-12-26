@@ -1,0 +1,61 @@
+/* Phone only: the theme list under Assets. Importing is the floating main action; the cards stand on the page itself. */
+@media (max-width: 760px) {
+  /* The header keeps one thing on the phone: the way into the theme editor. */
+  .app-shell .chat-theme-management-page__header {
+    display: block;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .app-shell .chat-theme-management-page__actions {
+    display: block;
+  }
+
+  .app-shell .chat-theme-management-page__actions > .button--primary {
+    display: inline-flex;
+    width: 100%;
+    min-height: 48px;
+  }
+
+  /* The import button is the shell's floating action here. */
+  .app-shell .chat-theme-management-page .chat-theme-manager__toolbar > .button--primary {
+    display: none;
+  }
+
+  .app-shell .chat-theme-management-page .chat-theme-manager__toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-shell .chat-theme-management-page .chat-theme-manager__toolbar > .button {
+    width: 100%;
+    min-height: 48px;
+  }
+
+  .app-shell .chat-theme-management-page__content.section {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .app-shell .chat-theme-management-page .chat-theme-picker__grid {
+    gap: 12px;
+  }
+
+  .app-shell .chat-theme-management-page .chat-theme-picker__card {
+    border: 1px solid var(--m3-card-border);
+    border-radius: 20px;
+    background: var(--m3-card-bg);
+    box-shadow: none;
+  }
+
+  .app-shell .chat-theme-management-page .chat-theme-picker__preview {
+    height: 132px;
+    object-fit: cover;
+    object-position: center 62%;
+  }
+}

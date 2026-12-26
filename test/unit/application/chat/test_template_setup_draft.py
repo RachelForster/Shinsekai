@@ -132,6 +132,19 @@ def test_launching_a_plugin_mode_does_not_replace_the_ordinary_setup(state):
     assert _load_template_session_payload(state)["background"] == "court"
 
 
+def test_a_chat_started_elsewhere_leaves_the_setup_page_as_it_was(state):
+    _save_template_setup_draft_payload(state, _options(background="park", scenario="hours of work"))
+    launched = "data/chat_history/chat-2/active.json"
+    saved = _save_template_session_payload(
+        state, _options(background="", historyPath=launched, keepSetupDraft=True)
+    )
+
+    shown = _load_template_setup_payload(state)
+    assert (shown["background"], shown["scenario"]) == ("park", "hours of work")
+    assert shown["historyPath"] == launched
+    assert saved["background"] == _load_template_session_payload(state)["background"] == ""
+
+
 def test_options_saved_before_the_prompt_caught_up_get_a_matching_prompt(state):
     saved = _save_template_setup_draft_payload(
         state, _options(selectedCharacters=["Bob"], system="system for Alice", systemStale=True)

@@ -1,9 +1,8 @@
-/* ── BatchManageDialog (reusable responsive table dialog) ── */
+/* The window that ticks several rows to export or delete them. */
 
 .dialog.batch-manage-dialog {
   display: flex;
   width: min(860px, 100%);
-  max-height: min(760px, calc(100vh - 32px));
   max-height: min(760px, calc(100dvh - 32px));
   flex-direction: column;
   overflow: hidden;
@@ -14,12 +13,17 @@
   flex: 0 0 auto;
 }
 
+/* The close button goes away during a run; the header keeps its height. */
+.batch-manage-dialog .dialog__header-actions {
+  min-height: 34px;
+}
+
 .batch-manage-dialog__body {
   display: flex;
   min-height: 0;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 12px;
   overflow: hidden;
 }
 
@@ -32,265 +36,81 @@
 
 .batch-manage-dialog__notice {
   margin: 0;
-  padding: 8px 12px;
-  border: 1px solid var(--color-info-border);
-  border-radius: var(--radius-control);
-  color: var(--color-info);
-  background: var(--color-info-bg);
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--m3-secondary-container, var(--color-info-bg));
+  color: var(--m3-on-secondary-container, var(--color-info));
   font-size: var(--text-sm);
   line-height: 1.45;
 }
 
-.batch-manage-toolbar {
-  display: flex;
-  min-width: 0;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: var(--space-2);
-}
+/* ── Search ── */
 
-.batch-manage-toolbar__search {
+.batch-manage-search {
   display: flex;
-  width: 100%;
   min-width: 0;
   min-height: 38px;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   align-items: center;
   gap: 8px;
   padding: 0 8px 0 12px;
   border: 1px solid var(--m3-field-border, var(--color-border));
-  border-radius: var(--m3-shape-md, var(--radius-control));
+  border-radius: 12px;
   background: var(--m3-field-bg, var(--color-bg-input));
-  transition:
-    background-color 150ms ease,
-    border-color 150ms ease,
-    box-shadow 150ms ease;
 }
 
-.batch-manage-toolbar__search:hover {
-  border-color: var(--color-border-hover);
+.batch-manage-search:focus-within {
+  border-color: var(--m3-primary, var(--color-accent-primary));
 }
 
-.batch-manage-toolbar__search:focus-within {
-  border-color: var(--m3-primary, var(--color-accent-border-strong));
-  background: var(--m3-field-focus-bg, var(--color-bg-input));
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--m3-primary, var(--color-accent-primary)) 16%, transparent);
+.batch-manage-search__icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--color-text-muted);
 }
 
-.batch-manage-toolbar__search-input {
-  width: 100%;
+.batch-manage-search__input {
   min-width: 0;
   min-height: 36px;
-  flex: 1 1 auto;
-  padding: 6px 0;
-  border: 0;
-  outline: 0;
-  color: var(--color-text-primary);
-  background: transparent;
-  font: inherit;
-  font-size: var(--text-base);
-  line-height: 1.35;
-}
-
-.batch-manage-toolbar__search-input::placeholder {
-  color: var(--color-text-muted);
-}
-
-.batch-manage-toolbar__search-input:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
-.batch-manage-toolbar__search-icon {
-  width: 15px;
-  height: 15px;
-  flex: 0 0 auto;
-  color: var(--color-text-muted);
-  pointer-events: none;
-}
-
-.batch-manage-toolbar__clear-search {
-  display: grid;
-  width: 26px;
-  height: 26px;
-  flex: 0 0 auto;
-  place-items: center;
+  flex: 1;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-control);
-  color: var(--color-text-muted);
+  outline: 0;
   background: transparent;
-  cursor: pointer;
-}
-
-.batch-manage-toolbar__clear-search:hover:not(:disabled) {
   color: var(--color-text-primary);
-  background: var(--color-surface-hover);
-}
-
-.batch-manage-checkbox {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  margin: 0 auto;
-  cursor: pointer;
-}
-
-.batch-manage-table-wrap {
-  min-height: 120px;
-  flex: 1 1 auto;
-  overflow: auto;
-  -webkit-overflow-scrolling: touch;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  overscroll-behavior: contain;
-}
-
-.batch-manage-table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-}
-
-.batch-manage-table__col-check {
-  width: 48px;
-}
-
-.batch-manage-table th,
-.batch-manage-table td {
-  box-sizing: border-box;
-  min-width: 0;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--color-border);
-  overflow: hidden;
-  text-align: left;
-  vertical-align: middle;
-}
-
-.batch-manage-table th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  color: var(--color-text-muted);
-  background: var(--color-bg-sidebar);
-  font-size: var(--text-sm);
-  font-weight: 650;
-  line-height: 1.3;
-  white-space: nowrap;
-}
-
-.batch-manage-table th.batch-manage-table__head-check,
-.batch-manage-table td.batch-manage-table__cell--check {
-  padding: 4px 6px;
-  text-align: center;
-}
-
-.batch-manage-table__row {
-  cursor: pointer;
-  transition: background-color 120ms ease;
-}
-
-.batch-manage-table__row:last-child td {
-  border-bottom: 0;
-}
-
-.batch-manage-table__row:hover td {
-  background: var(--color-surface-hover);
-}
-
-.batch-manage-table__row[aria-selected="true"] td {
-  background: var(--color-accent-bg-hover);
-}
-
-.batch-manage-table__cell-value {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--text-base);
-  line-height: 1.35;
-}
-
-.batch-manage-table th.batch-manage-table__align-center,
-.batch-manage-table td.batch-manage-table__align-center {
-  text-align: center;
-}
-
-.batch-manage-table th.batch-manage-table__align-right,
-.batch-manage-table td.batch-manage-table__align-right {
-  text-align: right;
-}
-
-.batch-manage-table__align-center .batch-manage-table__cell-value {
-  display: flex;
-  justify-content: center;
-}
-
-.batch-manage-table__align-right .batch-manage-table__cell-value {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.batch-manage-dialog__footer {
-  display: flex;
-  width: 100%;
-  min-width: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.batch-manage-dialog__footer-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.batch-manage-dialog__selection-meta {
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-}
-
-.batch-manage-dialog__clear-btn {
-  padding: 2px 6px;
-  border: 0;
-  border-radius: var(--radius-control);
-  color: var(--m3-primary, var(--color-accent-primary));
-  background: transparent;
-  cursor: pointer;
   font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
 }
 
-.batch-manage-dialog__clear-btn:hover:not(:disabled) {
-  background: var(--color-accent-bg);
+.batch-manage-search__input::placeholder {
+  color: var(--color-text-muted);
 }
 
-.batch-manage-dialog__clear-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
+.batch-manage-search__input::-webkit-search-cancel-button {
+  display: none;
 }
 
-.batch-manage-dialog__footer-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
+.batch-manage-search__clear {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
 }
 
-/* Shared cell helpers for consumers */
+/* ── What a cell or a card shows ── */
+
 .batch-manage-name {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-weight: 600;
 }
 
@@ -304,24 +124,26 @@
 .batch-manage-swatch {
   width: 10px;
   height: 10px;
-  flex: 0 0 auto;
-  border: 1px solid var(--color-border-hover);
+  flex: none;
   border-radius: 50%;
 }
 
-.batch-manage-badge {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  padding: 1px 6px;
-  border: 1px solid var(--color-info-border);
-  border-radius: var(--radius-control);
-  color: var(--color-info);
-  background: var(--color-info-bg);
-  font-size: 10.5px;
+.batch-manage-badge,
+.batch-manage-failed {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--m3-secondary-container, var(--color-info-bg));
+  color: var(--m3-on-secondary-container, var(--color-info));
+  font-size: 11px;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.4;
   white-space: nowrap;
+}
+
+.batch-manage-failed {
+  background: color-mix(in oklab, var(--color-danger) 12%, transparent);
+  color: var(--color-danger);
 }
 
 .batch-manage-code {
@@ -329,117 +151,198 @@
   min-width: 0;
   overflow: hidden;
   color: var(--color-text-muted);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: var(--text-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.batch-manage-count {
+/* ── Bottom row ── */
+
+.batch-manage-dialog__footer {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.batch-manage-dialog__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Mobile: real compact table with sticky header & 1 slim row per item ── */
-@media (max-width: 640px) {
-  .dialog-backdrop:has(.batch-manage-dialog) {
-    padding: var(--space-2);
+.batch-manage-dialog__clear {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--m3-primary, var(--color-accent-primary));
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+.batch-manage-dialog__clear:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+}
+
+.batch-manage-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ── Phone: a page of its own, with the way out on the left and the actions at the bottom ── */
+
+@media (max-width: 760px) {
+  .dialog-backdrop:has(> .batch-manage-dialog--phone) {
+    padding: 0;
+    background: var(--m3-bg-canvas);
   }
 
-  .dialog.batch-manage-dialog {
+  .dialog.batch-manage-dialog--phone {
     width: 100%;
-    max-height: calc(100vh - 16px);
-    max-height: calc(100dvh - 16px);
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    background: var(--m3-bg-canvas);
+    box-shadow: none;
   }
 
-  .batch-manage-dialog .dialog__header,
-  .batch-manage-dialog .dialog__body,
-  .batch-manage-dialog .dialog__footer {
-    padding: var(--space-3);
+  /* A full page has no edge to drag, so it goes without the handle of the bottom sheets. */
+  .dialog.batch-manage-dialog--phone::before {
+    content: none;
   }
 
-  .batch-manage-dialog__body {
-    gap: var(--space-2);
+  .batch-manage-dialog--phone .dialog__header {
+    display: flex;
+    min-height: calc(56px + env(safe-area-inset-top, 0px));
+    align-items: center;
+    gap: 4px;
+    padding: calc(4px + env(safe-area-inset-top, 0px)) 4px 4px;
+    border: 0;
+    border-bottom: 1px solid var(--m3-card-border);
+    background: transparent;
   }
 
-  .batch-manage-toolbar__search {
-    min-height: 40px;
+  .batch-manage-dialog--phone .dialog__title {
+    flex: 1;
+    min-width: 0;
+    order: 1;
+    overflow: hidden;
+    font-size: 20px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .batch-manage-toolbar__search-input {
-    min-height: 38px;
-    font-size: var(--text-base);
+  .batch-manage-dialog--phone .dialog__header-actions {
+    display: contents;
   }
 
-  .batch-manage-table-wrap {
-    min-height: 0;
+  .dialog.batch-manage-dialog--phone .dialog__header-actions > .icon-button {
+    width: 48px;
+    height: 48px;
+    flex: none;
+    order: 2;
+    border: 0;
+    border-radius: 24px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--color-text-primary);
+    -webkit-tap-highlight-color: transparent;
   }
 
-  .batch-manage-table {
-    min-width: 340px;
+  /* The close button comes last in the page, but stands where every other phone page has its way back. */
+  .dialog.batch-manage-dialog--phone .dialog__header-actions > .icon-button:last-child:not([aria-pressed]) {
+    order: 0;
   }
 
-  .batch-manage-table__col-check {
-    width: 38px;
+  .dialog.batch-manage-dialog--phone .dialog__header-actions > .icon-button[aria-pressed="true"] {
+    background: var(--m3-secondary-container);
+    color: var(--m3-on-secondary-container);
   }
 
-  .batch-manage-table th {
-    padding: 8px 6px;
-    font-size: 11.5px;
+  .dialog.batch-manage-dialog--phone .dialog__header-actions .icon-button__icon {
+    width: 22px;
+    height: 22px;
   }
 
-  .batch-manage-table td {
-    padding: 7px 6px;
+  .batch-manage-dialog--phone .batch-manage-dialog__body {
+    padding: 16px var(--mobile-page-gutter, 16px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
-  .batch-manage-table th.batch-manage-table__head-check,
-  .batch-manage-table td.batch-manage-table__cell--check {
-    padding: 4px 2px;
+  .batch-manage-dialog--phone .batch-manage-search {
+    min-height: 52px;
+    padding: 0 12px 0 16px;
+    border-radius: 16px;
   }
 
-  .batch-manage-checkbox {
-    width: 32px;
-    height: 32px;
+  .batch-manage-dialog--phone .batch-manage-search__input {
+    min-height: 48px;
+    font-size: 16px;
   }
 
-  .batch-manage-table__cell-value {
-    font-size: 12.5px;
-    line-height: 1.3;
+  .batch-manage-dialog--phone .batch-manage-search__clear {
+    width: 40px;
+    height: 40px;
+    border-radius: 20px;
   }
 
-  .batch-manage-code {
-    font-size: 11.5px;
+  .batch-manage-dialog--phone .batch-manage-dialog__notice {
+    border-radius: 16px;
+    font-size: 14px;
   }
 
-  .batch-manage-name {
-    gap: 5px;
+  .batch-manage-dialog--phone .dialog__footer {
+    padding: 12px var(--mobile-page-gutter, 16px) calc(16px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--m3-card-border);
+    background: var(--m3-card-bg);
   }
 
-  .batch-manage-swatch {
-    width: 9px;
-    height: 9px;
-  }
-
-  .batch-manage-dialog__footer {
+  .batch-manage-dialog--phone .batch-manage-dialog__footer {
     flex-direction: column;
     align-items: stretch;
   }
 
-  .batch-manage-dialog__footer-meta {
-    width: 100%;
+  .batch-manage-dialog--phone .batch-manage-dialog__meta {
+    min-height: 32px;
+    justify-content: space-between;
+    font-size: 14px;
   }
 
-  .batch-manage-dialog__footer-actions {
-    display: grid;
-    width: 100%;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .batch-manage-dialog--phone .batch-manage-dialog__clear {
+    min-height: 32px;
+    padding: 0 12px;
   }
 
-  .batch-manage-dialog__footer-actions > .button--ghost {
+  .batch-manage-dialog--phone .batch-manage-dialog__close {
     display: none;
   }
 
-  .batch-manage-dialog__footer-actions .button {
-    width: 100%;
-    min-height: 40px;
+  .batch-manage-dialog--phone .batch-manage-dialog__actions {
+    flex-wrap: nowrap;
+    gap: 12px;
+  }
+
+  .dialog.batch-manage-dialog--phone .batch-manage-dialog__actions > .button {
+    height: 52px;
+    min-height: 52px;
+    flex: 1;
+    border-radius: 26px;
+    box-shadow: none;
+    font-size: 16px;
+    font-weight: 600;
   }
 }

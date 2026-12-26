@@ -6,6 +6,7 @@ import {
   IDLE_RESET_SNAPSHOT_PATCH,
   P2P_ERROR_CODE_I18N,
   bindP2pWindowListeners,
+  buildConnectedSnapshotPatch,
   buildRelayOverrideParams,
   buildRevokedSnapshotPatch,
   canAutoReconnectP2p,
@@ -41,6 +42,9 @@ export class P2pConnectionManager {
   private pausedByBackground = false;
   /** Bumped whenever a session ends so a connect attempt that resolves afterwards cannot revive it. */
   private sessionGeneration = 0;
+  private connectingGeneration = 0;
+  /** The user has left the computer: a dial still under way may yet report that it got through. */
+  private linkDropped = false;
   private unlistenNative: (() => void) | null = null;
   private removeBrowserListeners: (() => void) | null = null;
 
@@ -130,6 +134,7 @@ export class P2pConnectionManager {
   async pairWithUri(uri: string, deviceName = defaultDeviceLabel()): Promise<P2pConnectionSnapshot> {
     this.clearTimers();
     this.pausedByBackground = false;
+    this.linkDropped = false;
     const meta = parsePairingUriMeta(uri);
     const cfg = this.deps.getConfig();
     const overrideParams = buildRelayOverrideParams(cfg);
@@ -180,11 +185,19 @@ export class P2pConnectionManager {
   }
 
   async connectNow(deviceName = defaultDeviceLabel()): Promise<P2pConnectionSnapshot> {
-    if (this.connectingPromise) {
-      return this.connectingPromise;
+    const running = this.connectingPromise;
+    if (running) {
+      const generation = this.sessionGeneration;
+      if (this.connectingGeneration === generation) return running;
+      // That try was called off, but the native side still finishes it. The next one has to wait for that.
+      this.emitSnapshot({ state: "connecting" });
+      await running.catch(() => undefined);
+      return generation === this.sessionGeneration ? this.connectNow(deviceName) : this.getSnapshot();
     }
+    this.connectingGeneration = this.sessionGeneration;
     this.clearTimers();
     this.pausedByBackground = false;
+    this.linkDropped = false;
     this.connectingPromise = this.runConnectAttempt(deviceName).finally(() => {
       this.connectingPromise = null;
     });
@@ -209,11 +222,7 @@ export class P2pConnectionManager {
     url: string;
     token: string;
   }): Promise<P2pConnectionSnapshot> {
-    this.endSession();
-    this.deps.clearActiveEndpoint();
-    if (this.deps.isAvailable()) {
-      await this.deps.disconnectMobile().catch(() => null);
-    }
+    await this.dropLink();
     this.deps.saveConfig({
       mode: params.mode,
       transportType: "lan",
@@ -226,25 +235,15 @@ export class P2pConnectionManager {
   }
 
   async disconnectManual(): Promise<P2pConnectionSnapshot> {
-    this.endSession();
     this.deps.saveConfig({ userDisconnected: true });
-    const prevEndpoint = this.deps.getActiveEndpoint();
-    this.deps.clearActiveEndpoint();
-    if (this.deps.isAvailable()) {
-      await this.deps.disconnectMobile().catch(() => null);
-    }
-    if (prevEndpoint) {
+    if (await this.dropLink()) {
       this.deps.resetPlatform();
     }
     return this.emitSnapshot(IDLE_RESET_SNAPSHOT_PATCH);
   }
 
   async unbind(): Promise<P2pConnectionSnapshot> {
-    this.endSession();
-    this.deps.clearActiveEndpoint();
-    if (this.deps.isAvailable()) {
-      await this.deps.disconnectMobile().catch(() => null);
-    }
+    await this.dropLink();
     this.deps.saveConfig({
       mode: "standalone",
       transportType: "lan",
@@ -264,6 +263,22 @@ export class P2pConnectionManager {
       pcName: "",
       relayUrl: "",
     });
+  }
+
+  /**
+   * Lets go of the computer; resolves to whether one was in use. The native side finishes a dial before it hangs up,
+   * which can take half a minute, so the screen is told at once and what that dial reports is ignored.
+   */
+  private async dropLink(): Promise<boolean> {
+    this.endSession();
+    this.linkDropped = true;
+    const hadEndpoint = Boolean(this.deps.getActiveEndpoint());
+    this.deps.clearActiveEndpoint();
+    this.emitSnapshot(IDLE_RESET_SNAPSHOT_PATCH);
+    if (this.deps.isAvailable()) {
+      await this.deps.disconnectMobile().catch(() => null);
+    }
+    return hadEndpoint;
   }
 
   private async runConnectAttempt(deviceName: string): Promise<P2pConnectionSnapshot> {
@@ -287,6 +302,7 @@ export class P2pConnectionManager {
         errorMessage: null,
       });
       await this.deps.probeLanHealth(cfg.lanHint.trim());
+      if (generation !== this.sessionGeneration) return this.getSnapshot();
     }
 
     this.emitSnapshot({
@@ -330,29 +346,18 @@ export class P2pConnectionManager {
       }
       this.deps.startKeepalive(status.pathType, status.pcName ?? this.snapshot.pcName ?? "");
     }
-    return this.emitSnapshot({
-      state: "connected",
-      pathType: status.pathType,
-      rttMs: status.rttMs,
-      pcEndpointId: status.pcEndpointId ?? this.snapshot.pcEndpointId,
-      pcName: status.pcName ?? this.snapshot.pcName,
-      relayUrl: status.relayUrl ?? this.snapshot.relayUrl,
-      localBaseUrl: base,
-      errorCode: null,
-      errorI18nKey: null,
-      errorMessage: null,
-      retryAttempt: 0,
-      nextRetryAt: null,
-    });
+    return this.emitSnapshot(buildConnectedSnapshotPatch(status, this.snapshot));
   }
 
   private handleNativeStateEvent(status: P2pMobileConnectionStatus): void {
+    const revoked = status.state === "auth_revoked" || status.errorCode === "DEVICE_REVOKED";
+    if (this.linkDropped && !revoked) return;
     if (status.state === "connected" && status.localBaseUrl && status.localToken) {
       this.clearTimers();
       this.applyConnectedStatus(status);
       return;
     }
-    if (status.state === "auth_revoked" || status.errorCode === "DEVICE_REVOKED") {
+    if (revoked) {
       this.handleDeviceRevoked(status.errorCode ?? "DEVICE_REVOKED", status.errorMessage);
       return;
     }
@@ -456,10 +461,8 @@ export class P2pConnectionManager {
         }
       },
       () => {
-        if (this.backgroundPauseTimer !== null) {
-          globalThis.clearTimeout(this.backgroundPauseTimer);
-          this.backgroundPauseTimer = null;
-        }
+        globalThis.clearTimeout(this.backgroundPauseTimer ?? undefined);
+        this.backgroundPauseTimer = null;
         if (
           this.pausedByBackground ||
           this.snapshot.state === "reconnecting" ||
@@ -475,10 +478,8 @@ export class P2pConnectionManager {
   }
 
   private clearRetryTimer(): void {
-    if (this.retryTimer !== null) {
-      globalThis.clearTimeout(this.retryTimer);
-      this.retryTimer = null;
-    }
+    globalThis.clearTimeout(this.retryTimer ?? undefined);
+    this.retryTimer = null;
   }
 
   private endSession(): void {
@@ -490,10 +491,8 @@ export class P2pConnectionManager {
 
   private clearTimers(): void {
     this.clearRetryTimer();
-    if (this.backgroundPauseTimer !== null) {
-      globalThis.clearTimeout(this.backgroundPauseTimer);
-      this.backgroundPauseTimer = null;
-    }
+    globalThis.clearTimeout(this.backgroundPauseTimer ?? undefined);
+    this.backgroundPauseTimer = null;
   }
 }
 

@@ -109,3 +109,24 @@
   color: var(--color-danger);
   font-size: 13px;
 }
+
+/* Phone: the three steps are even columns, and a button on its own is as wide as the card. */
+@media (max-width: 760px) {
+  .novel-wizard__steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .novel-wizard__step {
+    display: grid;
+    min-height: 44px;
+    place-items: center;
+    padding: 6px 8px;
+    line-height: 1.25;
+    text-align: center;
+    text-wrap: balance;
+  }
+  .app-shell :is(.novel-wizard__toolbar, .novel-wizard__upload-box) > .button {
+    width: 100%;
+    min-height: 48px;
+  }
+}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { getNovelDocument } from "../../../entities/novel/repository";
+import { useDismissOnBack } from "../../../shared/hooks/useDismissOnBack";
 import { useI18n } from "../../../shared/i18n";
 import { formatPlatformError } from "../../../shared/platform/errors";
 import type { ChatBehaviorState, NovelChapterTocEntry } from "../../../shared/platform/types";
@@ -54,6 +55,7 @@ export function NovelChapterDrawer({
   const [fullChaptersByDoc, setFullChaptersByDoc] = useState<Record<string, NovelChapterTocEntry[]>>({});
   const [loadingFull, setLoadingFull] = useState(false);
   const [loadError, setLoadError] = useState("");
+  useDismissOnBack(open && Boolean(hud), onClose);
 
   useEffect(() => {
     if (!open || !hud?.chaptersTruncated || !hud.docId || fullChaptersByDoc[hud.docId]) {

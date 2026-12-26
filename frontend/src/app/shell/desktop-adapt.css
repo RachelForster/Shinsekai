@@ -254,27 +254,6 @@
     letter-spacing: -0.015em;
   }
 
-  .app-shell .sidebar__github {
-    margin: 12px 12px 8px;
-    padding: 11px 13px;
-    border: 1px solid var(--m3-card-border);
-    border-radius: 14px;
-    background: var(--m3-card-bg);
-    box-shadow: var(--m3-card-shadow);
-    transition:
-      background-color 160ms var(--m3-easing),
-      border-color 160ms var(--m3-easing),
-      box-shadow 160ms var(--m3-easing),
-      transform 160ms var(--m3-easing);
-  }
-
-  .app-shell .sidebar__github:hover {
-    border-color: var(--m3-card-border-hover);
-    background: var(--m3-card-bg);
-    box-shadow: var(--m3-card-shadow-hover);
-    transform: translateY(-1px);
-  }
-
   .app-shell .sidebar__nav {
     gap: 4px;
     padding: 4px 12px 14px;
@@ -496,12 +475,6 @@
     border-color: var(--m3-primary-container-border);
     color: var(--m3-on-secondary-container);
     background: var(--m3-secondary-container);
-  }
-
-  .app-shell .conversation-library__empty img {
-    border: 1px solid var(--m3-card-border);
-    box-shadow: var(--m3-card-shadow);
-    background: #ffffff;
   }
 
   .app-shell .conversation-library__active {

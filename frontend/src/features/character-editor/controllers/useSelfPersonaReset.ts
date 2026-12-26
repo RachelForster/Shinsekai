@@ -6,6 +6,7 @@ import type { Character } from "../../../entities/config/types";
 import { useI18n } from "../../../shared/i18n";
 import { formatPlatformError } from "../../../shared/platform/errors";
 import { useToast, withSectionBusy, type SectionBusyLease } from "../../../shared/ui";
+import { characterKey } from "../characterSelection";
 
 interface UseSelfPersonaResetOptions {
   beginSectionBusy: (sectionId: string) => SectionBusyLease;
@@ -14,6 +15,7 @@ interface UseSelfPersonaResetOptions {
   discardAutoSaveRef: MutableRefObject<(targetKey?: string) => Promise<void>>;
   onReset: (character: Character, formerName: string) => void;
   selected: Character | undefined;
+  whenSavesEnd: (key: string) => Promise<void>;
 }
 
 /** Asks before putting the built-in persona back to its preset, then shows the result. */
@@ -23,16 +25,17 @@ export function useSelfPersonaReset({
   discardAutoSaveRef,
   onReset,
   selected,
+  whenSavesEnd,
 }: UseSelfPersonaResetOptions) {
   const { showToast } = useToast();
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const formerName = selected?.name ?? "";
 
   const mutation = useMutation(
     withSectionBusy(beginSectionBusy, "character-self-persona", {
-      mutationFn: async () => {
-        await discardAutoSaveRef.current(selected?.id || `name:${formerName}`);
+      mutationFn: async ({ sourceKey }: { formerName: string; sourceKey: string }) => {
+        await discardAutoSaveRef.current(sourceKey);
+        await whenSavesEnd(sourceKey);
         return resetSelfPersona();
       },
       onError(error) {
@@ -42,7 +45,7 @@ export function useSelfPersonaReset({
           title: t("character.selfPersona.resetFailed"),
         });
       },
-      onSuccess({ character, filesRemain }) {
+      onSuccess({ character, filesRemain }, { formerName }) {
         onReset(character, formerName);
         setOpen(false);
         showToast({
@@ -58,7 +61,7 @@ export function useSelfPersonaReset({
   const cancel = useCallback(() => setOpen(false), []);
   // A running upload would write its files back into the persona after the reset.
   const confirm = () => {
-    if (!busy) mutation.mutate();
+    if (!busy && selected) mutation.mutate({ formerName: selected.name, sourceKey: characterKey(selected) });
   };
   return { cancel, confirm, open, pending: busy || mutation.isPending, request };
 }

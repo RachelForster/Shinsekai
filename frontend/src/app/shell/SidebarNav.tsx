@@ -1,12 +1,10 @@
 import { NavLink, useLocation } from "react-router-dom";
 import {
-  Bot,
   Brush,
+  Compass,
   FileImage,
-  Gamepad2,
   Github,
   Laptop,
-  LayoutTemplate,
   MessageCircle,
   Palette,
   Plug,
@@ -15,9 +13,10 @@ import {
   SlidersHorizontal,
   Sparkles,
   Star,
+  UserRound,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { openExternal } from "../../entities/files/repository";
 import { listPluginSidebarPages, pluginSidebarPagesQueryKey } from "../../entities/plugin/repository";
 import { RuntimeModeDialog } from "../../features/runtime-mode/RuntimeModeDialog";
@@ -27,7 +26,6 @@ import { canConnectRemotePc, isDesktopOnlyFeaturesHidden, isRemotePcActive } fro
 import { hasUseQueryExport, useOptionalQueryClient } from "../../shared/plugin/optionalQueryClient";
 import { localizePluginSidebarPage } from "../../shared/plugin/pluginI18n";
 import { renderPluginIcon } from "../../shared/plugin/pluginIcons";
-import { ApiUsageButton } from "./ApiUsageButton";
 import { useAppUpdateInfo } from "./useAppUpdateInfo";
 
 const GITHUB_REPO_URL = "https://github.com/RachelForster/Shinsekai";
@@ -41,13 +39,17 @@ type SidebarLink = {
   to: string;
 };
 
-const settingsLinks = [
-  { icon: Sparkles, labelKey: "nav.onboarding", to: "/settings/onboarding" },
-  { icon: Settings, labelKey: "nav.api", to: "/settings/api" },
-  { icon: Gamepad2, labelKey: "nav.character", to: "/settings/characters" },
+/** What the app is for comes first; what it runs on comes after. */
+const mainLinks = [
+  { icon: MessageCircle, labelKey: "nav.template", to: "/settings/templates" },
+  { icon: UserRound, labelKey: "nav.character", to: "/settings/characters" },
   { icon: FileImage, labelKey: "nav.background", to: "/settings/backgrounds" },
   { icon: Sparkles, labelKey: "nav.effects", to: "/settings/effects" },
-  { icon: LayoutTemplate, labelKey: "nav.template", to: "/settings/templates" },
+] satisfies SidebarLink[];
+
+const settingsLinks = [
+  { icon: Settings, labelKey: "nav.api", to: "/settings/api" },
+  { end: true, icon: SlidersHorizontal, labelKey: "nav.system", to: "/settings/system" },
 ] satisfies SidebarLink[];
 
 const extensionLinks = [
@@ -61,13 +63,13 @@ const extensionLinks = [
 ] satisfies SidebarLink[];
 
 const maintenanceLinks = [
+  { icon: Compass, labelKey: "nav.onboarding", to: "/settings/onboarding" },
   { icon: ScrollText, labelKey: "nav.logs", to: "/settings/logs" },
-  { end: true, icon: SlidersHorizontal, labelKey: "nav.system", to: "/settings/system" },
 ] satisfies SidebarLink[];
 
 type SidebarNavProps = {
-  assistantOpen: boolean;
-  onAssistantToggle: () => void;
+  /** What stands at the foot of the sidebar. */
+  children?: ReactNode;
 };
 
 function formatStars(count: number) {
@@ -110,40 +112,6 @@ function useGitHubStars() {
   return stars;
 }
 
-const NON_TEXT_INPUT_TYPES = new Set([
-  "button",
-  "checkbox",
-  "color",
-  "file",
-  "hidden",
-  "image",
-  "radio",
-  "range",
-  "reset",
-  "submit",
-]);
-
-/** Return true only when focusing `el` is expected to open an on-screen virtual keyboard. */
-function opensVirtualKeyboard(el: Element | null): boolean {
-  if (!el || !(el instanceof HTMLElement)) {
-    return false;
-  }
-  if (el.getAttribute("inputmode") === "none") {
-    return false;
-  }
-  if (el instanceof HTMLInputElement) {
-    if (el.readOnly || el.disabled) {
-      return false;
-    }
-    const inputType = (el.getAttribute("type") || el.type || "text").toLowerCase();
-    return !NON_TEXT_INPUT_TYPES.has(inputType);
-  }
-  if (el instanceof HTMLTextAreaElement) {
-    return !el.readOnly && !el.disabled;
-  }
-  return Boolean(el.isContentEditable || el.getAttribute("contenteditable") === "true");
-}
-
 function SidebarPluginPagesLoaded({ language }: { language: FrontendLanguage }) {
   const sidebarPagesQuery = useQuery({
     queryFn: () => listPluginSidebarPages(),
@@ -184,80 +152,25 @@ function SidebarPluginPages({ language, standaloneActive }: { language: Frontend
   return <SidebarPluginPagesLoaded language={language} />;
 }
 
-export function SidebarNav({ onAssistantToggle, assistantOpen }: SidebarNavProps) {
+export function SidebarNav({ children }: SidebarNavProps) {
   const { language, t } = useI18n();
   const location = useLocation();
   const hideDesktopOnly = isDesktopOnlyFeaturesHidden();
   const showRuntimeModeControl = canConnectRemotePc();
   const [runtimeDialogOpen, setRuntimeDialogOpen] = useState(false);
-  const [keyboardOpen, setKeyboardOpen] = useState(false);
 
-  const visibleSettingsLinks = hideDesktopOnly
-    ? settingsLinks.filter((link) => link.to !== "/settings/onboarding")
-    : settingsLinks;
   const visibleExtensionLinks = hideDesktopOnly
     ? extensionLinks.filter((link) => link.to !== "/settings/plugins")
     : extensionLinks;
-  const visibleMaintenanceLinks = hideDesktopOnly
-    ? maintenanceLinks.filter((link) => link.to !== "/settings/logs")
-    : maintenanceLinks;
-
-  useEffect(() => {
-    if (typeof document === "undefined" || typeof window === "undefined") {
-      return;
-    }
-    const handleFocusIn = (event: FocusEvent) => {
-      if (window.innerWidth > 760) {
-        setKeyboardOpen(false);
-        return;
-      }
-      const target = (event.target as Element | null) ?? document.activeElement;
-      setKeyboardOpen(opensVirtualKeyboard(target));
-    };
-
-    const handleFocusOut = (event: FocusEvent) => {
-      if (window.innerWidth > 760) {
-        setKeyboardOpen(false);
-        return;
-      }
-      const nextTarget =
-        (event.relatedTarget as Element | null) ??
-        (document.activeElement !== event.target ? document.activeElement : null);
-      setKeyboardOpen(opensVirtualKeyboard(nextTarget));
-    };
-
-    const handleResize = () => {
-      setKeyboardOpen(window.innerWidth <= 760 && opensVirtualKeyboard(document.activeElement));
-    };
-
-    document.addEventListener("focusin", handleFocusIn);
-    document.addEventListener("focusout", handleFocusOut);
-    window.addEventListener("resize", handleResize);
-    return () => {
-      document.removeEventListener("focusin", handleFocusIn);
-      document.removeEventListener("focusout", handleFocusOut);
-      window.removeEventListener("resize", handleResize);
-    };
-  }, []);
+  const visibleMaintenanceLinks = hideDesktopOnly ? [] : maintenanceLinks;
 
   const versionQuery = useAppUpdateInfo();
   const rawVersion = versionQuery.data?.version?.trim() ?? "";
   const version = rawVersion ? (rawVersion.toLowerCase().startsWith("v") ? rawVersion : `v${rawVersion}`) : "";
   const stars = useGitHubStars();
-  const starLabel = stars == null ? t("nav.githubStarsLoading") : t("nav.githubStars", { count: formatStars(stars) });
-
-  const chatManageActive =
-    location.pathname.startsWith("/settings/templates") ||
-    location.pathname.startsWith("/settings/launch") ||
-    location.pathname.startsWith("/settings/stories");
-  const decorateActive =
-    location.pathname.startsWith("/settings/backgrounds") || location.pathname.startsWith("/settings/effects");
-  const systemActive =
-    location.pathname.startsWith("/settings/system") ||
-    location.pathname.startsWith("/settings/logs") ||
-    location.pathname.startsWith("/settings/plugins") ||
-    location.pathname.startsWith("/settings/tools") ||
-    location.pathname.startsWith("/settings/music-cover");
+  const githubLabel = [t("nav.githubRepo"), stars == null ? "" : t("nav.githubStars", { count: formatStars(stars) })]
+    .filter(Boolean)
+    .join(" · ");
 
   const runtimeModeLabel = isRemotePcActive() ? t("ops.runtime.tabRemoteActive") : t("nav.runtimeMode");
 
@@ -290,28 +203,31 @@ export function SidebarNav({ onAssistantToggle, assistantOpen }: SidebarNavProps
           </div>
           <div className="sidebar__brand-text">
             <p className="sidebar__brand-title">{t("app.title")}</p>
-            <p className="sidebar__brand-subtitle">{t("app.brandSubtitle")}</p>
-            {version ? <p className="sidebar__brand-version">{version}</p> : null}
+            <div className="sidebar__brand-meta">
+              {version ? <span>{version}</span> : null}
+              <button
+                aria-label={githubLabel}
+                className="sidebar__github"
+                onClick={() => openExternal(GITHUB_REPO_URL)}
+                title={githubLabel}
+                type="button"
+              >
+                <Github aria-hidden />
+                <span>{t("nav.github")}</span>
+                {stars == null ? null : (
+                  <span className="sidebar__github-stars">
+                    <Star aria-hidden />
+                    {formatStars(stars)}
+                  </span>
+                )}
+              </button>
+            </div>
           </div>
         </div>
-        <button
-          className="sidebar__github"
-          onClick={() => openExternal(GITHUB_REPO_URL)}
-          title={t("nav.githubRepo")}
-          type="button"
-        >
-          <Github aria-hidden className="sidebar__github-icon" />
-          <span className="sidebar__github-body">
-            <span className="sidebar__github-label">{t("nav.githubRepo")}</span>
-            <span className="sidebar__github-stars">
-              <Star aria-hidden className="sidebar__github-star-icon" />
-              {starLabel}
-            </span>
-          </span>
-        </button>
         <nav aria-label={t("nav.settingsCenter")} className="sidebar__nav">
+          {mainLinks.map(renderSidebarLink)}
           <div className="sidebar__section-label">{t("nav.groupSettings")}</div>
-          {visibleSettingsLinks.map(renderSidebarLink)}
+          {settingsLinks.map(renderSidebarLink)}
           {visibleExtensionLinks.length > 0 ? (
             <>
               <div className="sidebar__section-label">{t("nav.groupExtensions")}</div>
@@ -319,8 +235,12 @@ export function SidebarNav({ onAssistantToggle, assistantOpen }: SidebarNavProps
               <SidebarPluginPages language={language} standaloneActive={hideDesktopOnly} />
             </>
           ) : null}
-          <div className="sidebar__section-label">{t("nav.groupMaintenance")}</div>
-          {visibleMaintenanceLinks.map(renderSidebarLink)}
+          {visibleMaintenanceLinks.length > 0 ? (
+            <>
+              <div className="sidebar__section-label">{t("nav.groupMaintenance")}</div>
+              {visibleMaintenanceLinks.map(renderSidebarLink)}
+            </>
+          ) : null}
         </nav>
         <div className="sidebar__spacer" />
         <nav aria-label={t("nav.secondary")} className="sidebar__nav sidebar__nav--secondary">
@@ -335,70 +255,9 @@ export function SidebarNav({ onAssistantToggle, assistantOpen }: SidebarNavProps
               <span className="sidebar__link-label">{runtimeModeLabel}</span>
             </button>
           ) : null}
-          <ApiUsageButton />
-          <button
-            aria-pressed={assistantOpen}
-            className="sidebar__link sidebar__link--button"
-            onClick={onAssistantToggle}
-            title={t("nav.assistant")}
-            type="button"
-          >
-            <Bot aria-hidden className="sidebar__icon" />
-            <span className="sidebar__link-label">{t("nav.assistant")}</span>
-          </button>
+          {children}
         </nav>
       </aside>
-      <nav
-        aria-label={t("nav.mobileBottom")}
-        className="mobile-bottom-nav"
-        data-keyboard-open={keyboardOpen ? "true" : "false"}
-      >
-        <NavLink
-          className={({ isActive }) =>
-            ["mobile-bottom-nav__item", isActive || chatManageActive ? "active" : ""].filter(Boolean).join(" ")
-          }
-          to="/settings/templates"
-        >
-          <span aria-hidden className="mobile-bottom-nav__indicator">
-            <MessageCircle aria-hidden className="mobile-bottom-nav__icon" />
-          </span>
-          <span>{t("nav.mobile.chatManage")}</span>
-        </NavLink>
-        <NavLink className="mobile-bottom-nav__item" to="/settings/characters">
-          <span aria-hidden className="mobile-bottom-nav__indicator">
-            <Gamepad2 aria-hidden className="mobile-bottom-nav__icon" />
-          </span>
-          <span>{t("nav.mobile.characters")}</span>
-        </NavLink>
-        <NavLink className="mobile-bottom-nav__item" to="/settings/api">
-          <span aria-hidden className="mobile-bottom-nav__indicator">
-            <Settings aria-hidden className="mobile-bottom-nav__icon" />
-          </span>
-          <span>{t("nav.mobile.api")}</span>
-        </NavLink>
-        <NavLink
-          className={({ isActive }) =>
-            ["mobile-bottom-nav__item", isActive || decorateActive ? "active" : ""].filter(Boolean).join(" ")
-          }
-          to="/settings/backgrounds"
-        >
-          <span aria-hidden className="mobile-bottom-nav__indicator">
-            <FileImage aria-hidden className="mobile-bottom-nav__icon" />
-          </span>
-          <span>{t("nav.mobile.decorate")}</span>
-        </NavLink>
-        <NavLink
-          className={({ isActive }) =>
-            ["mobile-bottom-nav__item", isActive || systemActive ? "active" : ""].filter(Boolean).join(" ")
-          }
-          to="/settings/system"
-        >
-          <span aria-hidden className="mobile-bottom-nav__indicator">
-            <SlidersHorizontal aria-hidden className="mobile-bottom-nav__icon" />
-          </span>
-          <span>{t("nav.mobile.system")}</span>
-        </NavLink>
-      </nav>
       {runtimeDialogOpen ? (
         <RuntimeModeDialog onClose={() => setRuntimeDialogOpen(false)} open={runtimeDialogOpen} />
       ) : null}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+import logging
 from pathlib import Path
 import shutil
 from typing import Any, Optional
@@ -17,6 +18,8 @@ from config.background_ops.target import (
 )
 from config.models import Background
 from i18n import err_tr, tr
+
+logger = logging.getLogger(__name__)
 
 _PROTECTED_BACKGROUND_FIELDS = frozenset({"id", "sprites", "bgm_list"})
 
@@ -160,5 +163,9 @@ def delete_background_and_assets(
         for base_dir in (upload_dir, bgm_dir):
             target_dir = Path(base_dir) / sprite_prefix
             if target_dir.exists():
-                shutil.rmtree(target_dir)
+                try:
+                    shutil.rmtree(target_dir)
+                except OSError:
+                    # The group itself is gone by now; a file in use must not turn that into a failed delete.
+                    logger.warning("Could not remove background files: %s", target_dir, exc_info=True)
     return tr("crud.bg.deleted", name=name), new_names

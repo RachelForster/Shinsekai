@@ -43,3 +43,9 @@
     grid-template-columns: 1fr;
   }
 }
+@media (max-width: 760px) {
+  :is(.app-shell, .dialog) .cast-mapping__actions > .button {
+    width: 100%;
+    min-height: 48px;
+  }
+}

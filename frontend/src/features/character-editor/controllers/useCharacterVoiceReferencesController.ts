@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, type FocusEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { cancelCharacterVoiceReferenceTask } from "../../../entities/character/repository";
 import type { VoiceReference } from "../../../entities/config/types";
 import { useI18n } from "../../../shared/i18n";
 import type { TaskSnapshot, VoiceReferenceUpdateItem } from "../../../shared/platform/types";
+import { findCatalogCharacter } from "../characterCatalogCache";
 import type { CharacterPageContext } from "../characterContext";
 import { useCharacterVoiceReferenceMutations } from "./useCharacterVoiceReferenceMutations";
 import {
@@ -20,6 +22,7 @@ export { VOICE_LANG_CODES, VOICE_REF_EXTENSIONS, cleanTriggerTagInput, type Voic
 
 export function useCharacterVoiceReferencesController(ctx: CharacterPageContext) {
   const { t } = useI18n();
+  const queryClient = useQueryClient();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [draftEdits, setDraftEdits] = useState<Record<string, VoiceRefRowDraft>>({});
   const [uploadPickerOpen, setUploadPickerOpen] = useState(false);
@@ -139,6 +142,19 @@ export function useCharacterVoiceReferencesController(ctx: CharacterPageContext)
     tagErrors,
     updateMutation,
   ]);
+
+  // A row is saved when it loses the focus. The Android back button takes the rows away without that.
+  const saveLeftRowsRef = useRef(() => {});
+  useEffect(() => {
+    saveLeftRowsRef.current = () => {
+      const sent = updateMutation.isPending ? JSON.stringify(updateMutation.variables.items) : "";
+      const isSent = sent === JSON.stringify(dirtyItems.filter((item) => !tagErrors[item.id]));
+      if (!isSent && findCatalogCharacter(queryClient, ctx.selectedCharacterKey)) {
+        saveAllDirty();
+      }
+    };
+  });
+  useEffect(() => () => saveLeftRowsRef.current(), [ctx.selectedCharacterKey]);
 
   const handleRowBlur = useCallback(
     (refId: string, event: FocusEvent<HTMLElement>) => {

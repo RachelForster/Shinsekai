@@ -1,4 +1,6 @@
 export const DEFAULT_THEME_COLOR = "#d4788e";
+/** Dusk has an accent of its own in place of the default pink; a colour the user picked is used in it as it is. */
+export const DUSK_THEME_COLOR = "#a58cf2";
 
 const HEX_COLOR_RE = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 const RGB_COLOR_RE = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*[\d.]+)?\s*\)$/i;
@@ -33,6 +35,21 @@ export function normalizeThemeColor(color: string | null | undefined) {
   return DEFAULT_THEME_COLOR;
 }
 
+let themeColor = DEFAULT_THEME_COLOR;
+
+/** The accent the user's colour comes to, in dusk or in the two other schemes. */
+export function themeColorIn(dusk: boolean) {
+  return dusk && themeColor === DEFAULT_THEME_COLOR ? DUSK_THEME_COLOR : themeColor;
+}
+
+/** Puts the accent on the page; again whenever the colour scheme changes. */
+export function paintThemeColor() {
+  const root = document.documentElement;
+  const accent = themeColorIn(root.getAttribute("data-color-palette") === "dusk");
+  if (root.style.getPropertyValue("--theme-accent") !== accent) root.style.setProperty("--theme-accent", accent);
+}
+
 export function applyThemeColor(color: string | null | undefined) {
-  document.documentElement.style.setProperty("--theme-accent", normalizeThemeColor(color));
+  themeColor = normalizeThemeColor(color);
+  paintThemeColor();
 }

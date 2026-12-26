@@ -8,13 +8,19 @@ import {
   saveBackgroundImageTags,
   uploadBackgroundImages,
 } from "../../../entities/background/repository";
-import { baseName, numberedTags, removeTagRows, tagContents } from "../../../shared/assets/assetText";
+import { baseName, numberedTags, tagContents } from "../../../shared/assets/assetText";
 import { TAG_PREFIX_SCENE } from "../../../shared/constants";
 import { useI18n } from "../../../shared/i18n";
 import type { ImageAutoLabelResult, TaskSnapshot } from "../../../shared/platform/types";
 import { useToast, withSectionBusy } from "../../../shared/ui";
-import type { BackgroundPageContext } from "../backgroundContext";
-import { backgroundDeleteDialogCopy, type BackgroundDeleteTarget } from "../backgroundUtils";
+import type { BackgroundJob, BackgroundPageContext } from "../backgroundContext";
+import {
+  backgroundDeleteDialogCopy,
+  imageTagBlock,
+  mergeImages,
+  mergeTagRows,
+  type BackgroundDeleteTarget,
+} from "../backgroundUtils";
 
 type ImageDeleteTarget = Extract<BackgroundDeleteTarget, { kind: "image" | "all-images" }>;
 
@@ -39,9 +45,12 @@ export function useBackgroundImagesController(ctx: BackgroundPageContext) {
   useEffect(() => () => ctx.setSectionBusy("background-images:bulk-tags", false), [ctx.setSectionBusy]);
 
   const imageUploadMutation = useMutation(
-    withSectionBusy(ctx.beginSectionBusy, "background-images", {
-      mutationFn: (paths: string[]) =>
-        uploadBackgroundImages({ bgTags: ctx.currentDraft.bg_tags, name: ctx.currentBackgroundName, paths }),
+    withSectionBusy(ctx.beginSectionTurn, "background-images", {
+      mutationFn: async ({ draft, key, name, paths }: BackgroundJob & { paths: string[] }) => {
+        const { former, listed } = ctx.versionsBefore({ draft, key });
+        const { bg_tags: bgTags } = mergeImages(draft, listed, [listed]);
+        return { former, saved: await uploadBackgroundImages({ bgTags, name: ctx.nameNow({ key, name }), paths }) };
+      },
       onError(error) {
         showToast({
           kind: "error",
@@ -49,12 +58,8 @@ export function useBackgroundImagesController(ctx: BackgroundPageContext) {
           title: t("background.asset.uploadImages"),
         });
       },
-      onSuccess(background) {
-        ctx.syncSavedBackground(background, (current, saved) => ({
-          ...current,
-          bg_tags: saved.bg_tags,
-          sprites: saved.sprites,
-        }));
+      onSuccess({ former, saved }) {
+        ctx.syncSavedBackground(saved, (current) => mergeImages(current, saved, former));
         showToast({ kind: "success", title: t("background.asset.uploadImages") });
       },
     }),
@@ -62,7 +67,7 @@ export function useBackgroundImagesController(ctx: BackgroundPageContext) {
 
   const imageTagsSaveMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "background-images", {
-      mutationFn: (bgTags: string) => saveBackgroundImageTags({ bgTags, name: ctx.currentBackgroundName }),
+      mutationFn: (request: { bgTags: string; name: string }) => saveBackgroundImageTags(request),
       onError(error) {
         showToast({
           kind: "error",
@@ -70,10 +75,10 @@ export function useBackgroundImagesController(ctx: BackgroundPageContext) {
           title: t("common.saveFailed"),
         });
       },
-      onSuccess(background) {
+      onSuccess(background, { bgTags }) {
         ctx.syncSavedBackground(background, (current, saved) => ({
           ...current,
-          bg_tags: saved.bg_tags,
+          bg_tags: current.bg_tags === bgTags ? saved.bg_tags : current.bg_tags,
         }));
         showToast({ kind: "success", title: t("background.action.saveImageTags") });
       },
@@ -82,10 +87,10 @@ export function useBackgroundImagesController(ctx: BackgroundPageContext) {
 
   const autoLabelMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "background-images", {
-      mutationFn: () =>
-        autoLabelBackgroundImages(ctx.currentBackgroundName, {
-          onTaskUpdate: setAutoLabelTask,
-        }),
+      mutationFn: async ({ draft, key, name }: BackgroundJob) => {
+        const { former } = ctx.versionsBefore({ draft, key });
+        return { former, result: await autoLabelBackgroundImages(name, { onTaskUpdate: setAutoLabelTask }) };
+      },
       onError(error) {
         showToast({
           kind: "error",
@@ -93,16 +98,24 @@ export function useBackgroundImagesController(ctx: BackgroundPageContext) {
           title: t("mediaAutoLabel.action"),
         });
       },
-      onSuccess(result) {
-        ctx.syncSavedBackground(
-          {
-            ...(ctx.selected ?? ctx.currentDraft),
-            bg_tags: result.tags,
-            name: ctx.currentBackgroundName,
-          },
-          (current) => ({ ...current, bg_tags: result.tags }),
-          { mode: "replace" },
-        );
+      onSuccess({ former, result }, { key }) {
+        // Another group may be open by now: the labels belong to the one they were made for.
+        const listed = ctx.listedBackground(key);
+        if (listed) {
+          const labelled = { ...listed, bg_tags: result.tags };
+          ctx.syncSavedBackground(labelled, (current) => ({
+            ...current,
+            bg_tags: mergeTagRows(
+              TAG_PREFIX_SCENE,
+              imageTagBlock(current).files,
+              imageTagBlock(labelled),
+              imageTagBlock(current),
+              former.map(imageTagBlock),
+            ),
+          }));
+        } else {
+          ctx.invalidateBackgrounds();
+        }
         showToast({
           kind: result.failedCount ? "info" : "success",
           message: t("mediaAutoLabel.complete", {
@@ -117,9 +130,11 @@ export function useBackgroundImagesController(ctx: BackgroundPageContext) {
   );
 
   const imageDeleteMutation = useMutation(
-    withSectionBusy(ctx.beginSectionBusy, "background-images", {
-      mutationFn: ({ index, name }: { index: number; itemCount: number; name: string; tagBlock: string }) =>
-        deleteBackgroundImage(name, index),
+    withSectionBusy(ctx.beginSectionTurn, "background-images", {
+      mutationFn: async ({ draft, index, key, name }: BackgroundJob & { index: number }) => {
+        const { former } = ctx.versionsBefore({ draft, key });
+        return { former, saved: await deleteBackgroundImage(ctx.nameNow({ key, name }), index) };
+      },
       onError(error) {
         showToast({
           kind: "error",
@@ -127,25 +142,16 @@ export function useBackgroundImagesController(ctx: BackgroundPageContext) {
           title: t("common.remove"),
         });
       },
-      onSuccess(background, variables) {
-        const bgTags = removeTagRows(variables.tagBlock, variables.itemCount, [variables.index], TAG_PREFIX_SCENE);
-        ctx.syncSavedBackground(
-          { ...background, bg_tags: bgTags },
-          (current, saved) => ({
-            ...current,
-            bg_tags: removeTagRows(current.bg_tags, current.sprites.length, [variables.index], TAG_PREFIX_SCENE),
-            sprites: saved.sprites,
-          }),
-          { invalidate: false, mode: "replace" },
-        );
+      onSuccess({ former, saved }) {
+        ctx.syncSavedBackground(saved, (current) => mergeImages(current, saved, former), { invalidate: false });
         showToast({ kind: "success", title: t("common.remove") });
       },
     }),
   );
 
   const imageDeleteAllMutation = useMutation(
-    withSectionBusy(ctx.beginSectionBusy, "background-images", {
-      mutationFn: (name: string) => deleteAllBackgroundImages(name),
+    withSectionBusy(ctx.beginSectionTurn, "background-images", {
+      mutationFn: (job: BackgroundJob) => deleteAllBackgroundImages(ctx.nameNow(job)),
       onError(error) {
         showToast({
           kind: "error",
@@ -226,14 +232,17 @@ export function useBackgroundImagesController(ctx: BackgroundPageContext) {
       });
       return;
     }
-    imageTagsSaveMutation.mutate(ctx.currentDraft.bg_tags);
+    imageTagsSaveMutation.mutate({ bgTags: ctx.currentDraft.bg_tags, name: ctx.currentBackgroundName });
   }, [ctx.currentBackgroundName, ctx.currentDraft.bg_tags, imageTagsSaveMutation, showToast, t]);
 
   const handleAutoLabel = useCallback(() => {
+    if (!ctx.selected) {
+      return;
+    }
     setAutoLabelTask(null);
     setAutoLabelDialogOpen(true);
-    autoLabelMutation.mutate();
-  }, [autoLabelMutation]);
+    autoLabelMutation.mutate(ctx.captureJob());
+  }, [autoLabelMutation, ctx.captureJob, ctx.selected]);
 
   const confirmPendingDelete = useCallback(() => {
     if (!pendingDelete) {
@@ -241,23 +250,13 @@ export function useBackgroundImagesController(ctx: BackgroundPageContext) {
     }
     const target = pendingDelete;
     setPendingDelete(null);
+    const job = { ...ctx.captureJob(), name: target.name };
     if (target.kind === "image") {
-      imageDeleteMutation.mutate({
-        index: target.index,
-        itemCount: ctx.currentDraft.sprites.length,
-        name: target.name,
-        tagBlock: ctx.currentDraft.bg_tags,
-      });
+      imageDeleteMutation.mutate({ ...job, index: target.index });
     } else {
-      imageDeleteAllMutation.mutate(target.name);
+      imageDeleteAllMutation.mutate(job);
     }
-  }, [
-    ctx.currentDraft.bg_tags,
-    ctx.currentDraft.sprites.length,
-    imageDeleteAllMutation,
-    imageDeleteMutation,
-    pendingDelete,
-  ]);
+  }, [ctx.captureJob, imageDeleteAllMutation, imageDeleteMutation, pendingDelete]);
 
   const imageRowTags = useMemo(
     () => tagContents(ctx.currentDraft.bg_tags, ctx.currentDraft.sprites.length),
@@ -268,7 +267,7 @@ export function useBackgroundImagesController(ctx: BackgroundPageContext) {
   const pendingDeleteCopy = pendingDelete ? backgroundDeleteDialogCopy(pendingDelete, t) : null;
 
   return {
-    autoLabelData: autoLabelMutation.data ?? null,
+    autoLabelData: autoLabelMutation.data?.result ?? null,
     autoLabelDialogOpen,
     autoLabelDisabled,
     autoLabelPending: autoLabelMutation.isPending,
@@ -297,7 +296,7 @@ export function useBackgroundImagesController(ctx: BackgroundPageContext) {
     setBulkImageTagsDraft,
     setSelectedImageIndex,
     updateImageRowTag,
-    uploadImages: (paths: string[]) => imageUploadMutation.mutate(paths),
+    uploadImages: (paths: string[]) => imageUploadMutation.mutate({ ...ctx.captureJob(), paths }),
     uploadPending: imageUploadMutation.isPending,
   };
 }

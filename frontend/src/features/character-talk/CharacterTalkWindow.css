@@ -1,0 +1,433 @@
+/* The task cards inside come from the chat stage; here they wear the app's colours. */
+.character-talk {
+  --stage-accent: var(--m3-primary, var(--color-accent-primary));
+  --stage-line: var(--m3-card-border, var(--color-border));
+  --stage-line-strong: var(--m3-field-border, var(--color-border));
+  --stage-glass: var(--m3-field-bg, var(--color-bg-input));
+  --stage-glass-soft: var(--m3-surface-container-high, var(--color-surface-hover));
+  --stage-glass-strong: var(--m3-inner-bg, var(--color-surface));
+  --stage-muted: var(--color-text-muted);
+  --stage-success: var(--m3-primary, var(--color-accent-primary));
+  --stage-shadow: transparent;
+
+  /* The chat's own theme is set for the whole app; the cards follow the app here, not the chat. */
+  --chat-option-background: initial;
+  --chat-option-border-color: initial;
+  --chat-option-color: initial;
+  --chat-send-border-color: initial;
+  --chat-status-error-accent: initial;
+  --chat-toolbar-color: var(--color-text-primary);
+  --chat-send-background: var(--m3-primary, var(--color-accent-primary));
+  --chat-send-color: var(--m3-on-primary, #ffffff);
+
+  position: fixed;
+  z-index: 39;
+  bottom: 16px;
+  /* Beside the sidebar, whose width is the shell's own. */
+  left: 244px;
+  display: flex;
+  width: min(380px, calc(100vw - 260px));
+  height: min(560px, calc(100dvh - 96px));
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--m3-card-border, var(--color-border));
+  border-radius: 20px;
+  color: var(--color-text-primary);
+  background: var(--m3-card-bg, var(--color-surface));
+  box-shadow: var(--m3-elevation-3, none);
+  font-size: 14px;
+}
+
+.character-talk:focus {
+  outline: 0;
+}
+
+.character-talk[hidden],
+.talk[hidden] {
+  display: none;
+}
+
+.character-talk__header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 10px 8px 12px;
+}
+
+.character-talk__who {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  margin-right: auto;
+  border: 0;
+  border-radius: 999px;
+  padding: 3px 10px 3px 3px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.character-talk__who:is(:hover, [aria-expanded="true"]) {
+  background: var(--m3-surface-container-high, var(--color-surface-hover));
+}
+
+.character-talk__who .portrait {
+  flex: 0 0 auto;
+  color: var(--m3-on-secondary-container, var(--color-text-primary));
+  background: var(--m3-surface-container-highest, var(--color-accent-bg));
+}
+
+.character-talk__who > span:not(.portrait) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.character-talk__who svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  transition: transform 150ms ease;
+}
+
+.character-talk__who[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.character-talk__title {
+  margin: 0 auto 0 6px;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.character-talk__header .icon-button {
+  width: 34px;
+  height: 34px;
+  border-color: transparent;
+  border-radius: 50%;
+  color: var(--color-text-muted);
+  background: transparent;
+}
+
+.character-talk__header .icon-button:hover {
+  color: var(--color-text-primary);
+  background: var(--m3-surface-container-high, var(--color-surface-hover));
+}
+
+.character-talk__header .icon-button svg {
+  width: 17px;
+  height: 17px;
+}
+
+.character-talk__cast {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 8px 14px 14px;
+}
+
+.character-talk__cast .character-cast--row {
+  max-height: none;
+}
+
+.character-talk__missing {
+  display: grid;
+  margin: auto;
+  justify-items: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+}
+
+.character-talk__missing :is(h3, p) {
+  margin: 0;
+}
+
+.character-talk__missing h3 {
+  font-size: 16px;
+}
+
+.character-talk__missing p {
+  margin-bottom: 8px;
+  color: var(--color-text-muted);
+  line-height: 1.6;
+}
+
+.talk {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.talk__list {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 14px 14px;
+  scrollbar-width: thin;
+}
+
+.talk__list:focus-visible {
+  outline: 2px solid var(--color-accent-primary);
+  outline-offset: -2px;
+}
+
+.talk__empty {
+  display: grid;
+  margin: auto 0;
+  justify-items: center;
+  gap: 8px;
+}
+
+.talk__empty p {
+  margin: 0 0 6px;
+  color: var(--color-text-muted);
+}
+
+.talk__idea {
+  border: 1px solid var(--m3-card-border, var(--color-border));
+  border-radius: 999px;
+  padding: 7px 14px;
+  color: var(--color-text-secondary);
+  background: var(--m3-inner-bg, transparent);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+
+.talk__idea:hover {
+  color: var(--m3-on-secondary-container, var(--color-text-primary));
+  background: var(--m3-secondary-container, var(--color-surface-hover));
+}
+
+.talk__line {
+  max-width: 86%;
+  flex: 0 0 auto;
+  align-self: flex-start;
+  border-radius: 16px 16px 16px 5px;
+  padding: 8px 12px;
+  background: var(--m3-surface-container-highest, var(--color-surface-hover));
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.talk__line--user {
+  align-self: flex-end;
+  border-radius: 16px 16px 5px;
+  color: var(--m3-on-secondary-container, var(--color-text-primary));
+  background: var(--m3-secondary-container, var(--color-accent-bg));
+}
+
+.talk__list .task-card {
+  flex: 0 0 auto;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+.talk__thinking {
+  display: flex;
+  flex: 0 0 auto;
+  align-self: flex-start;
+  gap: 4px;
+  border-radius: 16px 16px 16px 5px;
+  padding: 13px 14px;
+  background: var(--m3-surface-container-highest, var(--color-surface-hover));
+}
+
+.talk__thinking i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-text-muted);
+  animation: talk-thinking 1.2s ease-in-out infinite;
+}
+
+.talk__thinking i:nth-child(2) {
+  animation-delay: 150ms;
+}
+
+.talk__thinking i:nth-child(3) {
+  animation-delay: 300ms;
+}
+
+@keyframes talk-thinking {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+  }
+
+  30% {
+    opacity: 1;
+  }
+}
+
+.talk__failed {
+  display: grid;
+  flex: 0 0 auto;
+  justify-items: start;
+  gap: 8px;
+  border-radius: 14px;
+  padding: 10px 12px;
+  background: var(--m3-inner-bg, var(--color-surface));
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.talk__failed p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.talk__notice {
+  padding: 0 14px 10px;
+}
+
+.talk__notice :is(.agent-notice, .agent-work-notice) {
+  display: grid;
+  justify-content: stretch;
+  justify-items: start;
+  border: 0;
+  gap: 8px;
+  border-radius: 14px;
+  padding: 10px 12px;
+  color: inherit;
+  background: var(--m3-inner-bg, var(--color-surface));
+  font-size: 13px;
+}
+
+.talk__notice .agent-work-notice p {
+  margin: 0;
+}
+
+.talk__notice progress {
+  width: 100%;
+  max-width: none;
+}
+
+.talk__line img {
+  display: block;
+  max-width: min(100%, 200px);
+  max-height: 140px;
+  border-radius: 10px;
+}
+
+.talk__line img + * {
+  margin-top: 6px;
+}
+
+.talk__composer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+  margin: 0 12px 12px;
+  border: 1px solid var(--m3-field-border, var(--color-border));
+  border-radius: 22px;
+  padding: 4px;
+  background: var(--m3-field-bg, var(--color-bg-input));
+}
+
+.talk__composer:focus-within {
+  border-color: var(--m3-primary, var(--color-accent-primary));
+  box-shadow: var(--focus-ring);
+}
+
+/* The frame around the box and the button is the field; the box itself has none. */
+.character-talk .talk__composer textarea:is(*, :hover, :focus) {
+  min-width: 0;
+  min-height: 34px;
+  max-height: 120px;
+  flex: 1 1 auto;
+  field-sizing: content;
+  border: 0;
+  outline: 0;
+  padding: 7px 4px;
+  color: inherit;
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+  line-height: 20px;
+  resize: none;
+}
+
+.talk__composer .agent-image {
+  width: 100%;
+  margin: 0;
+  padding: 6px 6px 2px;
+}
+
+.talk__composer .agent-image img {
+  width: 48px;
+  height: 48px;
+}
+
+.talk__composer .agent-image small {
+  font-size: 11px;
+}
+
+.talk__composer .agent-image .button {
+  width: 30px;
+  min-height: 30px;
+  padding: 0;
+}
+
+.talk__refused {
+  width: 100%;
+  margin: 0;
+  padding: 6px 12px 0;
+  color: var(--color-danger, inherit);
+  font-size: 12px;
+}
+
+.talk__composer .talk__attach.icon-button {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  color: var(--color-text-muted);
+  background: transparent;
+}
+
+.talk__composer .talk__attach.icon-button:hover {
+  color: var(--color-text-primary);
+  background: var(--m3-surface-container-high, var(--color-surface-hover));
+}
+
+.talk__composer .talk__send.icon-button {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  color: var(--m3-on-primary, #ffffff);
+  background: var(--m3-primary, var(--color-accent-primary));
+}
+
+.talk__composer .talk__send.icon-button:disabled {
+  opacity: 0.4;
+}
+
+.talk__composer .icon-button svg {
+  width: 17px;
+  height: 17px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .character-talk__who svg {
+    transition: none;
+  }
+
+  .talk__thinking i {
+    animation: none;
+  }
+}

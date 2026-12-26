@@ -303,7 +303,7 @@ describe("browser preview platform chat themes", () => {
     const ragingLoopManifest = await platform.chat.getThemeManifest("raging-loop-simple");
     expect(ragingLoopManifest.name.zh_CN).toBe("人狼村简易");
     expect(ragingLoopManifest.author).toBe("Shinsekai");
-    expect(ragingLoopManifest.version).toBe("1.0.0");
+    expect(ragingLoopManifest.version).toBe("1.0.1");
     expect(ragingLoopManifest.preview).toBe("preview.svg");
 
     const werewolfManifest = await platform.chat.getThemeManifest("werewolf-mystery");

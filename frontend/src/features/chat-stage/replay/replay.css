@@ -34,7 +34,7 @@
 
 /* While recording, the bar is not part of the picture: the dock comes down to its usual place. The mouse
  * over the bar's place, or the focus in it, brings both back. */
-.chat-stage[data-replay-recording="true"] :is(.top-stage-tools, .chat-stage__notification) {
+.chat-stage[data-replay-recording="true"] :is(.top-stage-tools, .phone-stage-top-bar, .chat-stage__notification) {
   visibility: hidden;
 }
 .chat-stage[data-replay-recording="true"]:has(.chat-replay-player:not(:hover, :focus-within)) {

@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
 
+import { useIsPhoneViewport } from "../../shared/hooks/useIsPhoneViewport";
 import { useI18n } from "../../shared/i18n";
 import { usePluginPageSectionDescriptors } from "../../shared/plugin/PluginPageSections";
 import { AlertDialog, EmptyState, PageSectionHost, QueryErrorState, useVisibleSectionNavItems } from "../../shared/ui";
 import { BackgroundBatchManageDialog } from "./BackgroundBatchManageDialog";
+import { BackgroundMobileView } from "./BackgroundMobileView";
 import { BackgroundPageHeader } from "./BackgroundPageHeader";
 import type { BackgroundPageContext } from "./backgroundContext";
 import { BACKGROUND_MANAGER_SECTIONS } from "./backgroundSections";
@@ -22,19 +24,17 @@ export function BackgroundManagerPage() {
   );
   const allSections = useMemo(() => [...BACKGROUND_MANAGER_SECTIONS, ...pluginSections], [pluginSections]);
   const navItems = useVisibleSectionNavItems(allSections, ctx);
+  const isPhone = useIsPhoneViewport();
+  const [deleteConfirmedCount, setDeleteConfirmedCount] = useState(0);
+  const openBatchManage =
+    ctx.batchDeleteBackgrounds && ctx.batchExportBackgrounds ? () => setBatchManageOpen(true) : undefined;
   const deleteCopy = ctx.pendingBackgroundDelete
     ? backgroundDeleteDialogCopy({ kind: "background", name: ctx.pendingBackgroundDelete }, t)
     : null;
 
   return (
     <div className="page background-page">
-      <BackgroundPageHeader
-        ctx={ctx}
-        navItems={navItems}
-        onOpenBatchManage={
-          ctx.batchDeleteBackgrounds && ctx.batchExportBackgrounds ? () => setBatchManageOpen(true) : undefined
-        }
-      />
+      <BackgroundPageHeader ctx={ctx} navItems={navItems} onOpenBatchManage={openBatchManage} />
 
       {ctx.isLoading || ctx.isError || (!ctx.isLoading && !ctx.isError && !ctx.data.length) ? (
         <div className="background-page__status">
@@ -47,10 +47,13 @@ export function BackgroundManagerPage() {
               title={t("common.operationFailed")}
             />
           ) : null}
-          {!ctx.isLoading && !ctx.isError && !ctx.data.length ? (
+          {!ctx.isLoading && !ctx.isError && !ctx.data.length && !isPhone ? (
             <EmptyState body={t("background.emptyBody")} title={t("background.emptyTitle")} />
           ) : null}
         </div>
+      ) : null}
+      {isPhone ? (
+        <BackgroundMobileView ctx={ctx} leaveDetailSignal={deleteConfirmedCount} onOpenBatchManage={openBatchManage} />
       ) : null}
 
       <section className="settings-grid background-page__content">
@@ -63,7 +66,10 @@ export function BackgroundManagerPage() {
         closeLabel={t("common.close")}
         confirmLabel={deleteCopy?.confirmLabel ?? t("common.delete")}
         onCancel={ctx.cancelDeleteBackground}
-        onConfirm={ctx.confirmDeleteBackground}
+        onConfirm={() => {
+          setDeleteConfirmedCount((count) => count + 1);
+          ctx.confirmDeleteBackground();
+        }}
         open={Boolean(ctx.pendingBackgroundDelete)}
         title={deleteCopy?.title ?? t("common.delete")}
       />

@@ -32,8 +32,9 @@ from sdk.agent import (
 from sdk.tool_effects import DeclaredEffects, ToolEffects
 
 AGENT_TOOL_GROUP = "default"
-# Handing out a job always asks first: the executor may spend model calls, reach
-# the network and change files (its own approvals still apply on top).
+# In a chat, handing out a job asks first: the executor may spend model calls, reach
+# the network and change files (its own approvals still apply on top). The small window
+# hands over without asking, but only while it answers the user (talk_to_character.py).
 # Cancelling or relaying the user's words only changes the job.
 _AGENT_TASKS = "agent.tasks"
 AGENT_DELEGATION_TOOL_EFFECTS: Mapping[str, DeclaredEffects] = {

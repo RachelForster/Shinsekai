@@ -6,14 +6,14 @@ import {
 } from "../desktop/desktopApi";
 import { translateRuntimeMessage } from "../i18n/runtimeLanguage";
 import { PlatformRequestError } from "./errors";
-import type { TaskProgressOptions, TaskSnapshot } from "./slices/taskTypes";
+import type { PackageExportOptions, TaskProgressOptions, TaskSnapshot } from "./slices/taskTypes";
 
 export interface HttpTransport {
   apiBase: string;
   authToken: () => string;
   bridgeUrl: (path: string) => string;
   encodePath: (value: string) => string;
-  exportPackage: (resource: string, name: string) => Promise<string>;
+  exportPackage: (resource: string, name: string, options?: PackageExportOptions) => Promise<string>;
   isFileList: (items: File[] | string[]) => items is File[];
   openBridgeWindow: (path: string) => void;
   requestBlob: (path: string, init?: RequestInit) => Promise<Blob>;
@@ -301,8 +301,8 @@ function openDownload(apiBase: string, path: string) {
   openBridgeWindow(apiBase, `/api/download?path=${encodeURIComponent(path)}`);
 }
 
-async function exportPackage(apiBase: string, resource: string, name: string) {
-  const openFolder = isTauriDesktop();
+async function exportPackage(apiBase: string, resource: string, name: string, options?: PackageExportOptions) {
+  const openFolder = isTauriDesktop() && (options?.openFolder ?? true);
   const result = await requestJson<{ downloadUrl: string; path: string; folderOpened?: boolean }>(
     apiBase,
     `/api/${resource}/export`,
@@ -311,7 +311,8 @@ async function exportPackage(apiBase: string, resource: string, name: string) {
       method: "POST",
     },
   );
-  if (!openFolder || result.folderOpened !== true) {
+  // One of several files stays in the output folder: a browser lets only the first download window through.
+  if (!options && result.folderOpened !== true) {
     openDownload(apiBase, result.path);
   }
   return result.path;
@@ -367,7 +368,7 @@ export function createHttpTransport(baseUrl: string, authToken = ""): HttpTransp
     authToken: () => bridgeAuthToken(apiBase),
     bridgeUrl: (path) => bridgeUrl(apiBase, path),
     encodePath,
-    exportPackage: (resource, name) => exportPackage(apiBase, resource, name),
+    exportPackage: (resource, name, options) => exportPackage(apiBase, resource, name, options),
     isFileList,
     openBridgeWindow: (path) => openBridgeWindow(apiBase, path),
     requestBlob: (path, init) => requestBlob(apiBase, path, init),

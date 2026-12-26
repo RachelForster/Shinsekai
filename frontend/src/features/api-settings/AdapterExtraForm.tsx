@@ -9,6 +9,7 @@ import {
 import type { AdapterExtraFieldSchema } from "../../entities/config/types";
 import { useOptionalI18n } from "../../shared/i18n";
 import { SchemaFieldGrid } from "../../shared/ui";
+import "./AdapterExtraForm.css";
 
 interface AdapterExtraFormProps {
   disabled?: boolean;

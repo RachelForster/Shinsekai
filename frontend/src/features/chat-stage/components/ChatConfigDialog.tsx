@@ -64,6 +64,7 @@ export function ChatConfigDialog({
   onTurnOptionsChange,
   onWindowScaleChange,
   open,
+  phoneLayout = false,
   pluginContext,
   sessionId,
   spriteOffsetX,
@@ -119,6 +120,8 @@ export function ChatConfigDialog({
   onTurnOptionsChange: (options: ChatTurnOptions) => void;
   onWindowScaleChange: (value: number) => void;
   open: boolean;
+  /** The phone stage always shows its bars, so it has no switches for hiding them. */
+  phoneLayout?: boolean;
   pluginContext?: PluginActionRunContext;
   sessionId?: string;
   spriteOffsetX: number;
@@ -178,6 +181,7 @@ export function ChatConfigDialog({
           autoHideTopTools={autoHideTopTools}
           configThemeColor={configThemeColor}
           configUseMainThemeColor={configUseMainThemeColor}
+          immersiveAvailable={!phoneLayout}
           immersiveMode={immersiveMode}
           mainThemeColor={mainThemeColor}
           miniInputShortcut={miniInputShortcut}

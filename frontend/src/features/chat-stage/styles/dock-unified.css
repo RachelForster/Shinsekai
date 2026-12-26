@@ -3,11 +3,6 @@
 /* --- Toolbar above the dialog: a tab on the dialog's top edge, the counterpart of the name tag ---
  * Same height as the name tag, the dialog's own fill and border, square where it meets the dialog and
  * only slightly rounded on top: two rounded shapes pushed together leave ugly notches. */
-.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"])
-  .dialog-toolbar-layer[data-placement="dialog-top"] {
-  --chat-dock-tab-height: var(--chat-dock-name-height, 28px);
-}
-
 .chat-stage[data-desktop-dock="true"] .dialog-toolbar-layer[data-placement="dialog-top"] {
   --chat-dock-tab-height: calc(var(--chat-dock-name-height, 28px) / var(--chat-toolbar-runtime-scale, 1));
   padding-right: calc(var(--chat-toolbar-tab-inset, 0px) / var(--chat-toolbar-runtime-scale, 1));
@@ -17,12 +12,7 @@
   justify-content: flex-end;
 }
 
-.chat-stage[data-phone-layout="true"] .dialog-toolbar-layer[data-placement="dialog-top"] {
-  min-height: 0 !important;
-  padding-right: var(--chat-toolbar-tab-inset, 0px) !important;
-}
-
-.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"])
+.chat-stage[data-desktop-dock="true"]
   .dialog-toolbar-layer[data-placement="dialog-top"]
   .dialog-stage-controls__surface {
   padding: 0 3px !important;
@@ -34,14 +24,12 @@
   backdrop-filter: var(--chat-dialog-backdrop-filter);
 }
 
-.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"])
-  .dialog-toolbar-layer[data-placement="dialog-top"]
-  .dialog-stage-controls__rail {
+.chat-stage[data-desktop-dock="true"] .dialog-toolbar-layer[data-placement="dialog-top"] .dialog-stage-controls__rail {
   gap: 0 !important;
   padding: 0 !important;
 }
 
-.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"])
+.chat-stage[data-desktop-dock="true"]
   .dialog-toolbar-layer[data-placement="dialog-top"]
   :is(.dialog-stage-controls__button.button, .plugin-slot__icon-button.button, .plugin-slot__more > .button) {
   height: calc(var(--chat-dock-tab-height) - 1px) !important;
@@ -51,47 +39,22 @@
   box-shadow: none;
 }
 
-.chat-stage[data-phone-layout="true"]
-  .dialog-toolbar-layer[data-placement="dialog-top"]
-  .dialog-stage-controls:is([data-density="compact"], [data-folded="rest"])
-  :is(.dialog-stage-controls__button.button, .plugin-slot__icon-button.button, .plugin-slot__more > .button) {
-  flex: 0 0 36px !important;
-  width: 36px !important;
-  min-width: 36px !important;
-}
-
-.chat-stage[data-phone-layout="true"]
-  .dialog-toolbar-layer[data-placement="dialog-top"]
-  .dialog-stage-controls__button
-  :is(.button__icon, svg) {
-  width: 16px !important;
-  min-width: 16px !important;
-  height: 16px !important;
-}
-
 /* Where two parts of the dock touch, both corners are square, so nothing rounded meets anything
  * rounded: the dialog's top right corner under the tab, and the edge the dialog shares with the input
  * bar. The corners that touch nothing keep the theme's rounding: the dialog's top left, the whole
  * name tag, the tab's top and the input bar's bottom. */
-.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]):has(
-    :is(.dialog-toolbar-layer, .chat-replay-layer)[data-placement="dialog-top"]
-  )
+.chat-stage[data-desktop-dock="true"]:has(:is(.dialog-toolbar-layer, .chat-replay-layer)[data-placement="dialog-top"])
   .dialog-layer {
   border-bottom-right-radius: 0;
   border-bottom-left-radius: 0;
 }
 
 /* Only where the tab is: during a replay there is none. */
-.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]):has(
-    .dialog-toolbar-layer[data-placement="dialog-top"]
-  )
-  .dialog-layer {
+.chat-stage[data-desktop-dock="true"]:has(.dialog-toolbar-layer[data-placement="dialog-top"]) .dialog-layer {
   border-top-right-radius: 0;
 }
 
-.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]):has(
-    :is(.dialog-toolbar-layer, .chat-replay-layer)[data-placement="dialog-top"]
-  )
+.chat-stage[data-desktop-dock="true"]:has(:is(.dialog-toolbar-layer, .chat-replay-layer)[data-placement="dialog-top"])
   .input-layer {
   border-top-left-radius: 0 !important;
   border-top-right-radius: 0 !important;
