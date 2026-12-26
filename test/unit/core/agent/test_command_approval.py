@@ -177,6 +177,32 @@ def test_staging_reads_every_word_after_the_dashes_as_a_file(work):
     assert routine(work, "git add -N -- -x.py src/a.py")
 
 
+def test_git_shows_no_file_it_does_not_follow(work):
+    (work / "src" / ".env").write_text("MADE_UP=1", encoding="utf-8")
+    (work / "tests").mkdir()
+    for command in (
+        "git diff --no-index src tests",
+        "git diff --no-ind src/a.py src/b.py",
+        # Outside a repository git compares two folders without being asked to.
+        "git diff src tests",
+        "git diff src OTHER",
+        "git -C src diff . ../tests",
+        "git show :0:src/.env",
+        "git show :src/.env",
+        "git show HEAD:src/.env",
+    ):
+        assert not routine(work, command), command
+    for command in (
+        "git diff src",
+        "git diff HEAD~1 -- src",
+        "git diff main..HEAD src/a.py",
+        "git diff src/a.py src/b.py",
+        "git show HEAD:src/a.py",
+        "git show :0:src/a.py",
+    ):
+        assert routine(work, command), command
+
+
 def test_powershell_spellings(work):
     assert routine(work, "Get-ChildItem -Recurse -Filter '*.py' src | Select-Object -First 5", "powershell")
     assert routine(work, "cd WORK; git status 2>$null", "powershell")
@@ -274,6 +300,14 @@ def home(tmp_path, monkeypatch):
         "grep -r KEY ~/.ssh",
         "tar cz $HOME/.ssh",
         "cd ~/.ssh && cat known_hosts",
+        'grep -r "" ~/.s*',
+        # Quotes around a wildcard do not hold for the shell that gets the text.
+        "bash -c 'cat ~/.ssh/*'",
+        "bash -c 'cat conf/*'",
+        "/bin/sh -c 'cat conf/*.yaml'",
+        "eval 'cat conf/*'",
+        "find . -exec sh -c 'cat conf/*' ;",
+        "powershell -Command 'gc conf/*'",
     ],
 )
 def test_no_spelling_of_a_file_with_keys_gets_through(work, home, command):
@@ -317,6 +351,11 @@ def test_no_powershell_spelling_gets_through(work, home, command):
         "grep -rn x conf",
         "tar cz conf",
         "ls -la $HOME",
+        "ls $HOME/*",
+        # Plain text about wildcards, and another shell that looks elsewhere.
+        "git commit -m 'read conf/* first'",
+        "./deploy.sh 'conf/*'",
+        "bash -c 'ls src/*'",
     ],
 )
 def test_other_commands_are_not_held_up(work, home, command):

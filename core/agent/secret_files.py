@@ -168,7 +168,13 @@ def _wildcard_names_secret(word: str, base: str, shell: str) -> bool:
     files = wildcard_files(word, base, hidden=shell != "bash")
     if files is None:
         return filter_may_match_secrets(word)
-    return any(is_secret_path(path) and os.path.isfile(path) for path in files)
+    # In bash a wildcard reaches a folder such as ``.ssh`` only when it spells the dot; in
+    # PowerShell a plain ``*`` does, and listing a home folder is no reason to refuse.
+    return any(
+        is_secret_path(path)
+        and (os.path.isfile(path) or (shell == "bash" and _is_key_folder(path)))
+        for path in files
+    )
 
 
 __all__ = [
