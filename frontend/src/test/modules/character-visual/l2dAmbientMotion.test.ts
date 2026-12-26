@@ -79,7 +79,7 @@ const modelData: SdkModel = {
   getCanvasHeight: () => 3,
   update: vi.fn(),
 };
-const motion = { release: vi.fn() };
+const motion = { release: vi.fn(), setEffectIds: vi.fn() };
 const model = {
   loadModel: vi.fn(),
   loadMotion: vi.fn(() => motion),

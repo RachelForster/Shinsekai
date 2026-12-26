@@ -42,7 +42,8 @@
    * them back with its own scale. --chat-dock-right is the gap between the stage edge and the column.
    */
   .chat-stage .dialog-layer-shell[data-speaker-portrait="true"],
-  .chat-stage:has(.dialog-layer-shell[data-speaker-portrait="true"]) .input-layer {
+  .chat-stage:has(.dialog-layer-shell[data-speaker-portrait="true"]) .input-layer,
+  .chat-stage .chat-replay-layer {
     --speaker-panel-height: calc(
       var(--chat-dialog-height, 132px) * var(--chat-dialog-composed-scale, 1) + var(--stage-control-stack-height, 0px)
     );
@@ -110,6 +111,14 @@
     padding-left: max(
       var(--chat-dock-padding, 8px),
       calc((var(--speaker-text-x) - var(--speaker-column-x)) / var(--chat-ui-window-scale, 1))
+    );
+  }
+
+  /* The replay bar leaves the face its room on every line, spoken or told: its buttons stay under the mouse. */
+  .chat-stage[data-desktop-dock="true"] .chat-replay-layer {
+    padding-left: max(
+      0px,
+      calc((var(--speaker-text-x) - var(--speaker-column-x)) / var(--chat-replay-bar-scale, 1) - 4px)
     );
   }
 }

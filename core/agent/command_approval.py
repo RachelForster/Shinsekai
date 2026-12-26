@@ -3,7 +3,11 @@
 A command qualifies only if every part of it is understood: plain words joined
 by ``&&``, ``||``, ``;``, ``|`` or line breaks, each part a listed program with
 listed options. Looking at files and at a repository, staging and new folders
-are listed. Everything else asks as before: deleting, moving, overwriting,
+are listed. Staging means files named one by one: everything at once
+(``git add .``, ``-A``, a folder) can take a file with keys along, and what is
+staged can then be printed, so that and reading the staged changes ask. So does
+comparing whole folders, which prints files git does not follow.
+Everything else asks as before: deleting, moving, overwriting,
 installing, sending, starting other programs, and any spelling this module does
 not read with certainty (variables, substitutions, wildcards, redirects into
 files). So does whatever runs a project's own code: its scripts, tests and
@@ -93,9 +97,14 @@ _GIT_LISTS = {
     "stash": r"list",
     "worktree": r"list",
 }
-_GIT_ADD = re.compile(r"-[AuN]|--(all|update|intent-to-add)")
+_GIT_ADD = re.compile(r"-N|--intent-to-add")
+# Git reads a path to stage as a pattern: these match other names, or change what the rest
+# means. On Windows it takes a backslash for a separator, elsewhere for an escape.
+_GIT_PATTERN = re.compile(r"^:|[*?\[]" if os.name == "nt" else r"^:|[*?\[\\]")
 # Git accepts any unambiguous beginning of an option's name.
 _GIT_ACTS = ("--output", "--ext-diff", "--textconv")
+# These print what is staged, or what git does not follow, whichever files that is.
+_GIT_UNNAMED = ("--cached", "--staged", "--verbose", "--no-index")
 
 _VERSION = re.compile(r"--version|-V|-v")
 _RUNNERS = ("npm", "pnpm", "yarn")
@@ -224,7 +233,25 @@ class _Line:
             not word.startswith("-") and self._inside(word) for word in words
         )
 
+    @staticmethod
+    def _is_folder(word: str, folder: str | None) -> bool:
+        path = canonical_path(local_spelling(word), folder)
+        return bool(path) and os.path.isdir(path)
+
+    def _staged_alone(self, word: str, folder: str | None) -> bool:
+        """Whether ``word`` is one existing file, in an authorized folder, that holds no keys."""
+        path = canonical_path(local_spelling(word), folder)
+        return bool(
+            path
+            and not _GIT_PATTERN.search(word)
+            and self.scope.contains(path)
+            and os.path.isfile(path)
+            and not is_secret_path(word)
+            and not is_secret_path(path)
+        )
+
     def _git(self, rest: list[str]) -> bool:
+        folder = self.folder
         if rest[:1] == ["-C"] and len(rest) > 2:
             folder = self._inside(rest[1])
             if folder is None:
@@ -238,17 +265,25 @@ class _Line:
                 re.fullmatch(_GIT_LISTS[action], word) for word in words
             )
         if action == "add":
-            return not self.reads_only and bool(words) and all(
-                _GIT_ADD.fullmatch(word) if word.startswith("-") else not is_secret_path(word)
-                for word in words
+            end = words.index("--") if "--" in words else len(words)
+            options = [word for word in words[:end] if word.startswith("-")]
+            files = [word for word in words[:end] if not word.startswith("-")] + words[end + 1 :]
+            return (
+                not self.reads_only
+                and bool(files)
+                and all(_GIT_ADD.fullmatch(word) for word in options)
+                and all(self._staged_alone(word, folder) for word in files)
             )
+        if action == "diff" and sum(self._is_folder(word, folder) for word in words) > 1:
+            return False  # Outside a repository git compares the two, files with keys and all.
         return action in _GIT_LOOK and all(
             not any(
                 len(option) > 2 and (full.startswith(option) or option.startswith(full))
-                for full in _GIT_ACTS
+                for full in (*_GIT_ACTS, *_GIT_UNNAMED)
                 for option in [word.split("=", 1)[0]]
             )
-            and not is_secret_path(word.split(":", 1)[-1])
+            and not re.fullmatch(r"-[A-Za-z]*v[A-Za-z]*", word)
+            and not any(is_secret_path(part) for part in word.split(":"))
             for word in words
         )
 

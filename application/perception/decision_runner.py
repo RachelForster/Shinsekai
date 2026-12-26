@@ -13,7 +13,8 @@ from ai.llm.template.perception import render_focus_guidance_hint
 from ai.perception.decision_client import PerceptionInferenceError
 from ai.perception.parser import InvalidPerceptionDecision
 from application.perception.privacy.log_redaction import text_fingerprint
-from application.perception.reflex_policy import comparison_text, observation_bark
+from application.perception.reflex_policy import comparison_text
+from application.perception.service_reachability import is_connection_failure
 from application.perception.strategy_wiring import (
     effective_vlm_interval_sec,
     resolve_coordinator_bundle,
@@ -113,7 +114,6 @@ def run_decision_loop(
         def on_reflex(
             reflex: ReflexDecision,
             *,
-            fallback_bark: str = "",
             pacing: AdaptivePacingProfile | None = None,
         ) -> None:
             nonlocal displayed_reflex
@@ -129,12 +129,7 @@ def run_decision_loop(
                 sprite_count=sprite_count,
                 config=cfg,
                 sprite_choices=sprite_choices,
-                fallback_bark=fallback_bark,
                 reflex_cooldown_sec=pacing.reflex_cooldown_sec if pacing is not None else None,
-                ambient_cooldown_sec=(
-                    pacing.ambient_reflex_cooldown_sec if pacing is not None else None
-                ),
-                allow_ambient=pacing.allow_ambient_reflex if pacing is not None else True,
             )
 
         def on_early_reflex(reflex: ReflexDecision) -> None:
@@ -289,6 +284,8 @@ def run_decision_loop(
                 coord._last_error = err_text[:300]
                 should_warn = not coord._warned_unreachable
                 coord._warned_unreachable = True
+                if is_connection_failure(exc):
+                    coord._service_unreachable = True  # published below
             if should_warn:
                 logger.warning("perception inference failed: %s", exc)
                 if isinstance(exc, InvalidPerceptionDecision):
@@ -347,46 +344,20 @@ def run_decision_loop(
                         result,
                         live_screen=live_screen,
                         screen_text=screen_text,
-                        screen_text_changed=screen_text_changed,
-                        config=cfg,
-                        now=now_mono,
-                        reflex_cooldown_sec=decision_pacing.reflex_cooldown_sec,
-                        ambient_cooldown_sec=decision_pacing.ambient_reflex_cooldown_sec,
-                        allow_ambient=decision_pacing.allow_ambient_reflex,
                     )
                     if reflex.act:
-                        on_reflex(
-                            reflex,
-                            fallback_bark=(
-                                observation_bark(
-                                    result,
-                                    fresh_screen_text=screen_text if (live_screen and screen_text_changed) else "",
-                                )
-                                if live_screen
-                                else ""
-                            ),
-                            pacing=decision_pacing,
-                        )
+                        on_reflex(reflex, pacing=decision_pacing)
                 elif displayed_reflex is None and result.reflex.act:
                     reflex = coord._reflex_policy.refine_for_context(
                         result,
                         live_screen=False,
                         screen_text=screen_text,
-                        screen_text_changed=False,
-                        config=cfg,
-                        now=now_mono,
-                        reflex_cooldown_sec=decision_pacing.reflex_cooldown_sec,
-                        ambient_cooldown_sec=decision_pacing.ambient_reflex_cooldown_sec,
-                        allow_ambient=decision_pacing.allow_ambient_reflex,
                     )
                     if reflex.act:
-                        on_reflex(
-                            reflex,
-                            fallback_bark=observation_bark(result, fresh_screen_text=""),
-                            pacing=decision_pacing,
-                        )
+                        on_reflex(reflex, pacing=decision_pacing)
                 coord._last_error = ""
                 coord._warned_unreachable = False
+                coord._service_unreachable = False
                 if live_visual and result.digest:
                     coord._screen_digest = result.digest
                     coord._screen_digest_at = observed_at

@@ -97,7 +97,7 @@ flowchart LR
 - **插件式输入/输出注册（`director/registry.py`）**：自动发现 `@director_input` 与 `@director_output` 子类按 `(order, id)` 装配：
   - **3 项输入**：`RecentDialogueInput`（10）、`CharacterStateInput`（20）、`PreviousPerformanceInput`（30）；
   - **4 项输出**：`ToneOutput`（10，按 `TONE_SEGMENTS -> INLINE_TAGS -> VOICE_INSTRUCTION -> NONE` 优先级决定语音情绪指令）、`MotionOutput`（50）、`ExpressionOutput`（52）、`MoodOutput`（60，搭便车产出不单独触发请求）。
-- **单句导演执行（`direct_line.py`）**：`LineDirector.direct()` 在 `CharacterMediaHandler` 合成 TTS 与定稿立绘前调用，经 `showable_sprite()` 校验目标立绘且绝不覆盖固定录音立绘。另由 `cg_prompt_director.py` 负责 CG 提示词改写与背景配图触发。
+- **单句导演执行（`direct_line.py`）**：`LineDirector.direct()` 在 `CharacterMediaHandler` 合成 TTS 与定稿立绘前调用，经 `showable_sprite()` 校验目标立绘且绝不覆盖固定录音立绘。另由 `cg_prompt_director.py` 负责 CG 提示词改写与背景配图触发。画图工具 `draw_picture` 的说明与 `CgMediaHandler` 依据同一判定（`session_director_enabled()`，会话开始时确定）：导演开启时角色用自然语言描述画面，由导演改写后在后台出图；关闭时角色直接写英文出图提示词，图片完成后才继续播放后面的台词。
 
 ---
 

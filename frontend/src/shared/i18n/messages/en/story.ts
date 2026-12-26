@@ -216,7 +216,7 @@ export const storyEnMessages: Record<StoryMessageKey, string> = {
   "template.field.scenario": "Scenario",
   "template.field.system": "System template",
   "template.field.templateName": "Template name",
-  "template.field.useCg": "Use ComfyUI",
+  "template.field.useCg": "Allow drawing",
   "template.field.useChoice": "Choice rules",
   "template.field.useCot": "COT prompt",
   "template.field.useEffect": "Visual effects",

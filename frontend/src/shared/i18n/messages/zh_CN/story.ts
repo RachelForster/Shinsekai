@@ -204,7 +204,7 @@ export const storyZhCNMessages = {
   "template.field.scenario": "用户情景",
   "template.field.system": "系统模板",
   "template.field.templateName": "模板名",
-  "template.field.useCg": "启用 ComfyUI",
+  "template.field.useCg": "允许画图",
   "template.field.useChoice": "选择规则",
   "template.field.useCot": "思维链提示",
   "template.field.useEffect": "演出效果",
