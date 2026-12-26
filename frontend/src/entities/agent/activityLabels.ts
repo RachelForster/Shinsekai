@@ -55,3 +55,31 @@ export function currentActivity(activities: readonly AgentActivityEntry[]): Agen
   }
   return latest;
 }
+
+/** Thinking about the next step for longer than this gets a line that says so. */
+const LONG_THOUGHT_SECONDS = 15;
+
+export function secondsSince(time: string | undefined, now: number) {
+  const seconds = Math.floor((now - Date.parse(time ?? "")) / 1000);
+  return Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
+}
+
+/**
+ * What a running task does at this moment, and for how long. Most assistants report nothing between two
+ * steps, which is where most of the time goes, so that has words of its own.
+ */
+export function describeNow(
+  activities: readonly AgentActivityEntry[],
+  now: number,
+  t: TranslateFn,
+): ActivityDescription & { seconds: number } {
+  const current = currentActivity(activities);
+  if (current) return { ...describeActivity(current, t), seconds: secondsSince(current.startedAt, now) };
+  const last = activities.reduce<AgentActivityEntry | undefined>(
+    (latest, activity) => (latest && latest.eventSeq > activity.eventSeq ? latest : activity),
+    undefined,
+  );
+  const seconds = secondsSince(last?.updatedAt, now);
+  const key = !last ? "agent.live.begin" : seconds < LONG_THOUGHT_SECONDS ? "agent.live.next" : "agent.live.long";
+  return { label: t(key), target: "", seconds };
+}

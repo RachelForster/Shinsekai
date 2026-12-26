@@ -561,7 +561,7 @@ except AgentRequestError as exc:
 
 `ApplicationServices` 提供 AppRuntime 与 BridgeState 的服务生命周期接口。bridge 持有唯一 AgentRuntime，在后台准备 Pi；准备错误保留历史查询。角色进程不另建服务，只通过宿主签发的委托凭据调用 bridge 的 `/api/agent/delegations`，见 §5 与 §9.2。
 
-`frontend_bridge_core/routes/agent_routes.py` 投影身份绑定的公共用例，Agent 读取同样要求 bridge token。React 导航栏的助手抽屉按 session 展示 tab，支持新建、流式事件重放、停止和输入。关闭抽屉不停止任务；Tauri、bridge 退出和运行期 shutdown 负责服务收尾。详细契约与现阶段范围见 [应用接入说明](AGENT_APP_INTEGRATION_zh-CN.md)。
+`frontend_bridge_core/routes/agent_routes.py` 投影身份绑定的公共用例，Agent 读取同样要求 bridge token。React 的助手抽屉（从手机设置页打开，宽屏由快速对话小窗代替）按 session 展示 tab，支持新建、流式事件重放、停止和输入。关闭抽屉不停止任务；Tauri、bridge 退出和运行期 shutdown 负责服务收尾。详细契约与现阶段范围见 [应用接入说明](AGENT_APP_INTEGRATION_zh-CN.md)。
 
 ### 12.4 执行 profile、升级接力与共享权限策略
 

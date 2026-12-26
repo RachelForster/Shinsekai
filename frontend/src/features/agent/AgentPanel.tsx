@@ -6,11 +6,11 @@ import { Link } from "react-router-dom";
 import { agentApi, agentQueryKey, listAgentSessions } from "../../entities/agent/repository";
 import { isTerminal } from "../../entities/agent/events";
 import { canResumeAgentQueue } from "../../entities/agent/useAgentRuntime";
+import { AgentPreparation } from "../../entities/agent/ui/AgentPreparation";
 import { MessageText } from "../../entities/agent/ui/MessageText";
 import { TaskTurn } from "../../entities/agent/ui/TaskTurn";
 import type { AgentArtifact, AgentSession } from "../../shared/platform/agentTypes";
 import { useI18n } from "../../shared/i18n";
-import type { MessageKey } from "../../shared/i18n";
 import { Button, Dialog, QueryErrorState } from "../../shared/ui";
 import { useAgentConversation } from "./useAgentConversation";
 import { UserMessage } from "./UserMessage";
@@ -92,7 +92,6 @@ export function AgentPanel({ enabled = true, onNavigate }: { enabled?: boolean; 
   const canResume = canResumeAgentQueue(runtime.data);
   const compatible = !!session && session.modelRef === runtime.data?.modelRef;
   const error = create.error ?? close.error ?? prepare.error ?? resume.error ?? cancel.error ?? readArtifact.error;
-  const phaseKey = `agent.phase.${runtime.data?.phase}` as MessageKey;
   return (
     <div className="agent-panel">
       <div className="agent-panel__toolbar">
@@ -123,23 +122,8 @@ export function AgentPanel({ enabled = true, onNavigate }: { enabled?: boolean; 
         />
       ) : null}
       {runtime.data?.preview ? <p className="agent-notice">{t("agent.preview")}</p> : null}
-      {runtime.data && (runtime.data.status === "preparing" || builtin?.installation === "preparing") ? (
-        <div className="agent-notice" role="status">
-          <span>
-            {["configure", "verify", "download", "extract"].includes(runtime.data.phase)
-              ? t(phaseKey)
-              : t("agent.preparing")}
-          </span>
-          <progress aria-label={t("agent.preparing")} max={1} value={runtime.data.progress} />
-        </div>
-      ) : null}
-      {runtime.data?.status === "error" || runtime.data?.status === "idle" ? (
-        <div className="agent-notice">
-          <p>{runtime.data.error?.message ?? t("agent.notReady")}</p>
-          <Button loading={prepare.isPending} onClick={() => prepare.mutate()}>
-            {t("agent.retryPrepare")}
-          </Button>
-        </div>
+      {runtime.data ? (
+        <AgentPreparation onPrepare={() => prepare.mutate()} pending={prepare.isPending} snapshot={runtime.data} />
       ) : null}
       {builtin?.configured === false && !runtime.data?.configurationChanged ? (
         <p className="agent-notice" role="status">
