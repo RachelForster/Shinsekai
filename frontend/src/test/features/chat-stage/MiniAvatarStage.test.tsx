@@ -169,6 +169,15 @@ function mockJsonResponse(body: unknown, ok = true) {
 }
 
 describe("resolveMiniAvatarSpeaker", () => {
+  it("shows the lasting watching notice only when the bubble would be empty", () => {
+    const notice = "Nobody is watching";
+    const speaking = renderMiniStage({ dialogText: "Hello there", dialogVisible: true, watchingNotice: notice });
+    expect(screen.queryByText(notice)).toBeNull();
+    speaking.unmount();
+    renderMiniStage({ dialogText: "", dialogVisible: false, watchingNotice: notice });
+    expect(screen.getByText(notice)).toBeInTheDocument();
+  });
+
   it("selects only the current speaker sprite and preserves the previous speaker across user turns", () => {
     expect(
       resolveMiniAvatarSpeaker({
