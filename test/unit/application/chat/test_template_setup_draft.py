@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from application.chat.history import session_store
 from application.chat.history.session_store import (
     load_template_session,
     load_template_setup_draft,
@@ -102,6 +103,25 @@ def test_launching_becomes_the_latest_setup(state):
 
     shown = _load_template_setup_payload(state)
     assert (shown["background"], shown["memoryMode"]) == ("beach", "isolated")
+
+
+def test_a_launch_records_both_places_in_a_single_write(state, monkeypatch):
+    _save_template_setup_draft_payload(state, _options(background="park"))
+    written = []
+    write = session_store._write_ui_state
+
+    def record(path, ui_state):
+        written.append(ui_state)
+        write(path, ui_state)
+
+    monkeypatch.setattr(session_store, "_write_ui_state", record)
+    _save_template_session_payload(state, _options(background="beach"))
+
+    # A crash or an autosave between two writes would leave the two places apart.
+    assert [
+        (item.template_last_launch["background"], item.template_setup_draft["background"])
+        for item in written
+    ] == [("beach", "beach")]
 
 
 def test_launching_a_plugin_mode_does_not_replace_the_ordinary_setup(state):

@@ -67,6 +67,7 @@ export function useTemplateSetupAutosave(options: {
         historyPath: current?.historyPath ?? saved.historyPath,
       }));
     },
-    resetKey: "new-chat",
+    // Leaving for a plugin mode saves pending edits at once, before the plugin fills the page.
+    resetKey: state.behaviorId ? "plugin-mode" : "new-chat",
   });
 }

@@ -105,19 +105,30 @@ def load_template_setup_draft(template_dir_path: str) -> dict[str, Any] | None:
     return _valid_session_dict(ui_state.template_setup_draft)
 
 
-def _save_snapshot(template_dir_path: str, field: str, data: dict[str, Any]) -> None:
+def _save_snapshots(
+    template_dir_path: str, fields: tuple[str, ...], data: dict[str, Any]
+) -> None:
     path = ui_state_file(template_dir_path)
     with _WRITE_LOCK:
         current = _read_ui_state(path)
         updated = current.model_copy(
-            update={field: {"version": _SESSION_VERSION, **data}}
+            update={field: {"version": _SESSION_VERSION, **data} for field in fields}
         )
         _write_ui_state(path, updated)
 
 
-def save_template_session(template_dir_path: str, data: dict[str, Any]) -> None:
-    _save_snapshot(template_dir_path, "template_last_launch", data)
+def save_template_session(
+    template_dir_path: str, data: dict[str, Any], *, as_setup_draft: bool = False
+) -> None:
+    """Record a launch, in the same write also as the setup page's options if asked.
+
+    Two writes would let a crash or an autosave in between leave the two apart.
+    """
+    fields = ("template_last_launch",)
+    if as_setup_draft:
+        fields += ("template_setup_draft",)
+    _save_snapshots(template_dir_path, fields, data)
 
 
 def save_template_setup_draft(template_dir_path: str, data: dict[str, Any]) -> None:
-    _save_snapshot(template_dir_path, "template_setup_draft", data)
+    _save_snapshots(template_dir_path, ("template_setup_draft",), data)

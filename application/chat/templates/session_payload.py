@@ -216,15 +216,13 @@ def _save_template_session_payload(
     state: BridgeState, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Record a launch; an ordinary chat also becomes the setup page's latest options."""
-    from application.chat.history.session_store import (
-        save_template_session,
-        save_template_setup_draft,
-    )
+    from application.chat.history.session_store import save_template_session
 
-    data = _template_session_record(state, payload)
-    save_template_session(state.template_dir_path, data)
-    if not str(payload.get("behaviorId") or "").strip():
-        save_template_setup_draft(state.template_dir_path, data)
+    save_template_session(
+        state.template_dir_path,
+        _template_session_record(state, payload),
+        as_setup_draft=not str(payload.get("behaviorId") or "").strip(),
+    )
     loaded = _load_template_session_payload(state)
     if loaded is None:
         raise RuntimeError("template session was saved but not found")

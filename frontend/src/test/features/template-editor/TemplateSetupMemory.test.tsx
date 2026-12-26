@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   getTemplateSession: vi.fn(),
   launchChat: vi.fn(),
   listBackgrounds: vi.fn(),
+  listPluginSessionBehaviors: vi.fn(),
   saveTemplateSession: vi.fn(),
   saveTemplateSetupDraft: vi.fn(),
 }));
@@ -46,6 +47,12 @@ vi.mock("../../../entities/config/repository", () => ({
   saveSystemConfig: vi.fn(),
 }));
 vi.mock("../../../entities/effect/repository", () => ({ effectsQueryKey: ["effects"], listEffects: async () => [] }));
+vi.mock("../../../entities/plugin/repository", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../entities/plugin/repository")>()),
+  listPluginPageSections: async () => [],
+  listPluginSessionBehaviors: () => mocks.listPluginSessionBehaviors(),
+  listPluginSlotContributions: async () => [],
+}));
 vi.mock("../../../entities/template/repository", () => ({
   dialogFormatsQueryKey: ["templates", "dialog-formats"],
   generateTemplate: (input: unknown) => mocks.generateTemplate(input),
@@ -163,6 +170,7 @@ describe("the new-chat page remembers its latest settings", () => {
     });
     mocks.saveTemplateSession.mockImplementation(async (session) => session);
     mocks.listBackgrounds.mockResolvedValue([{ name: "Room" }, { name: "Park" }]);
+    mocks.listPluginSessionBehaviors.mockResolvedValue([]);
     mocks.generateTemplate.mockImplementation(async (input) => ({
       id: "",
       name: input.name,
@@ -261,6 +269,107 @@ describe("the new-chat page remembers its latest settings", () => {
     await pause(1500);
 
     expect(mocks.saveTemplateSetupDraft).not.toHaveBeenCalled();
+  });
+
+  describe("next to a plugin mode that fills the page with its own settings", () => {
+    const MODE = "Plugin gameplay mode";
+    const ORDINARY = "Default chat mode";
+
+    beforeEach(() => {
+      mocks.listPluginSessionBehaviors.mockResolvedValue([
+        {
+          behaviorId: "werewolf",
+          defaultConfig: {},
+          description: "",
+          name: "Werewolf Game",
+          pluginId: "demo.werewolf",
+          setup: { defaults: { background: "Room", baseScenario: "Night falls", memoryMode: "isolated" } },
+        },
+      ]);
+    });
+
+    it("saves edits made just before the switch and brings them back afterwards", async () => {
+      openPage();
+      await pageReady();
+      chooseBackground("Park");
+      await choose(MEMORY, "Inherit read-only");
+      await choose(MODE, "Werewolf Game");
+      await pause(1500);
+
+      expect(stored).toMatchObject({ background: "Park", memoryMode: "inherit_readonly", scenario: "Saved scene" });
+      expect(screen.getByLabelText("Background")).toHaveValue("Room");
+      expect(screen.getByRole("combobox", { name: MEMORY })).toHaveTextContent("Isolated");
+
+      await choose(MODE, ORDINARY);
+      expect(screen.getByLabelText("Background")).toHaveValue("Park");
+      expect(screen.getByRole("combobox", { name: MEMORY })).toHaveTextContent("Inherit read-only");
+      await pause(1500);
+      expect(stored).toMatchObject({ background: "Park", memoryMode: "inherit_readonly", scenario: "Saved scene" });
+
+      await choose(MEMORY, "Shared across saves");
+      await pause(1500);
+      expect(stored).toMatchObject({
+        background: "Park",
+        memoryMode: "shared",
+        scenario: "Saved scene",
+        system: "rules for Park",
+      });
+      expect(stored).not.toHaveProperty("systemStale");
+    });
+
+    it("shows the recorded settings when a page opened in the plugin mode goes back to ordinary", async () => {
+      openPage({ createOnly: true, initialBehaviorId: "werewolf" });
+      await pageReady();
+      expect(screen.getByRole("combobox", { name: MEMORY })).toHaveTextContent("Isolated");
+
+      await choose(MODE, ORDINARY);
+      await pause(1500);
+      expect(screen.getByRole("combobox", { name: MEMORY })).toHaveTextContent("Shared");
+      expect(stored).toEqual(lastChat);
+
+      chooseBackground("Park");
+      await pause(1500);
+      expect(stored).toMatchObject({ background: "Park", memoryMode: "shared", scenario: "Saved scene" });
+    });
+
+    it("does not let a prompt that was written for the plugin mode into the ordinary settings", async () => {
+      openPage();
+      await pageReady();
+      await choose(MODE, "Werewolf Game");
+      await pause(300);
+      let finish: (value: unknown) => void = () => undefined;
+      mocks.generateTemplate.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+      chooseBackground("Park");
+      await pause(300);
+      await choose(MODE, ORDINARY);
+      await act(async () => {
+        finish({ id: "", name: "Evening", scenario: "Night falls", system: "werewolf rules", outputFormat: "xml_v1" });
+      });
+      await pause(1500);
+      await choose(MEMORY, "Inherit read-only");
+      await pause(1500);
+
+      expect(stored).toMatchObject({ background: "Room", scenario: "Saved scene", system: "Saved rules" });
+    });
+
+    it("writes the prompt again when the switch interrupted it", async () => {
+      openPage();
+      await pageReady();
+      let finish: (value: unknown) => void = () => undefined;
+      mocks.generateTemplate.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+      chooseBackground("Park");
+      await pause(300);
+      await choose(MODE, "Werewolf Game");
+      await act(async () => {
+        finish({ id: "", name: "Evening", scenario: "Saved scene", system: "rules for Park", outputFormat: "xml_v1" });
+      });
+      await pause(1500);
+      await choose(MODE, ORDINARY);
+      await pause(1500);
+
+      expect(stored).toMatchObject({ background: "Park", scenario: "Saved scene", system: "rules for Park" });
+      expect(stored).not.toHaveProperty("systemStale");
+    });
   });
 
   it("passes the remembered memory mode to a new chat", async () => {
