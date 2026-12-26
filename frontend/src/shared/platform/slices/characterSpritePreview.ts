@@ -1,4 +1,4 @@
-import { numberedTags, tagContents } from "../../assets/assetText";
+import { numberedTags, removeTagRows, tagContents } from "../../assets/assetText";
 import { DEFAULT_SPRITE_GROUP, TAG_PREFIX_SPRITE } from "../../constants";
 import type { translateRuntimeMessage } from "../../i18n/runtimeLanguage";
 import { PlatformRequestError } from "../errors";
@@ -222,14 +222,9 @@ export function createCharacterSpritePreviewSlice(
       if (!character || !character.sprites[spriteIndex]) {
         throw new Error(tr("plat.preview.char.spriteNotFound"));
       }
+      const count = character.sprites.length;
+      character.emotion_tags = removeTagRows(character.emotion_tags, count, [spriteIndex], TAG_PREFIX_SPRITE);
       character.sprites = character.sprites.filter((_, index) => index !== spriteIndex);
-      const tags = character.emotion_tags
-        .split(/\r?\n/)
-        .filter(Boolean)
-        .filter((_, index) => index !== spriteIndex)
-        .map((line, index) => `${TAG_PREFIX_SPRITE} ${index + 1}：${line.split(/：|:/).slice(1).join("：")}`)
-        .join("\n");
-      character.emotion_tags = tags ? `${tags}\n` : "";
       return delay(character);
     },
     async saveEmotionTags(name, emotionTags) {
