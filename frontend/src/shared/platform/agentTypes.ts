@@ -1,3 +1,5 @@
+import type { Subscription } from "../../modules/subscription-usage";
+
 export type AgentTaskStatus =
   | "queued"
   | "running"
@@ -114,6 +116,11 @@ export interface AgentEventPage {
   events: AgentEvent[];
   nextSeq: number;
 }
+/**
+ * How much the assistant may do without asking: ``manual`` only reads, ``auto`` lets the fast model
+ * judge what is not clearly safe, ``full`` never asks.
+ */
+export type AgentApprovalLevel = "manual" | "auto" | "full";
 export interface AgentRuntimeSnapshot {
   preview?: boolean;
   status: "idle" | "preparing" | "ready" | "error" | "stopped";
@@ -123,6 +130,8 @@ export interface AgentRuntimeSnapshot {
   modelRef: string | null;
   configurationChanged: boolean;
   queuePaused: boolean;
+  /** Missing on an older host. */
+  approvalLevel?: AgentApprovalLevel;
   error: AgentError | null;
 }
 export interface AgentBackendDescriptor {
@@ -132,11 +141,24 @@ export interface AgentBackendDescriptor {
   unavailableReason: string;
   capabilities: Record<string, boolean>;
 }
+/** Plans and quotas of the command-line assistants on the computer that runs the bridge. */
+export interface AgentSubscriptions {
+  subscriptions: Subscription[];
+}
+
 export interface AgentPlatform {
   describeImage?: (imageBase64: string, prompt: string) => Promise<{ description: string }>;
   runtime: (signal?: AbortSignal) => Promise<AgentRuntimeSnapshot>;
   start: () => Promise<AgentRuntimeSnapshot>;
   resumeQueue: () => Promise<AgentRuntimeSnapshot>;
+  /** The host takes ``full`` only with ``confirmed``: the user accepted its warning. */
+  setApprovalLevel: (level: AgentApprovalLevel, confirmed?: boolean) => Promise<AgentRuntimeSnapshot>;
+  listSubscriptions: (signal?: AbortSignal) => Promise<AgentSubscriptions>;
+  /** Asks one program again, or all of them; the answer does not wait for it. */
+  refreshSubscriptions: (kind?: string) => Promise<AgentSubscriptions>;
+  /** Opens the program's own sign-in on the screen of the computer that runs the bridge. */
+  signInSubscription: (kind: string) => Promise<AgentSubscriptions>;
+  signOutSubscription: (kind: string) => Promise<AgentSubscriptions>;
   listBackends: () => Promise<{ backends: AgentBackendDescriptor[] }>;
   listSessions: (
     cursor?: string,

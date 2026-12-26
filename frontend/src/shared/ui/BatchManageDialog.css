@@ -1,0 +1,445 @@
+/* ── BatchManageDialog (reusable responsive table dialog) ── */
+
+.dialog.batch-manage-dialog {
+  display: flex;
+  width: min(860px, 100%);
+  max-height: min(760px, calc(100vh - 32px));
+  max-height: min(760px, calc(100dvh - 32px));
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.batch-manage-dialog .dialog__header,
+.batch-manage-dialog .dialog__footer {
+  flex: 0 0 auto;
+}
+
+.batch-manage-dialog__body {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow: hidden;
+}
+
+.batch-manage-dialog__description {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.batch-manage-dialog__notice {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--color-info-border);
+  border-radius: var(--radius-control);
+  color: var(--color-info);
+  background: var(--color-info-bg);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.batch-manage-toolbar {
+  display: flex;
+  min-width: 0;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.batch-manage-toolbar__search {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 12px;
+  border: 1px solid var(--m3-field-border, var(--color-border));
+  border-radius: var(--m3-shape-md, var(--radius-control));
+  background: var(--m3-field-bg, var(--color-bg-input));
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.batch-manage-toolbar__search:hover {
+  border-color: var(--color-border-hover);
+}
+
+.batch-manage-toolbar__search:focus-within {
+  border-color: var(--m3-primary, var(--color-accent-border-strong));
+  background: var(--m3-field-focus-bg, var(--color-bg-input));
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--m3-primary, var(--color-accent-primary)) 16%, transparent);
+}
+
+.batch-manage-toolbar__search-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  flex: 1 1 auto;
+  padding: 6px 0;
+  border: 0;
+  outline: 0;
+  color: var(--color-text-primary);
+  background: transparent;
+  font: inherit;
+  font-size: var(--text-base);
+  line-height: 1.35;
+}
+
+.batch-manage-toolbar__search-input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.batch-manage-toolbar__search-input:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.batch-manage-toolbar__search-icon {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.batch-manage-toolbar__clear-search {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--color-text-muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.batch-manage-toolbar__clear-search:hover:not(:disabled) {
+  color: var(--color-text-primary);
+  background: var(--color-surface-hover);
+}
+
+.batch-manage-checkbox {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  margin: 0 auto;
+  cursor: pointer;
+}
+
+.batch-manage-table-wrap {
+  min-height: 120px;
+  flex: 1 1 auto;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  overscroll-behavior: contain;
+}
+
+.batch-manage-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.batch-manage-table__col-check {
+  width: 48px;
+}
+
+.batch-manage-table th,
+.batch-manage-table td {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--color-border);
+  overflow: hidden;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.batch-manage-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  color: var(--color-text-muted);
+  background: var(--color-bg-sidebar);
+  font-size: var(--text-sm);
+  font-weight: 650;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.batch-manage-table th.batch-manage-table__head-check,
+.batch-manage-table td.batch-manage-table__cell--check {
+  padding: 4px 6px;
+  text-align: center;
+}
+
+.batch-manage-table__row {
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.batch-manage-table__row:last-child td {
+  border-bottom: 0;
+}
+
+.batch-manage-table__row:hover td {
+  background: var(--color-surface-hover);
+}
+
+.batch-manage-table__row[aria-selected="true"] td {
+  background: var(--color-accent-bg-hover);
+}
+
+.batch-manage-table__cell-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-base);
+  line-height: 1.35;
+}
+
+.batch-manage-table th.batch-manage-table__align-center,
+.batch-manage-table td.batch-manage-table__align-center {
+  text-align: center;
+}
+
+.batch-manage-table th.batch-manage-table__align-right,
+.batch-manage-table td.batch-manage-table__align-right {
+  text-align: right;
+}
+
+.batch-manage-table__align-center .batch-manage-table__cell-value {
+  display: flex;
+  justify-content: center;
+}
+
+.batch-manage-table__align-right .batch-manage-table__cell-value {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.batch-manage-dialog__footer {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.batch-manage-dialog__footer-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.batch-manage-dialog__selection-meta {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.batch-manage-dialog__clear-btn {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--m3-primary, var(--color-accent-primary));
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.batch-manage-dialog__clear-btn:hover:not(:disabled) {
+  background: var(--color-accent-bg);
+}
+
+.batch-manage-dialog__clear-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.batch-manage-dialog__footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* Shared cell helpers for consumers */
+.batch-manage-name {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.batch-manage-name__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.batch-manage-swatch {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 auto;
+  border: 1px solid var(--color-border-hover);
+  border-radius: 50%;
+}
+
+.batch-manage-badge {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  padding: 1px 6px;
+  border: 1px solid var(--color-info-border);
+  border-radius: var(--radius-control);
+  color: var(--color-info);
+  background: var(--color-info-bg);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.batch-manage-code {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.batch-manage-count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Mobile: real compact table with sticky header & 1 slim row per item ── */
+@media (max-width: 640px) {
+  .dialog-backdrop:has(.batch-manage-dialog) {
+    padding: var(--space-2);
+  }
+
+  .dialog.batch-manage-dialog {
+    width: 100%;
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+  }
+
+  .batch-manage-dialog .dialog__header,
+  .batch-manage-dialog .dialog__body,
+  .batch-manage-dialog .dialog__footer {
+    padding: var(--space-3);
+  }
+
+  .batch-manage-dialog__body {
+    gap: var(--space-2);
+  }
+
+  .batch-manage-toolbar__search {
+    min-height: 40px;
+  }
+
+  .batch-manage-toolbar__search-input {
+    min-height: 38px;
+    font-size: var(--text-base);
+  }
+
+  .batch-manage-table-wrap {
+    min-height: 0;
+  }
+
+  .batch-manage-table {
+    min-width: 340px;
+  }
+
+  .batch-manage-table__col-check {
+    width: 38px;
+  }
+
+  .batch-manage-table th {
+    padding: 8px 6px;
+    font-size: 11.5px;
+  }
+
+  .batch-manage-table td {
+    padding: 7px 6px;
+  }
+
+  .batch-manage-table th.batch-manage-table__head-check,
+  .batch-manage-table td.batch-manage-table__cell--check {
+    padding: 4px 2px;
+  }
+
+  .batch-manage-checkbox {
+    width: 32px;
+    height: 32px;
+  }
+
+  .batch-manage-table__cell-value {
+    font-size: 12.5px;
+    line-height: 1.3;
+  }
+
+  .batch-manage-code {
+    font-size: 11.5px;
+  }
+
+  .batch-manage-name {
+    gap: 5px;
+  }
+
+  .batch-manage-swatch {
+    width: 9px;
+    height: 9px;
+  }
+
+  .batch-manage-dialog__footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .batch-manage-dialog__footer-meta {
+    width: 100%;
+  }
+
+  .batch-manage-dialog__footer-actions {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .batch-manage-dialog__footer-actions > .button--ghost {
+    display: none;
+  }
+
+  .batch-manage-dialog__footer-actions .button {
+    width: 100%;
+    min-height: 40px;
+  }
+}

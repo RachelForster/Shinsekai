@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
 
+import { PermissionLevel } from "../../../entities/agent/ui/PermissionLevel";
 import { useI18n } from "../../../shared/i18n";
 import { isDesktopOnlyFeaturesHidden } from "../../../shared/platform/runtimeTarget";
 import {
@@ -13,7 +14,7 @@ import {
 } from "../../../shared/ui";
 import type { SystemSettingsPageContext } from "../systemSettingsContext";
 
-/** Folders the assistant and the role chat's read-only file tools may use without asking. */
+/** Where the assistant may work, and how much it may do without asking. */
 export function SystemAgentFoldersSection({ ctx, id }: PageSectionProps<SystemSettingsPageContext>) {
   const { t } = useI18n();
   const [pending, setPending] = useState("");
@@ -77,6 +78,8 @@ export function SystemAgentFoldersSection({ ctx, id }: PageSectionProps<SystemSe
           {t("agent.folders.add")}
         </Button>
       </div>
+      <h3 className="section__title agent-folders-settings__level">{t("agent.level.title")}</h3>
+      <PermissionLevel />
     </section>
   );
 }

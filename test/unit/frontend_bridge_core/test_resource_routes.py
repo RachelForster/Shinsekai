@@ -75,6 +75,7 @@ def test_character_route_contracts_remain_stable() -> None:
         ("POST", "/api/characters/emotion-tags"),
         ("POST", "/api/characters/model/import"),
         ("POST", "/api/characters/model/state"),
+        ("POST", "/api/characters/model/states/bootstrap"),
         ("POST", "/api/characters/model/states/delete"),
         ("POST", "/api/characters/model/states/import"),
         ("POST", "/api/characters/{name}/model/annotate"),
@@ -113,6 +114,25 @@ def test_character_route_contracts_remain_stable() -> None:
         ("PUT", "/api/characters"),
         ("DELETE", "/api/characters/{name}"),
     }
+
+
+def test_bootstrap_presets_route_executes_bootstrap_operation(monkeypatch):
+    from application.characters import CharacterOperation
+    from frontend_bridge_core.routes import character_routes
+
+    state = SimpleNamespace()
+    captured = []
+    monkeypatch.setattr(
+        character_routes,
+        "_execute_character_request",
+        lambda st, op, body: captured.append((st, op, body)) or {"ok": True},
+    )
+    body = {"name": "Alice", "avatar_type": "vrm", "model_path": "/models/alice.vrm"}
+    router = Router(list(CHARACTER_ROUTES))
+    request = _request(router, state, "POST", "/api/characters/model/states/bootstrap", body)
+    response = router.match(request.method, request.path).route.handler(request)
+    assert response.data == {"ok": True}
+    assert captured == [(state, CharacterOperation.BOOTSTRAP_MODEL_STATES, body)]
 
 
 def test_batch_presets_route_uses_character_task_and_copies_payload(monkeypatch):

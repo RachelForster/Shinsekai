@@ -351,6 +351,35 @@ describe("mobile dialog stage controls menu overflow", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
+  it("opens the assistant's work window and permission level from the phone's menu", async () => {
+    setWindowSize(390, 844);
+    const { container } = renderWithProviders(<ChatStagePage />);
+    const choose = async (name: string) => {
+      const rail = await waitFor(() => {
+        const found = container.querySelector<HTMLElement>(".input-layer__phone-bar .dialog-stage-controls__rail");
+        expect(found).not.toBeNull();
+        return found!;
+      });
+      fireEvent.click(within(rail).getByRole("button", { name: "More controls" }));
+      fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name }));
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    };
+
+    await choose("Assistant at work");
+    expect(await screen.findByRole("region", { name: "Assistant at work" })).toBeInTheDocument();
+    await choose("Assistant at work");
+    expect(screen.queryByRole("region", { name: "Assistant at work" })).not.toBeInTheDocument();
+
+    await choose("Permission level");
+    const page = screen.getByRole("dialog", { name: "Permission level" });
+    const levels = await within(page).findAllByRole("radio");
+    expect(levels).toHaveLength(3);
+    fireEvent.click(levels[1]);
+    await waitFor(() => expect(levels[1]).toBeChecked());
+    fireEvent.click(within(page).getByRole("button", { name: "Back" }));
+    expect(screen.queryByRole("dialog", { name: "Permission level" })).not.toBeInTheDocument();
+  });
+
   it("shows the six-icon bar under the input on a phone and restores full desktop controls when resized wide", async () => {
     setWindowSize(390, 844);
     const { container } = renderWithProviders(<ChatStagePage />);

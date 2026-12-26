@@ -30,6 +30,7 @@ from .profile_mutations import (
     save_character_profile,
     save_character_sprite_scale,
 )
+from .deletion_guard import deletion_guard, run_unless_persona_removed
 from .reset_self_persona import reset_self_persona
 from .sprite_assets import (
     auto_group_sprites,
@@ -63,6 +64,7 @@ _CatalogCharacterTarget = CatalogCharacterTarget
 class CharacterOperation(str, Enum):
     IMPORT_MODEL = "import-model"
     IMPORT_MODEL_STATES = "import-model-states"
+    BOOTSTRAP_MODEL_STATES = "bootstrap-model-states"
     DELETE_MODEL_STATES = "delete-model-states"
     SAVE_MODEL_STATE = "save-model-state"
     SAVE = "save"
@@ -70,6 +72,7 @@ class CharacterOperation(str, Enum):
     SAVE_SPRITE_SCALE = "save-sprite-scale"
     BIND_VOICE = "bind-voice"
     DELETE = "delete"
+    DELETION_GUARD = "deletion-guard"
     RESET_SELF_PERSONA = "reset-self-persona"
     UPLOAD_SPRITES = "upload-sprites"
     DELETE_SPRITE = "delete-sprite"
@@ -131,6 +134,7 @@ class CharacterUseCase:
 
     def execute(self, request: CharacterRequest) -> Any:
         from application.characters.model_assets import (
+            bootstrap_model_states,
             delete_model_states,
             import_model,
             import_model_states,
@@ -140,6 +144,7 @@ class CharacterUseCase:
         handlers = {
             CharacterOperation.IMPORT_MODEL: lambda body: import_model(self, body),
             CharacterOperation.IMPORT_MODEL_STATES: lambda body: import_model_states(self, body),
+            CharacterOperation.BOOTSTRAP_MODEL_STATES: lambda body: bootstrap_model_states(self, body),
             CharacterOperation.DELETE_MODEL_STATES: lambda body: delete_model_states(self, body),
             CharacterOperation.SAVE_MODEL_STATE: lambda body: save_model_state(self, body),
             CharacterOperation.SAVE: self._save,
@@ -147,6 +152,7 @@ class CharacterUseCase:
             CharacterOperation.SAVE_SPRITE_SCALE: lambda body: save_character_sprite_scale(self, body),
             CharacterOperation.BIND_VOICE: lambda body: bind_character_voice(self, body),
             CharacterOperation.DELETE: lambda body: delete_character_profile(self, body),
+            CharacterOperation.DELETION_GUARD: lambda body: deletion_guard(self, body),
             CharacterOperation.RESET_SELF_PERSONA: lambda body: reset_self_persona(self, body),
             CharacterOperation.UPLOAD_SPRITES: lambda body: upload_sprites(self, body),
             CharacterOperation.DELETE_SPRITE: lambda body: delete_sprite(self, body),
@@ -168,9 +174,9 @@ class CharacterUseCase:
             CharacterOperation.IMPORT_MODEL,
             CharacterOperation.IMPORT_MODEL_STATES,
         ):
-            return handlers[request.operation](request.payload)
+            return run_unless_persona_removed(handlers[request.operation], request.payload)
         with self._mutation_lock:
-            return handlers[request.operation](request.payload)
+            return run_unless_persona_removed(handlers[request.operation], request.payload)
 
     def _catalog_target(self) -> CatalogCharacterTarget | None:
         if self._characters is None:

@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { useInitialPlayer } from "./playerPreference";
 
 import type { DialogFormatOption, DialogOutputFormatId, TemplateSummary } from "../../../entities/template/repository";
 import { TRANSPARENT_BACKGROUND_NAME } from "../../../shared/constants";
@@ -37,6 +38,7 @@ export function useTemplateSessionState({
     backgrounds,
     backgroundsLoaded,
     backgroundsPending,
+    catalogsReady,
     characters,
     dialogFormats,
     dialogFormatsLoaded,
@@ -270,6 +272,20 @@ export function useTemplateSessionState({
     voiceLanguage,
   });
 
+  useInitialPlayer({
+    ready: sessionRestored && !templatesPending,
+    enabled:
+      !conversationId &&
+      sessionBehavior.setup.characterConstraints.allowPlayerCharacter &&
+      (createOnly || (!launchSession && !selected?.playerCharacter)),
+    characters,
+    player: playerCharacter,
+    selected: selectedCharacters,
+    setPlayer: setPlayerCharacter,
+    setSelected: setSelectedCharacters,
+    setSpeech: setReadPlayerSpeech,
+  });
+
   const updateDraft = (patch: Partial<TemplateSummary>) => {
     setDraft((current) => {
       const next = { ...current, ...patch };
@@ -348,6 +364,7 @@ export function useTemplateSessionState({
     baseScenario,
     behaviorConfig: sessionBehavior.behaviorConfig,
     behaviorId: sessionBehavior.behaviorId,
+    catalogsReady,
     characterByName,
     characterDialogError,
     characterDialogOpen,

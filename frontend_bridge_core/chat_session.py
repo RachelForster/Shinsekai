@@ -22,6 +22,7 @@ from application.chat.host.launch_history import (
     plan_chat_history_launch,
     read_history_behavior_id,
     resolve_chat_history_path,
+    resume_template_memory_mode,
     resume_template_outfit_preferences,
 )
 from application.chat.host.mobile_access import configure_mobile_access
@@ -59,6 +60,7 @@ from application.story.coordinator import (
     clear_story_session,
     release_unbound_story_session,
 )
+from application.usage.cast import session_cast_fields
 from frontend_bridge_core.effects import EffectConfigAdapter
 from frontend_bridge_core.i18n_helpers import bridge_error, bridge_tr
 from sdk.exception import AppError
@@ -427,6 +429,7 @@ def _launch_chat_locked(
         "allowPlayerDialogue": bool(body.get("allowPlayerDialogue", True)),
         "backgroundName": str(body.get("backgroundName") or ""),
         "characterName": first_character,
+        **session_cast_fields(state.config_manager, characters, player_character),
         "historyPath": history_path.as_posix(),
         "sessionId": "",
         "templateId": template_id,
@@ -669,6 +672,7 @@ def _resume_last_chat_locked(
         "readPlayerSpeech": bool(session.get("readPlayerSpeech", False)),
         "allowPlayerDialogue": bool(session.get("allowPlayerDialogue", True)),
         "characterName": first_character,
+        **session_cast_fields(state.config_manager, selected_characters, player_character),
         "historyPath": history_path.as_posix(),
         "sessionId": "",
         "templateId": template_id,
@@ -679,7 +683,7 @@ def _resume_last_chat_locked(
             or "ja"
         ),
         "workflowPath": str(session.get("workflowPath") or ""),
-        "memoryMode": str(session.get("memoryMode") or "").strip(),
+        "memoryMode": resume_template_memory_mode(session, history_path),
         **resume_template_outfit_preferences(session, history_path),
     }
     release_unbound_story_session(state, session_base["historyPath"])

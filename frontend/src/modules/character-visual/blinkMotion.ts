@@ -1,6 +1,12 @@
-import { blinkClosure } from "./state";
-
 export type BlinkCue = "reply-start" | "sentence-end" | "gaze-shift";
+
+/** Close over 100 ms, hold briefly, and reopen over 150 ms. */
+export function blinkClosure(elapsedMs: number): number {
+  if (elapsedMs < 0) return 0;
+  if (elapsedMs < 100) return elapsedMs / 100;
+  if (elapsedMs < 150) return 1;
+  return Math.max(0, 1 - (elapsedMs - 150) / 150);
+}
 
 /** A single scheduler merges contextual cues with spontaneous, occasionally varied blinks. */
 export class BlinkMotion {

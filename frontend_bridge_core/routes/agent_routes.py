@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from functools import wraps
 from http import HTTPStatus
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictStr, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr, ValidationError
 
 from application.agent.delegation.list_chat_tasks import current_chat_scope, list_chat_tasks
 from application.agent.delegation.replay_chat_task import chat_task_replay_ready, replay_chat_task
@@ -29,6 +30,13 @@ class _SubmitTask(BaseModel):
 class _CancelTask(BaseModel):
     model_config = ConfigDict(extra="forbid")
     reason: StrictStr = Field(default="", max_length=1000)
+
+
+class _ApprovalLevel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    level: Literal["manual", "auto", "full"]
+    confirmed: StrictBool = False
+    """The user accepted the warning; required for ``full``."""
 
 
 def _invalid(message="Invalid Agent request"):
@@ -100,6 +108,13 @@ def _resume(request, runtime):
     if request.body:
         raise _invalid()
     runtime.resume_queue()
+    return JsonResponse(runtime.snapshot())
+
+
+@_endpoint
+def _approval_level(request, runtime):
+    body = _ApprovalLevel.model_validate(request.body)
+    runtime.set_approval_level(body.level, confirmed=body.confirmed)
     return JsonResponse(runtime.snapshot())
 
 
@@ -290,6 +305,7 @@ AGENT_ROUTES = tuple(
         (("POST",), "/runtime/start", _start, "start"),
         (("POST",), "/runtime/stop", _stop, "stop"),
         (("POST",), "/queue/resume", _resume, "resume"),
+        (("POST",), "/approval-level", _approval_level, "approval_level"),
         (("GET",), "/backends", _backends, "backends"),
         (("GET", "POST"), "/sessions", _sessions, "sessions"),
         (("POST",), "/sessions/{sessionId}/tasks", _submit, "submit"),

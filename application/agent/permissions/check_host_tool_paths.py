@@ -46,8 +46,11 @@ from core.agent.permissions.file_identity import canonical_path, links_leave_sco
 from core.agent.permissions.host_tool_paths import named_paths, pin_paths
 from core.agent.permissions.permission_policy import PermissionRequest, decide_permission
 from core.agent.permissions.plugin_tool_paths import pin_plugin_paths, plugin_tool_paths
+from core.agent.secret_files import REFUSED as REFUSED_SECRET
+from core.agent.secret_files import is_secret_path
 from core.agent.permissions.host_tool_effects import invoked_plugin_tool
 from sdk.agent import AgentHostToolCall, AgentTask
+from application.agent.apply_approval_level import ApprovalStep, StepApprovals
 from application.agent.permissions.resolve_task_scope import AgentTaskScope
 
 UNRESOLVED = "The path could not be resolved safely"
@@ -100,6 +103,7 @@ class AgentHostToolPaths(AgentTaskScope):
     """Folder check of app operations for ``AgentService``'s host tool gate."""
 
     app_folders: AgentAppFolders | None = None
+    approvals: StepApprovals
 
     def _local_paths(
         self, task: AgentTask, call: AgentHostToolCall
@@ -167,6 +171,8 @@ class AgentHostToolPaths(AgentTaskScope):
                     return MISSING, None
             elif path.lists_folder and not os.path.isdir(target):
                 target = os.path.dirname(target)
+            elif is_secret_path(target) and not os.path.isdir(target):
+                return REFUSED_SECRET, None
             targets.append(target)
             owned = [root for root in map(canonical_path, path.owned) if root]
             if not within_any(target, owned):
@@ -184,14 +190,13 @@ class AgentHostToolPaths(AgentTaskScope):
             links = False
             if path.reads_folder and os.path.isdir(target):
                 links = links_leave_scope(target, scope)
-            decision = decide_permission(
-                scope, PermissionRequest("read", target, True, links_leave_scope=links)
-            )
+            request = PermissionRequest("read", target, True, links_leave_scope=links)
+            decision = decide_permission(scope, request)
             if decision.verdict == "deny":
                 return UNRESOLVED, None
             if decision.verdict == "confirm" and target not in granted | set(outside):
                 outside.append(target)
-        if outside:
+        if outside and not self.approvals.covers(ApprovalStep(reads=True)):
             operation = call.arguments.get("operation")
             listed = "\n".join(outside)
             if not self._confirm_with_user(
@@ -205,7 +210,8 @@ class AgentHostToolPaths(AgentTaskScope):
                 f"Allow the agent to read outside its authorized folders?\n{listed}",
             ):
                 return REFUSED, None
-        return None, HostPathConsent(revision, pin(targets), tuple(outside))
+            return None, HostPathConsent(revision, pin(targets), tuple(outside))
+        return None, HostPathConsent(revision, pin(targets))
 
     def _consent_current(self, consent: HostPathConsent | None) -> bool:
         """No folder was removed since the decision; in ``_cv`` and a transaction."""
