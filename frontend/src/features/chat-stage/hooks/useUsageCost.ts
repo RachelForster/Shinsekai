@@ -11,6 +11,7 @@ import type {
 import { DEFAULT_DISPLAY_CURRENCY, startOfToday } from "../components/usageCostFormat";
 
 export type UsageRange = "session" | "today" | "all";
+export const USAGE_RANGES: UsageRange[] = ["session", "today", "all"];
 
 /** When this window loaded: the start of "this session". */
 const SESSION_STARTED_AT = (globalThis.performance?.timeOrigin || Date.now()) / 1000;
@@ -37,6 +38,7 @@ export function useUsageCost(initialRange: UsageRange = "session", currentChat =
   const [cast, setCast] = useState("");
   const [casts, setCasts] = useState<NonNullable<UsageSummary["casts"]>>([]);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [priceSaveFailed, setPriceSaveFailed] = useState(false);
   const balanceVersion = useRef(0);
   const [summary, setSummary] = useState<UsageSummary | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -117,12 +119,17 @@ export function useUsageCost(initialRange: UsageRange = "session", currentChat =
   const savePrice = useCallback(
     async (target: UsagePriceTarget, price: UsageUserPrice | null) => {
       setSaving(true);
+      setPriceSaveFailed(false);
       try {
         await getPlatform().usage.setPrice(target, price);
         await load();
+      } catch {
+        setPriceSaveFailed(true);
+        return false;
       } finally {
         setSaving(false);
       }
+      return true;
     },
     [load],
   );
@@ -164,6 +171,7 @@ export function useUsageCost(initialRange: UsageRange = "session", currentChat =
     loadBalances,
     loadFailed,
     prefilled,
+    priceSaveFailed,
     pricesRefreshing,
     pricesUnreachable,
     range,

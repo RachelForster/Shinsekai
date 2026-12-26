@@ -1,6 +1,7 @@
 import { lazy, Suspense, useId, useState } from "react";
 import { ArrowLeft, BookOpen, Gamepad2, MessageCircle, ScrollText } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
+import { useIsPhoneViewport } from "../../shared/hooks/useIsPhoneViewport";
 import { useI18n } from "../../shared/i18n";
 import { Button } from "../../shared/ui/Button";
 import { Dialog } from "../../shared/ui/Dialog";
@@ -9,6 +10,7 @@ import { SegmentedRadio } from "../../shared/ui/SegmentedRadio";
 import { ConversationLibrary } from "./ConversationLibrary";
 import { ConversationTypeBadge } from "./ConversationTypeBadge";
 import { useOptionalSessionBehaviors } from "./useOptionalSessionBehaviors";
+import { useSetupLayout } from "./useSetupLayout";
 import { resolveConversationTitle } from "../../entities/chat/conversationTitle";
 import { useChatInitialization } from "../chat-startup/useChatInitialization";
 import { ChatInitializationDialog } from "../chat-startup/ChatInitializationDialog";
@@ -42,10 +44,15 @@ const NovelSettings = lazy(() =>
   })),
 );
 
+const MobileSetup = lazy(() =>
+  import("./MobileChatSetup").then(({ MobileChatSetup }) => ({ default: MobileChatSetup })),
+);
+
 const BEHAVIOR_CHOICE_PREFIX = "behavior:";
 
 export function ChatWorkspacePage() {
   const { t } = useI18n();
+  const isPhone = useIsPhoneViewport();
   const [params, setParams] = useSearchParams();
   const pluginModesHeadingId = useId();
   const initialization = useChatInitialization();
@@ -69,13 +76,20 @@ export function ChatWorkspacePage() {
     activeKind === "normal" && behaviorParam
       ? sessionBehaviors.find((item) => item.behaviorId === behaviorParam)
       : undefined;
-  const isNormalEditor = configuring && activeKind === "normal";
+  const phoneSetup = useSetupLayout(configuring ? conversationId || "new" : "") === "phone";
+  const isNormalEditor = configuring && activeKind === "normal" && (isPhone || !phoneSetup);
+  const workspaceClass = [
+    "chat-workspace",
+    isNormalEditor && "chat-workspace--normal-editor",
+    configuring && !phoneSetup && "chat-workspace--wide-setup",
+  ];
   const [creating, setCreating] = useState(false);
   const [createChoice, setCreateChoice] = useState<string>("normal");
   const [draftTitle, setDraftTitle] = useState("");
   const [title, setTitle] = useState("");
   const [draftKey, setDraftKey] = useState(0);
-  const back = () => setParams({ tab: "recent" });
+  // On the phone the finished setup screen is replaced, so the back button does not reopen it.
+  const back = () => setParams({ tab: "recent" }, { replace: isPhone });
   const selectedCreateBehavior = createChoice.startsWith(BEHAVIOR_CHOICE_PREFIX)
     ? sessionBehaviors.find((item) => item.behaviorId === createChoice.slice(BEHAVIOR_CHOICE_PREFIX.length))
     : undefined;
@@ -83,8 +97,36 @@ export function ChatWorkspacePage() {
     ? selectedCreateBehavior.description || t("launch.sessionBehaviorHint")
     : t(`conversation.${(createChoice as "normal" | "story" | "novel") || "normal"}Hint`);
   return (
-    <div className={`chat-workspace${isNormalEditor ? " chat-workspace--normal-editor" : ""}`}>
-      {configuring ? (
+    <div className={workspaceClass.filter(Boolean).join(" ")}>
+      {configuring && phoneSetup ? (
+        <>
+          {/* The phone's title bar has the way back; a window made wider has no such bar. */}
+          {isPhone ? null : (
+            <header className="conversation-setup__header">
+              <Button variant="ghost" icon={<ArrowLeft aria-hidden className="button__icon" />} onClick={back}>
+                {t("conversation.workspace")}
+              </Button>
+              <h1 className="conversation-setup__title">
+                {t(conversationId ? "conversation.settings" : "conversation.new")}
+              </h1>
+            </header>
+          )}
+          <Suspense fallback={<p role="status">{t("common.loading")}</p>}>
+            <MobileSetup
+              activeKind={activeKind}
+              behaviorParam={behaviorParam}
+              conversationId={conversationId}
+              draftKey={draftKey}
+              initialization={initialization}
+              onLeave={back}
+              onOpenChat={mobileAccess.openChat}
+              onTitleChange={setTitle}
+              sessionBehaviors={sessionBehaviors}
+              title={title}
+            />
+          </Suspense>
+        </>
+      ) : configuring ? (
         <>
           <header className="conversation-setup__header">
             <Button variant="ghost" icon={<ArrowLeft aria-hidden className="button__icon" />} onClick={back}>
@@ -97,7 +139,7 @@ export function ChatWorkspacePage() {
             />
             {conversationId ? (
               <h1 className="conversation-setup__title">{t("conversation.settings")}</h1>
-            ) : (
+            ) : isPhone && activeKind === "novel" ? null : ( // The novel's last step asks for the name itself.
               <label className="conversation-setup__name conversation-setup__name--header">
                 <span className="conversation-setup__name-label">{t("conversation.optionalTitle")}</span>
                 <TextInput
@@ -140,10 +182,11 @@ export function ChatWorkspacePage() {
             ) : activeKind === "novel" ? (
               <NovelMode
                 key={draftKey}
-                conversationTitle={title}
                 initializationService={initialization}
                 onLaunchStarted={back}
                 onLaunched={mobileAccess.openChat}
+                onTitleChange={setTitle}
+                title={title}
               />
             ) : (
               <StoryMode key={draftKey} conversationTitle={title} />
@@ -153,6 +196,13 @@ export function ChatWorkspacePage() {
       ) : (
         <ConversationLibrary
           onCreate={() => {
+            if (isPhone) {
+              // The phone has no dialog here: kind, cast and name are the three steps of one screen.
+              setTitle("");
+              setDraftKey((key) => key + 1);
+              setParams({ tab: "new" });
+              return;
+            }
             setDraftTitle("");
             setCreateChoice("normal");
             setCreating(true);

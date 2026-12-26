@@ -22,6 +22,9 @@
   display: flex;
   align-items: center;
 }
+.conversation-library__quick {
+  margin-bottom: var(--space-5);
+}
 .conversation-library__list {
   display: grid;
   gap: var(--space-3);
@@ -65,8 +68,7 @@
 }
 .conversation-library__empty img {
   width: min(240px, 100%);
-  height: auto;
-  border-radius: 32px;
+  aspect-ratio: 1;
 }
 .conversation-library__empty h2 {
   margin: 0;
@@ -116,13 +118,4 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-@media (max-width: 760px) {
-  .conversation-card {
-    grid-template-columns: 56px minmax(0, 1fr);
-  }
-  .conversation-card__actions {
-    grid-column: 1 / -1;
-    justify-content: flex-start;
-  }
 }

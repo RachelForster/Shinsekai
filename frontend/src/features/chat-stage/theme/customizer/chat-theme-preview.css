@@ -192,7 +192,7 @@
 }
 
 .chat-theme-preview__inspect-ring,
-.chat-theme-preview__part[data-inspect-ring="true"] > :is(.input-layer, .top-stage-tools),
+.chat-theme-preview__part[data-inspect-ring="true"] > :is(.input-layer, .top-stage-tools, .phone-stage-top-bar),
 .chat-theme-preview__part[data-inspect-send="true"] :is(.input-layer__send, .input-layer__quick-submit),
 .chat-theme-customizer__preview-stage[data-preview-inspect-section="dialog"] .dialog-layer,
 .chat-theme-customizer__preview-stage[data-preview-inspect-section="name"] .dialog-layer__name,

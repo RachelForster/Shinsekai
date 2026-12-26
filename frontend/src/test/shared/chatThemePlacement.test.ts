@@ -70,5 +70,15 @@ describe("chat theme dock, motion and tiers", () => {
     expect(style["--chat-panel-control-radius"]).toBe("3px");
     expect(style["--chat-panel-header-background"]).toBe("#e2687a");
     expect(style["--chat-panel-box-shadow"]).toBeUndefined();
+    expect(style["--chat-panel-default-color"]).toBeUndefined();
+  });
+
+  it("names a text colour for a panel that sets none, without passing it off as the theme's own", () => {
+    const { style } = resolveChatTheme(manifest({ panel: { background: "#f4f4f4" } }), assetUrl) as {
+      style: Record<string, string>;
+    };
+    // The export window takes the dialogue's colour when the theme has no panel colour.
+    expect(style["--chat-panel-color"]).toBeUndefined();
+    expect(style["--chat-panel-default-color"]).toBe("#f7f1f0");
   });
 });

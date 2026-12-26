@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { useId, useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Bot, Square, X } from "lucide-react";
 
@@ -8,18 +8,17 @@ import { TaskError } from "../../../entities/agent/ui/TaskError";
 import { WorkLog } from "../../../entities/agent/ui/WorkLog";
 import { WorkPlan } from "../../../entities/agent/ui/WorkPlan";
 import type { AgentRuntimeControls } from "../../../entities/agent/useAgentRuntime";
+import { useDismissOnBack } from "../../../shared/hooks/useDismissOnBack";
 import { useI18n, type MessageKey } from "../../../shared/i18n";
 import { formatPlatformError } from "../../../shared/platform/errors";
 import { Button } from "../../../shared/ui";
 import type { ChatTaskCard } from "../task-cards/useChatTaskCards";
 import { useFloatingPanelDrag } from "../hooks/useFloatingPanelDrag";
+import { useFollowScroll } from "../hooks/useFollowScroll";
 import { AgentQuestionNote } from "./AgentQuestion";
 import { AgentRuntimeNotices } from "./AgentRuntimeNotices";
 import { AssistantQuotas } from "./AssistantQuotas";
 import "./AgentWorkWindow.css";
-
-/** Scrolled up by more than this, the reader is looking at something and the log stays put. */
-const FOLLOW_DISTANCE = 60;
 
 function WorkingTask({
   card,
@@ -31,8 +30,6 @@ function WorkingTask({
   onChanged: () => void;
 }) {
   const { t } = useI18n();
-  const scroll = useRef<HTMLDivElement>(null);
-  const follow = useRef(true);
   const { head, transcript } = card;
   const terminal = isTerminal(head.status);
   const asks = !terminal && !!transcript?.input;
@@ -40,9 +37,7 @@ function WorkingTask({
     mutationFn: () => agentApi().cancelTask(head.taskId),
     onSettled: onChanged,
   });
-  useEffect(() => {
-    if (follow.current && scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
-  }, [transcript?.nextSeq, asks]);
+  const follow = useFollowScroll(`${transcript?.nextSeq} ${asks}`);
   const error = stop.error;
   return (
     <>
@@ -66,15 +61,8 @@ function WorkingTask({
           <WorkPlan plan={transcript.plan} status={head.status} />
         </div>
       ) : null}
-      <div
-        className="agent-work__log"
-        onScroll={({ currentTarget: log }) => {
-          follow.current = log.scrollHeight - log.scrollTop - log.clientHeight < FOLLOW_DISTANCE;
-        }}
-        ref={scroll}
-        tabIndex={0}
-      >
-        {transcript?.timeline.length ? (
+      <div className="agent-work__log" tabIndex={0} {...follow}>
+        {transcript && (transcript.timeline.length || head.status === "running") ? (
           <WorkLog status={head.status} transcript={transcript} />
         ) : (
           <p className="agent-work__empty">{t("agent.work.waiting")}</p>
@@ -120,6 +108,7 @@ export function AgentWorkWindow({
   const id = useId();
   const panel = useRef<HTMLElement>(null);
   const drag = useFloatingPanelDrag(panel, draggable);
+  useDismissOnBack(true, onClose);
   const { loadError, snapshot } = runtime;
   return (
     <section

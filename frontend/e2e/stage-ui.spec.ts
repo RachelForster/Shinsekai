@@ -313,13 +313,14 @@ test.describe("chat stage UI", () => {
     await expect(row).toBeVisible();
     const textarea = row.locator("textarea");
     const send = row.locator(".input-layer__quick-submit");
-    const plus = row.locator(".input-layer__extra-toggle");
+    const more = row.locator(".phone-stage-controls__button[aria-haspopup=dialog]");
     const middle = async (locator: Locator) => {
       const box = await locator.boundingBox();
       return box ? box.y + box.height / 2 : Number.NaN;
     };
     expect(Math.abs((await middle(send)) - (await middle(textarea)))).toBeLessThan(12);
-    expect(Math.abs((await middle(plus)) - (await middle(textarea)))).toBeLessThan(12);
+    // The icons are a row of their own under the text.
+    expect((await middle(more)) - (await middle(textarea))).toBeGreaterThan(24);
 
     const heightOf = () => textarea.evaluate((node) => (node as HTMLElement).offsetHeight);
     const oneLine = await heightOf();
@@ -332,22 +333,28 @@ test.describe("chat stage UI", () => {
     expect(await heightOf()).toBeLessThanOrEqual(threeLines + 2);
     await textarea.fill("");
 
-    const panel = row.locator(".input-layer__panel");
-    await plus.click();
-    await expect(panel).toHaveAttribute("data-open", "true");
-    await expect(panel.locator(".input-layer__panel-button").first()).toBeVisible();
+    const drawer = stage.locator('.phone-stage-drawer[data-state="open"]');
+    await more.click();
+    await expect(drawer).toBeVisible();
+    await expect(drawer.locator(".phone-stage-drawer__tile").first()).toBeVisible();
     await pause(page, 1500);
-    await plus.click();
-    await expect(panel).toHaveAttribute("data-open", "false");
+    await more.click();
+    await expect(drawer).toHaveCount(0);
   });
 
   test("on a phone, toolbar panels open as a page with a back button", async ({ page }) => {
     await glideSize(page, DESKTOP, PHONE);
     const stage = stageOf(page);
     const pageView = stage.locator(".mobile-stage-page");
+    const drawer = stage.locator('.phone-stage-drawer[data-state="open"]');
+    const more = stage.locator(".phone-stage-controls__button[aria-haspopup=dialog]");
 
-    await stage.locator(".dialog-stage-controls__rail button:has(svg.lucide-settings)").first().click();
+    await more.click();
+    await expect(drawer).toBeVisible();
+    await pause(page, 1500);
+    await drawer.locator('[data-tile-id="chat-settings"]').click();
     await expect(pageView).toBeVisible();
+    await expect(drawer).toHaveCount(0);
     const covers = await pageView.evaluate((node) => {
       const host = node.closest(".chat-theme-customizer__preview-stage") as HTMLElement;
       const page = node.getBoundingClientRect();
@@ -364,16 +371,6 @@ test.describe("chat stage UI", () => {
     await pause(page, 1500);
     await pageView.locator(".mobile-stage-page__back").click();
     await expect(pageView).toHaveCount(0);
-
-    const menu = stage.locator(".dialog-stage-controls__button--menu");
-    if ((await menu.count()) > 0) {
-      await menu.click();
-      await expect(pageView).toBeVisible();
-      await expect(pageView.locator(".dialog-stage-controls__overflow-item").first()).toBeVisible();
-      await pause(page, 1500);
-      await pageView.locator(".mobile-stage-page__back").click();
-      await expect(pageView).toHaveCount(0);
-    }
   });
 
   test("the editor edits position, entrance and per-size overrides", async ({ page }) => {

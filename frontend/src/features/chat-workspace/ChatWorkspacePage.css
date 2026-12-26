@@ -64,6 +64,56 @@
     margin-left: 0;
   }
 }
+/* A setup opened in a wide window keeps its own screens when the window is narrowed to a phone's width. */
+@media (max-width: 760px) {
+  .app-shell .chat-workspace--normal-editor .template-page__footer {
+    /* No tab bar stands below this screen. */
+    bottom: 0;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+  .app-shell .chat-workspace--normal-editor .template-page .button,
+  .app-shell .chat-workspace--wide-setup :is(.button, .novel-wizard__doc-select) {
+    min-height: 44px;
+  }
+
+  /* The phone's title bar has the way back, so of this page's own header only a new chat's name stays. */
+  .app-shell .chat-workspace--wide-setup .conversation-setup__header:has(> .conversation-setup__name--header) {
+    display: block;
+    margin-bottom: var(--mobile-section-gap);
+  }
+  .app-shell .chat-workspace--wide-setup .conversation-setup__header > :not(.conversation-setup__name--header) {
+    display: none;
+  }
+  .app-shell .chat-workspace--wide-setup .conversation-setup__name--header {
+    display: grid;
+    max-width: none;
+    gap: 8px;
+  }
+  .app-shell .chat-workspace--wide-setup .conversation-setup__name-label {
+    font-size: 14px;
+  }
+  .app-shell .chat-workspace--wide-setup .conversation-setup__name--header .input {
+    min-height: 48px;
+    background: var(--m3-card-bg);
+  }
+
+  /* Its title and description are hidden on a phone, which leaves an empty card. */
+  .app-shell .chat-workspace--wide-setup .story-generator-page > .page__header {
+    display: none;
+  }
+
+  .app-shell
+    .chat-workspace--wide-setup
+    :is(.template-summary-pill, .template-status-pill, .template-summary-chip__badge, .story-generator-stages small) {
+    font-size: 12px;
+  }
+  .app-shell .chat-workspace--wide-setup .field-row__tooltip-trigger {
+    display: inline-grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+  }
+}
 .conversation-create-dialog {
   width: min(560px, calc(100vw - 32px));
 }

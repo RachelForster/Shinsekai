@@ -1,0 +1,74 @@
+/* The phone stage's row of plain icons under the input, on the composer's plate (styles/phone-stage.css). */
+.chat-stage .phone-stage-controls {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  pointer-events: auto;
+}
+
+/* Evenly spaced, each one a full-size touch target. */
+.chat-stage .phone-stage-controls__row {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+
+.chat-stage .phone-stage-controls__button {
+  display: inline-flex;
+  min-width: 0;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  color: color-mix(in oklch, var(--phone-stage-card-text) 84%, transparent);
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.chat-stage .phone-stage-controls__button > svg {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+
+.chat-stage .phone-stage-controls__button:active:not(:disabled) {
+  background: color-mix(in oklch, var(--phone-stage-card-text) 10%, transparent);
+}
+
+.chat-stage .phone-stage-controls__button:focus-visible {
+  outline: 2px solid var(--phone-stage-accent);
+  outline-offset: -2px;
+}
+
+.chat-stage .phone-stage-controls__button:disabled {
+  cursor: default;
+  opacity: 0.46;
+}
+
+/* Switched on, or its drawer is open: the icon in the accent, readable on a light plate and on a dark one. */
+.chat-stage .phone-stage-controls__button:is([data-active="true"], [aria-expanded="true"]) {
+  color: var(--phone-stage-accent-text);
+}
+
+.chat-stage .phone-stage-controls__button[data-active="true"] {
+  background: color-mix(in oklch, var(--phone-stage-accent) 16%, transparent);
+}
+
+/* The row's own place, for a stage without a composer to stand on (a novel, an error notice). */
+.chat-stage .phone-stage-controls-layer {
+  position: absolute;
+  bottom: var(--stage-dock-floor);
+  left: 50%;
+  width: var(--phone-dock-width);
+  transform: translateX(-50%);
+}
+
+/* As high as the dialogue above reserves for it (--mobile-stage-input-height); empty while the row is in the composer. */
+.chat-stage .phone-stage-controls-layer:has(> .phone-stage-controls) {
+  box-sizing: border-box;
+  min-height: var(--mobile-stage-input-height);
+  padding: 8px;
+}

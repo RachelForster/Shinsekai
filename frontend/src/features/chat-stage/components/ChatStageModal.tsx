@@ -1,6 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { X } from "lucide-react";
 
+import { useDismissOnBack } from "../../../shared/hooks/useDismissOnBack";
 import { IconButton } from "../../../shared/ui";
 import { bringFloatingPanelToFront, useFloatingPanelDrag } from "../hooks/useFloatingPanelDrag";
 
@@ -61,6 +62,7 @@ export function ChatStageModal({
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const dialogRef = useRef<HTMLElement | null>(null);
   const drag = useFloatingPanelDrag(dialogRef, floating && open);
+  useDismissOnBack(open, onClose);
 
   useEffect(() => {
     if (!open) {

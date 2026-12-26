@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChatWorkspacePage } from "../../../features/chat-workspace/ChatWorkspacePage";
 import { I18nProvider } from "../../../shared/i18n";
 import { resolveConversationTitle } from "../../../entities/chat/conversationTitle";
 import { ToastProvider } from "../../../shared/ui";
+import { stubViewport } from "./viewport";
 
 const pluginMocks = vi.hoisted(() => ({
   listPluginSessionBehaviors: vi.fn(),
@@ -46,6 +47,14 @@ vi.mock("../../../features/template-editor/PluginSessionSetupHost", () => ({
   }) => (
     <div data-behavior-id={behavior.behaviorId} data-testid="plugin-setup-host">
       {conversationTitle || conversationId}
+    </div>
+  ),
+}));
+vi.mock("../../../features/chat-workspace/MobileChatSetup", () => ({
+  MobileChatSetup: ({ conversationId, title }: { conversationId?: string; title: string }) => (
+    <div data-testid="phone-setup">
+      {conversationId || title}
+      <input aria-label="Phone draft" />
     </div>
   ),
 }));
@@ -202,5 +211,71 @@ describe("chat workspace", () => {
     expect(customHost).toHaveAttribute("data-behavior-id", "werewolf");
     expect(customHost).toHaveTextContent("conv-ww");
     expect(screen.getByText("Werewolf Lobby")).toBeVisible();
+  });
+});
+
+describe("a chat setup while the window crosses the phone's width", () => {
+  beforeEach(() => {
+    pluginMocks.listPluginSessionBehaviors.mockResolvedValue([]);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps a new chat begun on the phone when the phone is turned, with a way back", async () => {
+    const viewport = stubViewport(true);
+    renderPage("/settings/templates?tab=new&mode=novel&step=2");
+    const draft = await screen.findByLabelText("Phone draft");
+    fireEvent.change(draft, { target: { value: "Mist Harbor" } });
+    expect(document.querySelector(".conversation-setup__header")).toBeNull();
+
+    viewport.turnTo("wide");
+    expect(screen.getByLabelText("Phone draft")).toBe(draft);
+    expect(draft).toHaveValue("Mist Harbor");
+    const header = document.querySelector(".conversation-setup__header") as HTMLElement;
+    expect(within(header).getByRole("heading", { name: "New chat" })).toBeVisible();
+
+    viewport.turnTo("phone");
+    expect(screen.getByLabelText("Phone draft")).toBe(draft);
+    expect(draft).toHaveValue("Mist Harbor");
+
+    viewport.turnTo("wide");
+    fireEvent.click(screen.getByRole("button", { name: "Chats" }));
+    expect(screen.queryByTestId("phone-setup")).toBeNull();
+    expect(screen.getByRole("button", { name: "New chat" })).toBeVisible();
+  });
+
+  it("keeps the edits to an existing chat both ways", async () => {
+    const viewport = stubViewport(true);
+    renderPage("/settings/templates?tab=new&mode=normal&conversation=conv-1");
+    const edits = await screen.findByLabelText("Phone draft");
+    fireEvent.change(edits, { target: { value: "Two leads" } });
+
+    viewport.turnTo("wide");
+    expect(screen.getByLabelText("Phone draft")).toBe(edits);
+    expect(edits).toHaveValue("Two leads");
+    expect(screen.getByTestId("phone-setup")).toHaveTextContent("conv-1");
+  });
+
+  it("keeps a chat begun in a wide window when the window is narrowed", async () => {
+    const viewport = stubViewport(false);
+    renderPage("/settings/templates?tab=new");
+    const draft = await screen.findByLabelText("Normal draft");
+    fireEvent.change(draft, { target: { value: "Evening walk" } });
+
+    viewport.turnTo("phone");
+    expect(screen.getByLabelText("Normal draft")).toBe(draft);
+    expect(draft).toHaveValue("Evening walk");
+    expect(screen.queryByTestId("phone-setup")).toBeNull();
+  });
+
+  it("chooses the screens again for the next setup", async () => {
+    const viewport = stubViewport(false);
+    renderPage("/settings/templates?tab=new");
+    await screen.findByLabelText("Normal draft");
+    viewport.turnTo("phone");
+    fireEvent.click(screen.getByRole("button", { name: "Chats" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit story" }));
+    expect(await screen.findByTestId("phone-setup")).toHaveTextContent("old-story");
   });
 });

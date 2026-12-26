@@ -21,7 +21,10 @@ export const stageLayers = defineBuiltinStageLayers(({ controller }) => {
           asrRunning={viewModel.asrRunning}
           attachments={viewModel.inputAttachments}
           autoHide={
-            !historyReplay.replaying && runtime.runtimeConfig.immersiveMode && runtime.runtimeConfig.autoHideInput
+            !stage.phoneLayoutActive &&
+            !historyReplay.replaying &&
+            runtime.runtimeConfig.immersiveMode &&
+            runtime.runtimeConfig.autoHideInput
           }
           batchEnabled={state.turnOptions.batchEnabled}
           disabled={Boolean(historyReplay.activeReplay) || viewModel.inputDisabled}
@@ -64,7 +67,7 @@ export const stageLayers = defineBuiltinStageLayers(({ controller }) => {
           <div
             className="chat-replay-layer"
             data-chat-stage-hitbox="true"
-            data-placement={runtime.dialogToolbarPlacement}
+            data-placement={stage.phoneLayoutActive ? undefined : runtime.dialogToolbarPlacement}
           >
             <ReplayControls
               onExit={historyReplay.exitReplay}

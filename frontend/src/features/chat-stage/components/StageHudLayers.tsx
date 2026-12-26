@@ -1,13 +1,15 @@
-import type { KeyboardEvent, MouseEvent } from "react";
-import { Check, Clock, Coins, Gauge, Heart, Shield, Sparkles, Star, Target, Zap, type LucideIcon } from "lucide-react";
+import { useRef, type KeyboardEvent, type MouseEvent } from "react";
+import { ArrowLeft, Check } from "lucide-react";
 
 import { startDesktopWindowAspectResize, type DesktopResizeCorner } from "../../../shared/desktop/desktopApi";
 import { useI18n } from "../../../shared/i18n";
 import { UsageCostPanel } from "./UsageCostPanel";
 import type { ChatOption, ChatStat, ChatToolConfirmation } from "../../../shared/platform/types";
-import { Button, ThemeFrame } from "../../../shared/ui";
+import { Button, IconButton, ThemeFrame } from "../../../shared/ui";
 import { classNames, layerClassName } from "../chatStageUtils";
+import { usePhoneStagePanel } from "../hooks/usePhoneStagePanel";
 import { chatOptionKey } from "../state/behaviorCommands";
+import { formatStatNumber, statIcon } from "./statDisplay";
 import { toolConfirmationLabel } from "./toolConfirmationLabel";
 import { measureWindowChromeHeight } from "./windowChromeHeight";
 
@@ -118,25 +120,6 @@ export function ToolConfirmationLayer({
   );
 }
 
-const statIcons: Record<ChatStat["icon"], LucideIcon> = {
-  clock: Clock,
-  coins: Coins,
-  gauge: Gauge,
-  heart: Heart,
-  shield: Shield,
-  sparkles: Sparkles,
-  star: Star,
-  target: Target,
-  zap: Zap,
-};
-
-function formatStatNumber(value: number) {
-  if (Number.isInteger(value)) {
-    return String(value);
-  }
-  return value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
-}
-
 export function StatLayer({ stats }: { stats: ChatStat[] }) {
   const { t } = useI18n();
   if (!stats.length) {
@@ -145,7 +128,7 @@ export function StatLayer({ stats }: { stats: ChatStat[] }) {
   return (
     <aside aria-label={t("chat.stats.label")} className="stat-layer" role="status">
       {stats.map((stat, index) => {
-        const Icon = statIcons[stat.icon] ?? Gauge;
+        const Icon = statIcon(stat);
         const hasRange = typeof stat.max === "number" && Number.isFinite(stat.max) && stat.max > 0;
         const progressValue = hasRange ? Math.min(Math.max(stat.value, 0), stat.max as number) : undefined;
         return (
@@ -175,12 +158,53 @@ function tokenUsageSegments(text: string) {
     .filter(Boolean);
 }
 
-export function TokenUsageLayer({ hidden, text, onClose }: { hidden: boolean; text?: string; onClose?: () => void }) {
+interface TokenUsageProps {
+  /** On a phone the panel covers the stage. */
+  coversStage?: boolean;
+  onClose?: () => void;
+  text?: string;
+}
+
+export function TokenUsageLayer({ hidden, ...props }: TokenUsageProps & { hidden: boolean }) {
+  return hidden ? null : <TokenUsagePanel {...props} />;
+}
+
+function TokenUsagePanel({ coversStage = false, onClose, text }: TokenUsageProps) {
   const { t } = useI18n();
-  if (hidden) {
-    return null;
-  }
+  const closeRef = useRef<HTMLButtonElement | null>(null);
+  usePhoneStagePanel(closeRef, coversStage, onClose);
   const segments = tokenUsageSegments(text ?? "");
+  if (coversStage) {
+    return (
+      <section
+        aria-label={t("chat.usage.title")}
+        className="token-usage-layer"
+        data-chat-stage-hitbox="true"
+        role="dialog"
+      >
+        <header className="mobile-stage-page__bar">
+          <IconButton
+            className="mobile-stage-page__back token-usage-layer__back"
+            label={t("common.back")}
+            onClick={onClose}
+            ref={closeRef}
+          >
+            <ArrowLeft aria-hidden />
+          </IconButton>
+          <strong className="mobile-stage-page__title">{t("chat.usage.title")}</strong>
+        </header>
+        <div className="mobile-stage-page__body">
+          {segments.length ? (
+            <p className="token-usage-layer__context">
+              <span>{t("chat.usage.context")}</span>
+              {segments.join(" · ")}
+            </p>
+          ) : null}
+          <UsageCostPanel currentChat initialRange="all" phoneLayout />
+        </div>
+      </section>
+    );
+  }
   return (
     <section className="token-usage-layer" data-chat-stage-hitbox="true" role="status">
       {text ? (
@@ -202,11 +226,17 @@ export function TokenUsageLayer({ hidden, text, onClose }: { hidden: boolean; te
         </>
       ) : null}
       {onClose ? (
-        <button aria-label={t("chat.usage.close")} className="token-usage-layer__close" onClick={onClose} type="button">
+        <button
+          aria-label={t("chat.usage.close")}
+          className="token-usage-layer__close"
+          onClick={onClose}
+          ref={closeRef}
+          type="button"
+        >
           ×
         </button>
       ) : null}
-      <UsageCostPanel currentChat initialRange="all" />
+      <UsageCostPanel currentChat initialRange="all" phoneLayout={false} />
     </section>
   );
 }

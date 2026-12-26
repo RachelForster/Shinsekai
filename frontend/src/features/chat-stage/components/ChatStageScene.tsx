@@ -139,6 +139,7 @@ export function ChatStageScene({ controller }: ChatStageSceneProps) {
       {!stage.miniAvatarActive ? <StatLayer stats={viewModel.stats} /> : null}
       {!stage.miniAvatarActive ? <StoryDebugPanel story={viewModel.story} /> : null}
       <TokenUsageLayer
+        coversStage={stage.phoneLayoutActive}
         hidden={!stage.tokenUsageVisible || stage.miniAvatarActive}
         onClose={() => modals.setTokenUsageOpen(false)}
         text={viewModel.tokenUsageText}

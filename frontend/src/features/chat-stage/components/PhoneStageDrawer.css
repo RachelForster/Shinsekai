@@ -1,0 +1,260 @@
+/*
+ * The drawer under the row of icons on a phone. While it is open the dock stands on it, as it stands on the
+ * replay bar: the composer and the dialogue are placed from --stage-dock-floor (styles/base.css). It has no
+ * ground of its own: the composer's plate runs on under it (--phone-dock-plate-floor, styles/phone-stage.css).
+ */
+.chat-stage[data-phone-layout="true"] {
+  --phone-stage-drawer-bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  --phone-stage-drawer-one-row: 116px;
+  --phone-stage-drawer-two-rows: 218px;
+  /* Room for the dots. */
+  --phone-stage-drawer-paged: 250px;
+}
+
+/*
+ * Only the open drawer lifts the dock: another one may still be fading away. Its height is not added to
+ * the keyboard's, the two take turns in the same place.
+ */
+.chat-stage[data-phone-layout="true"]:has(> .phone-stage-drawer[data-state="open"]) {
+  --phone-stage-drawer-height: var(--phone-stage-drawer-two-rows);
+  --phone-dock-plate-floor: var(--phone-stage-drawer-bottom);
+  --stage-dock-floor: max(
+    calc(var(--phone-stage-drawer-bottom) + var(--phone-stage-drawer-height)),
+    var(--stage-safe-bottom)
+  );
+}
+
+.chat-stage[data-phone-layout="true"]:has(> .phone-stage-drawer[data-state="open"][data-rows="1"]) {
+  --phone-stage-drawer-height: var(--phone-stage-drawer-one-row);
+}
+
+.chat-stage[data-phone-layout="true"]:has(> .phone-stage-drawer[data-state="open"][data-paged="true"]) {
+  --phone-stage-drawer-height: var(--phone-stage-drawer-paged);
+}
+
+.chat-stage > .phone-stage-drawer {
+  position: absolute;
+  z-index: 790;
+  bottom: var(--phone-stage-drawer-bottom);
+  left: 50%;
+  display: flex;
+  box-sizing: border-box;
+  width: var(--phone-dock-width);
+  height: var(--phone-stage-drawer-two-rows);
+  flex-direction: column;
+  padding-top: 10px;
+  outline: none;
+  color: var(--phone-stage-card-text);
+  pointer-events: auto;
+  transform: translateX(-50%);
+}
+
+.chat-stage > .phone-stage-drawer[data-rows="1"] {
+  height: var(--phone-stage-drawer-one-row);
+}
+
+.chat-stage > .phone-stage-drawer[data-paged="true"] {
+  height: var(--phone-stage-drawer-paged);
+}
+
+.chat-stage > .phone-stage-drawer[data-state="closing"] {
+  pointer-events: none;
+}
+
+.phone-stage-drawer__pages {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.phone-stage-drawer__pages::-webkit-scrollbar {
+  display: none;
+}
+
+.phone-stage-drawer__page {
+  display: grid;
+  box-sizing: border-box;
+  flex: 0 0 100%;
+  grid-auto-rows: 92px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-content: start;
+  gap: 10px 4px;
+  padding-inline: 12px;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.phone-stage-drawer__tile {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 15px;
+  text-align: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.phone-stage-drawer__tile-icon {
+  display: inline-flex;
+  width: 56px;
+  height: 56px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18px;
+  background: color-mix(in oklch, var(--phone-stage-card-text) 9%, transparent);
+}
+
+.phone-stage-drawer__tile-icon > :is(svg, img) {
+  width: 25px;
+  height: 25px;
+}
+
+.phone-stage-drawer__tile-label {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.phone-stage-drawer__tile:active:not(:disabled) .phone-stage-drawer__tile-icon {
+  background: color-mix(in oklch, var(--phone-stage-card-text) 20%, transparent);
+}
+
+.phone-stage-drawer__tile:focus-visible {
+  outline: none;
+}
+
+.phone-stage-drawer__tile:focus-visible .phone-stage-drawer__tile-icon {
+  outline: 2px solid var(--phone-stage-accent);
+  outline-offset: 2px;
+}
+
+.phone-stage-drawer__tile:disabled {
+  cursor: default;
+  opacity: 0.46;
+}
+
+/* On right now. */
+.phone-stage-drawer__tile[data-active="true"] .phone-stage-drawer__tile-icon {
+  color: var(--phone-stage-on-accent);
+  background: var(--phone-stage-accent);
+}
+
+.phone-stage-drawer__tile[data-danger="true"] {
+  color: color-mix(in oklch, var(--color-danger) 72%, var(--phone-stage-card-text));
+}
+
+.phone-stage-drawer__tile[data-danger="true"] .phone-stage-drawer__tile-icon {
+  background: color-mix(in oklch, var(--color-danger) 18%, transparent);
+}
+
+.phone-stage-drawer__dots {
+  display: flex;
+  height: 40px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.phone-stage-drawer__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: color-mix(in oklch, var(--phone-stage-card-text) 26%, transparent);
+}
+
+.phone-stage-drawer__dot[data-current="true"] {
+  background: var(--phone-stage-card-text);
+}
+
+@keyframes phone-stage-drawer-in {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+
+@keyframes phone-stage-drawer-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chat-stage > .phone-stage-drawer {
+    animation: phone-stage-drawer-in 200ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  /* Gone before the plate has closed over its place. */
+  .chat-stage > .phone-stage-drawer[data-state="closing"] {
+    animation: phone-stage-drawer-out 90ms linear forwards;
+  }
+
+  .phone-stage-drawer__pages {
+    scroll-behavior: smooth;
+  }
+
+  /* The dock rides up and down with it, and its plate grows by as much, so its lower edge stays where it is. */
+  .chat-stage[data-phone-layout="true"]:has(> .phone-stage-drawer)
+    :is(.input-layer, .dialog-stack, .phone-stage-controls-layer) {
+    transition: bottom 200ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .chat-stage.chat-stage.chat-stage[data-phone-layout="true"]:has(> .phone-stage-drawer)
+    :is(.input-layer, .phone-stage-controls-layer)::before {
+    transition: bottom 200ms cubic-bezier(0.2, 0, 0, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-stage > .phone-stage-drawer[data-state="closing"] {
+    display: none;
+  }
+}
+
+/*
+ * A phone on its side, or half a screen: there is no room for the dialogue, the composer and the drawer
+ * on top of each other. The drawer takes the place of both, on a plate of its own.
+ */
+@media (max-height: 580px) {
+  .chat-stage.chat-stage[data-phone-layout="true"]:has(> .phone-stage-drawer) {
+    --phone-dock-plate-floor: var(--stage-dock-floor);
+    --stage-dock-floor: var(--stage-safe-bottom);
+  }
+
+  .chat-stage[data-phone-layout="true"]:has(> .phone-stage-drawer[data-state="open"])
+    :is(.dialog-layer, .input-layer, .phone-stage-controls-layer) {
+    visibility: hidden;
+  }
+
+  .chat-stage > .phone-stage-drawer {
+    max-height: calc(var(--stage-vh, 100dvh) - var(--stage-safe-top) - var(--mobile-stage-top-bar-height) - 8px);
+    border: 1px solid var(--phone-stage-card-border);
+    border-radius: 22px;
+    background: var(--phone-dock-plate);
+    backdrop-filter: blur(28px) saturate(1.2);
+  }
+
+  .phone-stage-drawer__page {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-width: none;
+  }
+}

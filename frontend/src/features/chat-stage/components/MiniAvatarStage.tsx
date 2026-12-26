@@ -319,6 +319,7 @@ export function MiniAvatarStage({
     notificationVisible,
     reaction: spriteReaction,
     sessionId,
+    toolConfirmationShown: Boolean(toolConfirmation),
     watchingNotice,
   });
 

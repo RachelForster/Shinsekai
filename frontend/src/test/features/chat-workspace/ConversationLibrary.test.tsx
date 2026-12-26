@@ -1,10 +1,11 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConversationLibrary } from "../../../features/chat-workspace/ConversationLibrary";
 import { I18nProvider } from "../../../shared/i18n";
 import { ToastProvider } from "../../../shared/ui";
+import { stubViewport } from "./viewport";
 import { setMobileAccessPreference } from "../../../features/mobile-access/useMobileAccessPreference";
 import { PlatformRequestError } from "../../../shared/platform/errors";
 import {
@@ -108,6 +109,7 @@ function page() {
 }
 
 describe("conversation library", () => {
+  afterEach(() => vi.unstubAllGlobals());
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
@@ -152,7 +154,7 @@ describe("conversation library", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(mocks.remove).toHaveBeenCalledWith("one"));
     await waitFor(() => expect(screen.queryByText("Evening")).not.toBeInTheDocument());
-    expect(screen.getByText(/No chats yet/)).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "No characters yet" })).toBeVisible();
   });
   it("disables creation and all resume entries until closing completes", async () => {
     mocks.status.mockResolvedValue({ state: "closing" });
@@ -241,7 +243,7 @@ describe("conversation library", () => {
   it("keeps the mobile option available when there are no chats yet", async () => {
     mocks.list.mockResolvedValue([]);
     page();
-    await screen.findByText(/No chats yet/);
+    await screen.findByRole("heading", { name: "No characters yet" });
     const toggle = screen.getByRole("checkbox", { name: "Connect phone" });
     fireEvent.click(toggle);
     expect(toggle).toBeChecked();
@@ -478,7 +480,8 @@ describe("conversation library", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "New chat" })).toBeEnabled();
   });
-  it("provides a creation action when history is empty", async () => {
+  it("provides a creation action when a phone's history is empty", async () => {
+    stubViewport(true);
     mocks.list.mockResolvedValue([]);
     const { onCreate } = page();
     expect(await screen.findByText(/No chats yet/)).toBeVisible();

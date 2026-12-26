@@ -42,6 +42,7 @@ export const stageLayer = defineBuiltinStageLayer(({ controller }) => {
         effectiveDialogText={runtime.effectiveDialogText}
         effectiveNameText={runtime.effectiveNameText}
         immersiveMode={runtime.runtimeConfig.immersiveMode}
+        phoneLayout={stage.phoneLayoutActive}
         mainThemeColor={runtime.mainThemeColor}
         miniInputShortcut={runtime.runtimeConfig.miniInputShortcut}
         nameText={runtime.runtimeConfig.nameText}
