@@ -80,6 +80,8 @@ export interface CharacterPageContext {
   autoSaveError: string;
   autoSavePhase: AutoSavePhase;
   autoSaveRetry: () => void;
+  batchDeleteCharacters?: (targets: Character[]) => Promise<string[]>;
+  batchExportCharacters?: (targets: Character[]) => Promise<void>;
   buildCharacterCreateInput: () => CharacterCreatePayload | null;
   cancelCreatingCharacter: () => void;
   cancelDeleteCharacter: () => void;

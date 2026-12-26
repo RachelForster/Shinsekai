@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { ExternalLink, FolderInput, FolderOutput, Plus, Save, X } from "lucide-react";
+import { ExternalLink, FolderInput, FolderOutput, ListChecks, Plus, Save, X } from "lucide-react";
 
 import type { Character } from "../../entities/config/types";
 import { openExternal } from "../../entities/files/repository";
@@ -17,6 +17,7 @@ interface CharacterPageHeaderProps {
   canCancelCreate?: boolean;
   characters: Character[];
   exportPending: boolean;
+  identityPending?: boolean;
   importPending: boolean;
   isCreating: boolean;
   isLoading: boolean;
@@ -24,6 +25,7 @@ interface CharacterPageHeaderProps {
   onCreate: () => void;
   onExport: () => void;
   onImport: (items: string[]) => void;
+  onOpenBatchManage?: () => void;
   onRetryAutoSave?: () => void;
   onSave: () => void;
   onSelectCharacter: (name: string) => void;
@@ -39,6 +41,7 @@ export function CharacterPageHeader({
   canCancelCreate = false,
   characters,
   exportPending,
+  identityPending = false,
   importPending,
   isCreating,
   isLoading,
@@ -46,6 +49,7 @@ export function CharacterPageHeader({
   onCreate,
   onExport,
   onImport,
+  onOpenBatchManage,
   onRetryAutoSave,
   onSave,
   onSelectCharacter,
@@ -115,6 +119,17 @@ export function CharacterPageHeader({
           >
             {t("common.new")}
           </Button>
+          {onOpenBatchManage ? (
+            <Button
+              className="button--header-icon"
+              data-tooltip={t("common.batchManage")}
+              disabled={isLoading || characters.length === 0 || identityPending || savePending}
+              icon={<ListChecks aria-hidden className="button__icon" />}
+              onClick={onOpenBatchManage}
+            >
+              {t("common.batchManage")}
+            </Button>
+          ) : null}
           <AsyncButton
             className="button--header-icon"
             data-tooltip={t("common.import")}

@@ -1,0 +1,72 @@
+.icon-button.character-lock-toggle.is-locked,
+.icon-button.character-lock-toggle.is-locked:hover:not(:disabled) {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-bg-hover);
+  color: var(--color-accent-primary);
+}
+
+.icon-button.character-lock-toggle.is-failed,
+.icon-button.character-lock-toggle.is-failed:hover:not(:disabled) {
+  border-color: var(--color-danger, #c2414b);
+  color: var(--color-danger, #c2414b);
+}
+
+.character-page .character-basic-section__header {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+}
+
+.app-shell .character-page .character-basic-section__header > .character-basic-section__heading,
+.character-page .character-basic-section__heading {
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: max-content;
+  max-width: 100%;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.character-page .character-basic-section__heading .section__title {
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.character-page .character-basic-section__heading .character-builtin-badge {
+  flex: 0 0 auto;
+  margin-inline-start: 0;
+}
+
+.character-page .character-persona-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.character-page .character-persona-actions .button {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+@media (max-width: 760px) {
+  .app-shell .character-page .character-basic-section__header > .character-basic-section__heading {
+    min-width: auto;
+  }
+
+  .character-page .character-persona-actions {
+    justify-content: flex-start;
+    gap: 8px;
+  }
+
+  .character-page .character-persona-actions .button {
+    min-height: 40px;
+    padding-inline: 12px;
+  }
+}
