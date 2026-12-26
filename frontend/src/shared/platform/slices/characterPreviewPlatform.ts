@@ -13,6 +13,7 @@ import { createCharacterMemoryPreviewSlice } from "./characterMemoryPreview";
 import { createCharacterSpritePreviewSlice } from "./characterSpritePreview";
 import type { Character, CharactersPlatform } from "./characterTypes";
 import { createCharacterVoiceReferencesPreviewPlatform } from "./characterVoiceReferencesPreview";
+import { replaceConversationCharacter } from "./previewConversationCast";
 import { type BrowserPreviewContext, clone, delay } from "./previewContext";
 import { createPreviewUnsupportedError, withPreviewFallback } from "./previewFallback";
 import { resetSelfPersonaRecord } from "./selfPersonaReset";
@@ -74,6 +75,7 @@ export function createCharactersPreviewPlatform(
             : {}),
         });
       }
+      replaceConversationCharacter(ctx.conversations, name);
     },
     async resetSelfPersona() {
       if ((await deletionGuard(SELF_PERSONA_ID, "status")).locked) throw new Error(tr("character.lock.locked"));
@@ -264,6 +266,9 @@ export function createCharactersPreviewPlatform(
             name === effectiveOriginalName ? savedCharacter.name : name,
           ),
         });
+      }
+      if (effectiveOriginalName && effectiveOriginalName !== savedCharacter.name) {
+        replaceConversationCharacter(ctx.conversations, effectiveOriginalName, savedCharacter.name);
       }
       return delay(savedCharacter);
     },
