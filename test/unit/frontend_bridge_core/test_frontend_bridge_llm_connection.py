@@ -192,3 +192,310 @@ def test_ollama_connection_test_and_model_fetch_allow_empty_api_key():
             }
         )
 
+
+def test_llm_connection_retries_with_max_completion_tokens_on_http_400():
+    http_error = urllib.error.HTTPError(
+        "https://api.openai.com/v1/chat/completions",
+        400,
+        "Bad Request",
+        {},
+        BytesIO(
+            b'{"error":{"message":"Unsupported parameter: \'max_tokens\' is not supported with this model. Use \'max_completion_tokens\' instead."}}'
+        ),
+    )
+    response = mock.Mock()
+    response.__enter__ = mock.Mock(return_value=response)
+    response.__exit__ = mock.Mock(return_value=False)
+    response.read.return_value = b'{"id":"chatcmpl-retry"}'
+
+    with mock.patch("urllib.request.urlopen", side_effect=[http_error, response]) as urlopen:
+        result = _test_llm_connection(
+            {
+                "apiKey": "sk-openai",
+                "baseUrl": "https://api.openai.com/v1",
+                "model": "gpt-5-mini",
+                "provider": "ChatGPT",
+            }
+        )
+
+    assert result == {"message": "LLM 连通检测通过。"}
+    assert urlopen.call_count == 2
+    first_payload = json.loads(urlopen.call_args_list[0].args[0].data.decode("utf-8"))
+    second_payload = json.loads(urlopen.call_args_list[1].args[0].data.decode("utf-8"))
+    assert first_payload["max_tokens"] == 1
+    assert "max_tokens" not in second_payload
+    assert second_payload["max_completion_tokens"] == 16
+
+
+def test_llm_connection_retries_with_max_completion_tokens_on_http_422():
+    http_error = urllib.error.HTTPError(
+        "https://gateway.example.test/v1/chat/completions",
+        422,
+        "Unprocessable Entity",
+        {},
+        BytesIO(
+            b'{"detail":[{"type":"extra_forbidden","loc":["body","max_tokens"],"msg":"Extra inputs are not permitted"}]}'
+        ),
+    )
+    response = mock.Mock()
+    response.__enter__ = mock.Mock(return_value=response)
+    response.__exit__ = mock.Mock(return_value=False)
+    response.read.return_value = b'{"id":"chatcmpl-422"}'
+
+    with mock.patch("urllib.request.urlopen", side_effect=[http_error, response]) as urlopen:
+        result = _test_llm_connection(
+            {
+                "apiKey": "sk-gw",
+                "baseUrl": "https://gateway.example.test/v1",
+                "model": "o3-mini",
+                "provider": "Custom",
+            }
+        )
+
+    assert result == {"message": "LLM 连通检测通过。"}
+    assert urlopen.call_count == 2
+    second_payload = json.loads(urlopen.call_args_list[1].args[0].data.decode("utf-8"))
+    assert second_payload["max_completion_tokens"] == 16
+
+
+def test_llm_connection_does_not_retry_unrelated_max_tokens_400():
+    http_error = urllib.error.HTTPError(
+        "https://api.example.test/v1/chat/completions",
+        400,
+        "Bad Request",
+        {},
+        BytesIO(b'{"error":{"message":"Context length exceeded: prompt + max_tokens > 4096"}}'),
+    )
+
+    with mock.patch("urllib.request.urlopen", side_effect=http_error) as urlopen:
+        with pytest.raises(LlmModelDiscoveryHttpError) as exc_info:
+            _test_llm_connection(
+                {
+                    "apiKey": "sk-test",
+                    "baseUrl": "https://api.example.test/v1",
+                    "model": "some-model",
+                    "provider": "Custom",
+                }
+            )
+
+    assert urlopen.call_count == 1
+    assert "Context length exceeded" in str(exc_info.value)
+
+
+def test_llm_connection_preserves_original_error_when_fallback_also_unsupported():
+    first_error = urllib.error.HTTPError(
+        "https://proxy.example.test/v1/chat/completions",
+        400,
+        "Bad Request",
+        {},
+        BytesIO(b'{"error":{"message":"max_tokens parameter is not supported for this route"}}'),
+    )
+    second_error = urllib.error.HTTPError(
+        "https://proxy.example.test/v1/chat/completions",
+        422,
+        "Unprocessable Entity",
+        {},
+        BytesIO(b'{"error":{"message":"Unsupported parameter: max_completion_tokens"}}'),
+    )
+
+    with mock.patch("urllib.request.urlopen", side_effect=[first_error, second_error]) as urlopen:
+        with pytest.raises(LlmModelDiscoveryHttpError) as exc_info:
+            _test_llm_connection(
+                {
+                    "apiKey": "sk-proxy",
+                    "baseUrl": "https://proxy.example.test/v1",
+                    "model": "gpt-5-mini",
+                    "provider": "Custom",
+                }
+            )
+
+    assert urlopen.call_count == 2
+    assert exc_info.value.status_code == 400
+    assert "max_tokens parameter is not supported" in str(exc_info.value)
+
+
+def test_llm_connection_steps_up_once_on_min_completion_tokens_error():
+    first_error = urllib.error.HTTPError(
+        "https://api.openai.com/v1/chat/completions",
+        400,
+        "Bad Request",
+        {},
+        BytesIO(
+            b'{"error":{"message":"Unsupported parameter: \'max_tokens\'. Use \'max_completion_tokens\' instead."}}'
+        ),
+    )
+    second_error = urllib.error.HTTPError(
+        "https://api.openai.com/v1/chat/completions",
+        400,
+        "Bad Request",
+        {},
+        BytesIO(
+            b'{"error":{"message":"Invalid value for \'max_completion_tokens\': must be greater than 16"}}'
+        ),
+    )
+    response = mock.Mock()
+    response.__enter__ = mock.Mock(return_value=response)
+    response.__exit__ = mock.Mock(return_value=False)
+    response.read.return_value = b'{"id":"chatcmpl-stepup"}'
+
+    with mock.patch(
+        "urllib.request.urlopen", side_effect=[first_error, second_error, response]
+    ) as urlopen:
+        result = _test_llm_connection(
+            {
+                "apiKey": "sk-openai",
+                "baseUrl": "https://api.openai.com/v1",
+                "model": "o3-mini",
+                "provider": "ChatGPT",
+            }
+        )
+
+    assert result == {"message": "LLM 连通检测通过。"}
+    assert urlopen.call_count == 3
+    third_payload = json.loads(urlopen.call_args_list[2].args[0].data.decode("utf-8"))
+    assert "max_tokens" not in third_payload
+    assert third_payload["max_completion_tokens"] == 64
+
+
+def test_llm_connection_does_not_step_up_on_upper_bound_error():
+    first_error = urllib.error.HTTPError(
+        "https://api.openai.com/v1/chat/completions",
+        400,
+        "Bad Request",
+        {},
+        BytesIO(b'{"error":{"message":"Use \'max_completion_tokens\' instead of \'max_tokens\'."}}'),
+    )
+    second_error = urllib.error.HTTPError(
+        "https://api.openai.com/v1/chat/completions",
+        400,
+        "Bad Request",
+        {},
+        BytesIO(
+            b'{"error":{"message":"max_completion_tokens cannot be greater than 128 for this tier"}}'
+        ),
+    )
+
+    with mock.patch("urllib.request.urlopen", side_effect=[first_error, second_error]) as urlopen:
+        with pytest.raises(LlmModelDiscoveryHttpError) as exc_info:
+            _test_llm_connection(
+                {
+                    "apiKey": "sk-openai",
+                    "baseUrl": "https://api.openai.com/v1",
+                    "model": "o3-mini",
+                    "provider": "ChatGPT",
+                }
+            )
+
+    assert urlopen.call_count == 2
+    assert "cannot be greater than 128" in str(exc_info.value)
+
+
+def test_llm_connection_retries_and_steps_up_on_localized_chinese_errors():
+    first_error = urllib.error.HTTPError(
+        "https://relay.example.test/v1/chat/completions",
+        400,
+        "Bad Request",
+        {},
+        BytesIO('{"error":{"message":"不支持参数 max_tokens"}}'.encode("utf-8")),
+    )
+    second_error = urllib.error.HTTPError(
+        "https://relay.example.test/v1/chat/completions",
+        400,
+        "Bad Request",
+        {},
+        BytesIO('{"error":{"message":"max_completion_tokens 过小"}}'.encode("utf-8")),
+    )
+    response = mock.Mock()
+    response.__enter__ = mock.Mock(return_value=response)
+    response.__exit__ = mock.Mock(return_value=False)
+    response.read.return_value = b'{"id":"chatcmpl-zh"}'
+
+    with mock.patch(
+        "urllib.request.urlopen", side_effect=[first_error, second_error, response]
+    ) as urlopen:
+        result = _test_llm_connection(
+            {
+                "apiKey": "sk-relay",
+                "baseUrl": "https://relay.example.test/v1",
+                "model": "gpt-5-mini",
+                "provider": "Custom",
+            }
+        )
+
+    assert result == {"message": "LLM 连通检测通过。"}
+    assert urlopen.call_count == 3
+    second_payload = json.loads(urlopen.call_args_list[1].args[0].data.decode("utf-8"))
+    third_payload = json.loads(urlopen.call_args_list[2].args[0].data.decode("utf-8"))
+    assert second_payload["max_completion_tokens"] == 16
+    assert third_payload["max_completion_tokens"] == 64
+
+
+_UNSUPPORTED_MAX_TOKENS = (
+    "Unsupported parameter: 'max_tokens' is not supported with this model. Use 'max_completion_tokens' instead."
+)
+_BUDGET_TOO_SMALL = "Invalid 'max_completion_tokens': integer below minimum value. Expected a value of at least 32"
+_OUTPUT_LIMIT_REACHED = (
+    "Could not finish the message because max_tokens or model output limit was reached. "
+    "Please try again with higher max_tokens."
+)
+
+
+def _http_error(status: int, message: str) -> urllib.error.HTTPError:
+    body = json.dumps({"error": {"message": message}}).encode("utf-8")
+    return urllib.error.HTTPError("https://relay.example.test/v1/chat/completions", status, "", {}, BytesIO(body))
+
+
+def _probe(replies: list[urllib.error.HTTPError]) -> tuple[dict[str, str], int]:
+    with mock.patch("urllib.request.urlopen", side_effect=replies) as urlopen:
+        result = _test_llm_connection(
+            {
+                "apiKey": "sk-relay",
+                "baseUrl": "https://relay.example.test/v1",
+                "model": "gpt-5-mini",
+                "provider": "Custom",
+            }
+        )
+    return result, urlopen.call_count
+
+
+@pytest.mark.parametrize(
+    "earlier_replies",
+    [[], [_UNSUPPORTED_MAX_TOKENS], [_UNSUPPORTED_MAX_TOKENS, _BUDGET_TOO_SMALL]],
+    ids=["first request", "second request", "third request"],
+)
+def test_llm_connection_passes_when_reasoning_uses_up_the_probe_budget(earlier_replies):
+    replies = [_http_error(400, message) for message in [*earlier_replies, _OUTPUT_LIMIT_REACHED]]
+
+    result, calls = _probe(replies)
+
+    assert result == {"message": "LLM 连通检测通过。"}
+    assert calls == len(replies)
+
+
+def test_llm_connection_passes_when_a_relay_wraps_the_output_limit_reply():
+    wrapped = f"litellm.BadRequestError: OpenAIException - {_OUTPUT_LIMIT_REACHED}"
+
+    assert _probe([_http_error(400, wrapped)]) == ({"message": "LLM 连通检测通过。"}, 1)
+
+
+@pytest.mark.parametrize("status", [401, 429, 500])
+def test_llm_connection_still_fails_on_other_statuses_that_mention_the_output_limit(status):
+    with pytest.raises(LlmModelDiscoveryHttpError) as exc_info:
+        _probe([_http_error(status, _OUTPUT_LIMIT_REACHED)])
+
+    assert exc_info.value.status_code == status
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    ["This model does not support max_tokens", "max_tokens: Extra inputs are not permitted"],
+)
+def test_llm_connection_switches_parameter_on_other_ways_to_refuse_max_tokens(refusal):
+    response = mock.MagicMock()
+    response.__enter__.return_value = response
+    response.read.return_value = b'{"id":"chatcmpl-ok"}'
+
+    result, calls = _probe([_http_error(422, refusal), response])
+
+    assert result == {"message": "LLM 连通检测通过。"}
+    assert calls == 2
