@@ -20,7 +20,7 @@ test.beforeEach(async ({ context, page }) => {
       window.$RefreshReg$ = () => {};
       window.$RefreshSig$ = () => type => type;
       window.__vite_plugin_react_preamble_installed__ = true;
-      import { createBrowserPreviewPlatform } from "/src/shared/platform/browserPreviewPlatform.ts";
+      const { createBrowserPreviewPlatform } = await import("/src/shared/platform/browserPreviewPlatform.ts");
       if (window.opener?.CUJ) {
         window.CUJ = window.opener.CUJ;
       } else {
@@ -153,15 +153,45 @@ test("a failed end keeps the current chat and provides a working retry", async (
   await expect.poll(() => page.evaluate(() => window.CUJ.stopCalls)).toBe(2);
 });
 
+async function expectChatReopens(page: Page) {
+  await expect(page).toHaveURL(/#\/chat$/);
+  await expect(page.getByRole("textbox", { name: "输入对白" })).toBeEnabled();
+}
+
+const fitsTheWindow = (page: Page) =>
+  expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
 test("current chat controls fit a narrow management window and reopen local chat", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 800, height: 844 });
   await launchFirst(page);
   const panel = page.getByRole("region", { name: "当前对话" });
   for (const name of ["显示二维码", "打开聊天", "结束对话"]) {
-    await expect(panel.getByRole("button", { name, exact: true })).toBeVisible();
+    await expect(panel.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
   }
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await fitsTheWindow(page);
   await panel.getByRole("button", { name: "打开聊天" }).click();
-  await expect(page).toHaveURL(/#\/chat$/);
-  await expect(page.locator(".input-layer__input")).toBeEnabled();
+  await expectChatReopens(page);
+});
+
+test("a phone-sized window has the same controls on the card of the current chat", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page
+    .getByRole("region", { name: "全部聊天" })
+    .getByRole("button", { name: /^晚间散步/ })
+    .click();
+  const qr = page.getByRole("dialog", { name: "手机访问已开启" });
+  await expect(qr).toBeVisible();
+  await qr.getByRole("button", { name: "关闭", exact: true }).click();
+
+  const current = page.getByRole("region", { name: "当前对话" });
+  await expect(current).toContainText("晚间散步");
+  await current.getByRole("button", { name: /更多/ }).click();
+  const menu = page.getByRole("dialog", { name: "晚间散步" });
+  await expect(menu.getByRole("button", { name: "结束对话", exact: true })).toBeInViewport({ ratio: 1 });
+  await menu.getByRole("button", { name: "显示二维码", exact: true }).click();
+  await expect(qr.getByRole("img")).toBeVisible();
+  await qr.getByRole("button", { name: "关闭", exact: true }).click();
+  await fitsTheWindow(page);
+  await current.getByRole("button", { name: "继续聊天", exact: true }).click();
+  await expectChatReopens(page);
 });
