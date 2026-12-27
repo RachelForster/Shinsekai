@@ -1,4 +1,5 @@
 import type { ShellMessageKey } from "../zh_CN/shell";
+import { settingsHubEnMessages } from "./settingsHub";
 
 export const shellEnMessages: Record<ShellMessageKey, string> = {
   "mediaPreview.open": "Enlarge preview: {name}",
@@ -336,4 +337,5 @@ export const shellEnMessages: Record<ShellMessageKey, string> = {
   "common.batchOpenFolder": 'Open {folder} folder for "{name}"',
   "common.batchFolderOpened": "Folder opened",
   "common.batchFolderOpenFailed": "Could not open folder",
+  ...settingsHubEnMessages,
 };

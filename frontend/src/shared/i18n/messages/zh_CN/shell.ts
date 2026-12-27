@@ -1,3 +1,5 @@
+import { settingsHubZhCNMessages } from "./settingsHub";
+
 export const shellZhCNMessages = {
   "mediaPreview.open": "放大预览：{name}",
   "visualMedia.videoError":
@@ -325,6 +327,7 @@ export const shellZhCNMessages = {
   "common.batchOpenFolder": "打开「{name}」的{folder}目录",
   "common.batchFolderOpened": "已打开目录",
   "common.batchFolderOpenFailed": "打开目录失败",
+  ...settingsHubZhCNMessages,
 } satisfies Record<string, string>;
 
 export type ShellMessageKey = keyof typeof shellZhCNMessages;

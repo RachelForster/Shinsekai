@@ -204,7 +204,7 @@ describe("ApiSettingsPage", () => {
         .getAllByRole("button")
         .map((button) => button.textContent),
     ).toEqual([
-      "界面语言",
+      "语言与外观",
       "LLM",
       "语音模块",
       "视觉理解",

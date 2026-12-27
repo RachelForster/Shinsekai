@@ -1,4 +1,5 @@
 import type { ShellMessageKey } from "../zh_CN/shell";
+import { settingsHubJaMessages } from "./settingsHub";
 
 export const shellJaMessages: Record<ShellMessageKey, string> = {
   "mediaPreview.open": "拡大プレビュー：{name}",
@@ -336,4 +337,5 @@ export const shellJaMessages: Record<ShellMessageKey, string> = {
   "common.batchOpenFolder": "「{name}」の{folder}フォルダを開く",
   "common.batchFolderOpened": "フォルダを開きました",
   "common.batchFolderOpenFailed": "フォルダを開けませんでした",
+  ...settingsHubJaMessages,
 };
