@@ -1,113 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { P2pMobileConnectionStatus } from "../../../shared/desktop/p2pApi";
-import { P2pConnectionManager, type P2pManagerDeps } from "../../../shared/platform/p2pConnectionManager";
-import type { ActiveRemoteEndpoint, RemoteBridgeConfig } from "../../../shared/platform/runtimeTarget";
-
-function makeFakeDeps(initialConfig: Partial<RemoteBridgeConfig> = {}) {
-  let cfg: RemoteBridgeConfig = {
-    mode: "remote-pc",
-    url: "",
-    token: "",
-    transportType: "iroh",
-    pcEndpointId: "pc-endpoint-001",
-    pcName: "Studio PC",
-    relayUrl: "https://www.dreemurr.com.cn/shinsekai/service/",
-    lanHint: "192.168.1.50:8787",
-    autoConnect: true,
-    userDisconnected: false,
-    ...initialConfig,
-  };
-  let activeEndpoint: ActiveRemoteEndpoint | null = null;
-  let mobileListener: ((status: P2pMobileConnectionStatus) => void) | null = null;
-  let currentNow = 10_000;
-
-  const pairMobile = vi.fn<P2pManagerDeps["pairMobile"]>();
-  const connectMobile = vi.fn<P2pManagerDeps["connectMobile"]>();
-  const disconnectMobile = vi.fn<P2pManagerDeps["disconnectMobile"]>().mockResolvedValue({
-    state: "idle",
-    pathType: "unknown",
-    rttMs: null,
-    localBaseUrl: null,
-    localToken: null,
-    pcEndpointId: null,
-    pcName: null,
-    relayUrl: null,
-    errorCode: null,
-    errorMessage: null,
-  });
-  const getMobileStatus = vi.fn<P2pManagerDeps["getMobileStatus"]>().mockResolvedValue({
-    state: "idle",
-    pathType: "unknown",
-    rttMs: null,
-    localBaseUrl: null,
-    localToken: null,
-    pcEndpointId: null,
-    pcName: null,
-    relayUrl: null,
-    errorCode: null,
-    errorMessage: null,
-  });
-  const probeLanHealth = vi.fn<P2pManagerDeps["probeLanHealth"]>().mockResolvedValue(false);
-  const resetPlatform = vi.fn();
-  const startKeepalive = vi.fn<P2pManagerDeps["startKeepalive"]>();
-  const stopKeepalive = vi.fn<P2pManagerDeps["stopKeepalive"]>();
-  const keepTimersInBackground = vi.fn<P2pManagerDeps["keepTimersInBackground"]>().mockReturnValue(false);
-
-  const deps: P2pManagerDeps = {
-    isAvailable: () => true,
-    getTarget: () => "mobile",
-    getConfig: () => ({ ...cfg }),
-    saveConfig: (patch) => {
-      cfg = { ...cfg, ...patch };
-      return { ...cfg };
-    },
-    setActiveEndpoint: (endpoint) => {
-      activeEndpoint = endpoint;
-    },
-    getActiveEndpoint: () => activeEndpoint,
-    clearActiveEndpoint: () => {
-      activeEndpoint = null;
-    },
-    resetPlatform,
-    pairMobile,
-    connectMobile,
-    disconnectMobile,
-    getMobileStatus,
-    subscribeMobileState: async (listener) => {
-      mobileListener = listener;
-      return () => {
-        mobileListener = null;
-      };
-    },
-    probeLanHealth,
-    startKeepalive,
-    stopKeepalive,
-    keepTimersInBackground,
-    now: () => currentNow,
-    random: () => 0.5, // zero jitter (1.0x multiplier)
-  };
-
-  return {
-    deps,
-    getConfig: () => cfg,
-    getActiveEndpoint: () => activeEndpoint,
-    setActiveEndpoint: deps.setActiveEndpoint,
-    emitNativeState: (status: P2pMobileConnectionStatus) => mobileListener?.(status),
-    advanceNow: (ms: number) => {
-      currentNow += ms;
-    },
-    pairMobile,
-    connectMobile,
-    disconnectMobile,
-    getMobileStatus,
-    probeLanHealth,
-    resetPlatform,
-    startKeepalive,
-    stopKeepalive,
-    keepTimersInBackground,
-  };
-}
+import { P2pConnectionManager } from "../../../shared/platform/p2pConnectionManager";
+import { connectedStatus, makeFakeDeps } from "./p2pManagerFakes";
 
 describe("P2pConnectionManager", () => {
   beforeEach(() => {
@@ -450,6 +345,86 @@ describe("P2pConnectionManager", () => {
     expect(harness.startKeepalive).not.toHaveBeenCalled();
     expect(harness.getActiveEndpoint()).toBeNull();
     expect(mgr.getSnapshot().state).toBe("idle");
+    mgr.dispose();
+  });
+
+  it("lets go at once and ignores what a dial still under way reports", async () => {
+    const harness = makeFakeDeps({ lanHint: "" });
+    let finishHangUp: () => void = () => undefined;
+    harness.connectMobile.mockReturnValue(new Promise(() => undefined));
+    const mgr = new P2pConnectionManager(harness.deps);
+    await mgr.initAutoConnect();
+    void mgr.connectNow();
+    await vi.advanceTimersByTimeAsync(0);
+    harness.disconnectMobile.mockReturnValueOnce(
+      new Promise((resolve) => (finishHangUp = () => resolve({ ...connectedStatus, state: "idle" }))),
+    );
+
+    const leaving = mgr.disconnectManual();
+    expect(mgr.getSnapshot().state).toBe("idle");
+    harness.emitNativeState(connectedStatus);
+    harness.emitNativeState({ ...connectedStatus, state: "disconnected", errorCode: "PEER_OFFLINE" });
+    finishHangUp();
+    await leaving;
+
+    expect(harness.getActiveEndpoint()).toBeNull();
+    expect(harness.startKeepalive).not.toHaveBeenCalled();
+    expect(harness.resetPlatform).not.toHaveBeenCalled();
+    expect(mgr.getSnapshot()).toMatchObject({ errorI18nKey: null, state: "idle" });
+    mgr.dispose();
+  });
+
+  it("listens to the native side again once the next try starts", async () => {
+    const harness = makeFakeDeps({ lanHint: "" });
+    harness.connectMobile.mockResolvedValue(connectedStatus);
+    const mgr = new P2pConnectionManager(harness.deps);
+    await mgr.initAutoConnect();
+    await mgr.disconnectManual();
+    await mgr.connectNow();
+    expect(mgr.getSnapshot().state).toBe("connected");
+
+    harness.emitNativeState({ ...connectedStatus, state: "disconnected", localBaseUrl: null, localToken: null });
+    expect(mgr.getSnapshot().state).toBe("reconnecting");
+    mgr.dispose();
+  });
+
+  it("does not dial after it was called off while looking on the local network", async () => {
+    const harness = makeFakeDeps();
+    let finishProbe: (found: boolean) => void = () => undefined;
+    harness.probeLanHealth.mockReturnValue(new Promise((resolve) => (finishProbe = resolve)));
+    const mgr = new P2pConnectionManager(harness.deps);
+
+    const pending = mgr.connectNow();
+    expect(mgr.getSnapshot().state).toBe("discovering");
+    await mgr.disconnectManual();
+    finishProbe(false);
+    await pending;
+
+    expect(harness.connectMobile).not.toHaveBeenCalled();
+    expect(mgr.getSnapshot().state).toBe("idle");
+    mgr.dispose();
+  });
+
+  it("dials again when asked while a try that was called off is still ending", async () => {
+    const harness = makeFakeDeps({ lanHint: "" });
+    let endFirstDial: (error: Error) => void = () => undefined;
+    harness.connectMobile
+      .mockReturnValueOnce(new Promise((_, reject) => (endFirstDial = reject)))
+      .mockResolvedValue(connectedStatus);
+    const mgr = new P2pConnectionManager(harness.deps);
+
+    const first = mgr.connectNow();
+    await mgr.disconnectManual();
+    expect(mgr.getSnapshot().state).toBe("idle");
+
+    const second = mgr.connectNow();
+    expect(mgr.getSnapshot().state).toBe("connecting");
+    expect(harness.connectMobile).toHaveBeenCalledTimes(1);
+    endFirstDial(new Error("closed"));
+    await Promise.all([first, second]);
+
+    expect(harness.connectMobile).toHaveBeenCalledTimes(2);
+    expect(mgr.getSnapshot().state).toBe("connected");
     mgr.dispose();
   });
 

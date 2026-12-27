@@ -1,430 +1,264 @@
-import { useEffect, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { Camera, Laptop, Link2, RefreshCw, Unlink, Wifi, WifiOff } from "lucide-react";
+import { QrCode } from "lucide-react";
+import { useState } from "react";
 
-import { isTauriP2pAvailable } from "../../shared/desktop/p2pApi";
-import { useOptionalI18n, type MessageKey } from "../../shared/i18n";
-import { p2pConnectionManager, type P2pConnectionSnapshot } from "../../shared/platform/p2pConnectionManager";
-import {
-  getRemoteBridgeConfig,
-  saveRemoteBridgeConfig,
-  type MobileConnectionMode,
-} from "../../shared/platform/runtimeTarget";
-import { testRemotePcBridge } from "../../shared/platform/standalone";
-import { Button, Switch, TextInput, useToast } from "../../shared/ui";
-import { LanBridgePanel, RemoteRelayOverrideDetails } from "./LanBridgePanel";
-import "./RuntimeModeDialog.css";
+import { useOptionalI18n } from "../../shared/i18n";
+import { AlertDialog, Switch } from "../../shared/ui";
+import { PcConnectionHero, type PcConnectionHeroAction } from "./PcConnectionHero";
+import { PcConnectionMethods, type PcConnectionMethod } from "./PcConnectionMethods";
+import { connectionPathKey, describeP2pConnection, shortEndpointId, type PcConnectionAction } from "./pcConnectionView";
+import { usePcConnection, type PcConnection } from "./usePcConnection";
+import "./RemotePcConnectionTab.css";
 
 interface RemotePcConnectionTabProps {
   initialTransport?: "p2p" | "lan";
 }
 
-function shortId(value: string): string {
-  const cleaned = value.trim();
-  return cleaned.length <= 16 ? cleaned : `${cleaned.slice(0, 8)}...${cleaned.slice(-6)}`;
+interface HeroProps {
+  connection: PcConnection;
+  onPair: () => void;
 }
 
-function stateLabelKey(state: P2pConnectionSnapshot["state"]): MessageKey {
-  const map: Record<P2pConnectionSnapshot["state"], MessageKey> = {
-    idle: "remoteP2p.mobile.state.idle",
-    discovering: "remoteP2p.mobile.state.discovering",
-    connecting: "remoteP2p.mobile.state.connecting",
-    authenticating: "remoteP2p.mobile.state.authenticating",
-    connected: "remoteP2p.mobile.state.connected",
-    reconnecting: "remoteP2p.mobile.state.reconnecting",
-    peer_offline: "remoteP2p.mobile.state.peer_offline",
-    auth_revoked: "remoteP2p.mobile.state.auth_revoked",
-  };
-  return map[state];
-}
-
-function pathLabelKey(pathType: P2pConnectionSnapshot["pathType"]): MessageKey {
-  if (pathType === "direct" || pathType === "lan") return "remoteP2p.mobile.path.direct";
-  if (pathType === "relay") return "remoteP2p.mobile.path.relay";
-  return "remoteP2p.mobile.path.unknown";
-}
-
-export function RemotePcConnectionTab({ initialTransport }: RemotePcConnectionTabProps) {
+/** No computer yet: what connecting gives, the two steps on the computer, and the scan button. */
+function UnpairedHero({ connection, onPair }: HeroProps) {
   const { t } = useOptionalI18n();
-  const { showToast } = useToast();
-  const queryClient = useQueryClient();
-  const tauriAvailable = isTauriP2pAvailable();
-
-  const initialBridge = getRemoteBridgeConfig();
-  const [transportTab, setTransportTab] = useState<"p2p" | "lan">(
-    initialTransport ?? (tauriAvailable || initialBridge.transportType === "iroh" ? "p2p" : "lan"),
-  );
-  const [snapshot, setSnapshot] = useState<P2pConnectionSnapshot>(() => p2pConnectionManager.getSnapshot());
-  const [uriInput, setUriInput] = useState("");
-  const [p2pBusy, setP2pBusy] = useState<"scan" | "pair" | "connect" | "disconnect" | "unbind" | null>(null);
-  const [p2pErrorKey, setP2pErrorKey] = useState<MessageKey | null>(null);
-  const [retrySeconds, setRetrySeconds] = useState(0);
-  const [autoConnect, setAutoConnect] = useState(initialBridge.autoConnect !== false);
-  const [pairedPcId, setPairedPcId] = useState(initialBridge.pcEndpointId ?? "");
-  const [pairedPcName, setPairedPcName] = useState(initialBridge.pcName ?? "");
-  const [pairedRelayUrl, setPairedRelayUrl] = useState(initialBridge.relayUrl ?? "");
-  const [customRelayEnabled, setCustomRelayEnabled] = useState(Boolean(initialBridge.customRelayEnabled));
-  const [customRelayUrl, setCustomRelayUrl] = useState(initialBridge.customRelayUrl ?? "");
-  const [customRelayQuicPort, setCustomRelayQuicPort] = useState(String(initialBridge.customRelayQuicPort ?? 7842));
-  const [bootstrapUrl, setBootstrapUrl] = useState(initialBridge.bootstrapUrl ?? "");
-
-  const [connectionMode, setConnectionMode] = useState<MobileConnectionMode>(initialBridge.mode);
-  const [remoteUrl, setRemoteUrl] = useState(initialBridge.url);
-  const [remoteToken, setRemoteToken] = useState(initialBridge.token);
-  const [testingRemote, setTestingRemote] = useState(false);
-  const [remoteStatusMsg, setRemoteStatusMsg] = useState("");
-  const [remoteStatusKind, setRemoteStatusKind] = useState<"ok" | "error" | null>(null);
-
-  useEffect(() => {
-    if (initialTransport) {
-      setTransportTab(initialTransport);
-    }
-  }, [initialTransport]);
-
-  useEffect(() => {
-    setSnapshot(p2pConnectionManager.getSnapshot());
-    return p2pConnectionManager.subscribe((next) => {
-      setSnapshot(next);
-      const latest = getRemoteBridgeConfig();
-      setPairedPcId(latest.pcEndpointId ?? next.pcEndpointId);
-      setPairedPcName(latest.pcName ?? next.pcName);
-      setPairedRelayUrl(latest.relayUrl ?? next.relayUrl);
-      setAutoConnect(latest.autoConnect !== false);
-    });
-  }, []);
-
-  useEffect(() => {
-    if (!snapshot.nextRetryAt) {
-      setRetrySeconds(0);
-      return;
-    }
-    const update = () => {
-      setRetrySeconds(Math.max(0, Math.ceil(((snapshot.nextRetryAt ?? 0) - Date.now()) / 1000)));
-    };
-    update();
-    const timer = window.setInterval(update, 1000);
-    return () => window.clearInterval(timer);
-  }, [snapshot.nextRetryAt]);
-
-  const handleScanQr = async () => {
-    setP2pBusy("scan");
-    setP2pErrorKey(null);
-    try {
-      const res = await p2pConnectionManager.scanAndPair();
-      if (res.state === "connected") await queryClient.invalidateQueries();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setP2pErrorKey(
-        msg.includes("CAMERA_PERMISSION_DENIED")
-          ? "remoteP2p.error.cameraPermissionDenied"
-          : "remoteP2p.error.pairCodeInvalid",
-      );
-    } finally {
-      setP2pBusy(null);
-    }
-  };
-
-  const handlePairUri = async () => {
-    const cleaned = uriInput.trim();
-    if (!cleaned.toLowerCase().startsWith("shinsekai://pair")) {
-      setP2pErrorKey("remoteP2p.error.invalidPairingUri");
-      return;
-    }
-    setP2pBusy("pair");
-    setP2pErrorKey(null);
-    try {
-      const res = await p2pConnectionManager.pairWithUri(cleaned);
-      if (res.state === "connected") {
-        setUriInput("");
-        await queryClient.invalidateQueries();
+  const { busy, error, scanAvailable } = connection;
+  return (
+    <PcConnectionHero
+      actions={
+        scanAvailable
+          ? [
+              {
+                disabled: busy !== null,
+                icon: <QrCode aria-hidden />,
+                kind: "primary",
+                label: t(busy === "scan" ? "remoteP2p.mobile.scanning" : "remoteP2p.mobile.scanQrButton"),
+                onClick: onPair,
+              },
+            ]
+          : []
       }
-    } finally {
-      setP2pBusy(null);
-    }
+      error={error}
+      status={t("remoteP2p.mobile.emptyBody")}
+      title={t("remoteP2p.mobile.emptyTitle")}
+      tone={error ? "warn" : "idle"}
+    >
+      <ol className="pc-connect-hero__steps">
+        <li>
+          {t("remoteP2p.mobile.stepOpen", {
+            page: t("system.title"),
+            section: t("remoteP2p.section.navTitle"),
+          })}
+        </li>
+        <li>{t("remoteP2p.mobile.stepScan", { button: t("remoteP2p.desktop.generateQr") })}</li>
+      </ol>
+    </PcConnectionHero>
+  );
+}
+
+/** A paired computer, whatever its link is doing right now. */
+function PairedHero({ connection, onPair }: HeroProps) {
+  const { t } = useOptionalI18n();
+  const { busy, config, connect, disconnect, error, retrySeconds, scanAvailable, snapshot } = connection;
+  const view = describeP2pConnection(snapshot.state);
+  const connected = snapshot.state === "connected";
+  const pathKey = connected ? connectionPathKey(snapshot.pathType) : null;
+  const endpointId = snapshot.pcEndpointId || config.pcEndpointId || "";
+
+  const disconnectAction = (label: string, kind: PcConnectionHeroAction["kind"]): PcConnectionHeroAction => ({
+    // A try that is under way can be called off; pairing and the rest have to finish first.
+    disabled: busy !== null && busy !== "connect",
+    kind,
+    label,
+    onClick: () => void disconnect(),
+  });
+  const mainActions: Record<PcConnectionAction, PcConnectionHeroAction[]> = {
+    cancel: [disconnectAction(t("common.cancel"), "tonal")],
+    connect: [
+      {
+        disabled: busy !== null,
+        kind: "primary",
+        label: t("remoteP2p.mobile.connectButton"),
+        onClick: () => void connect(),
+      },
+    ],
+    disconnect: [disconnectAction(t("remoteP2p.mobile.disconnectButton"), "tonal")],
+    pair: [
+      {
+        disabled: busy !== null,
+        icon: <QrCode aria-hidden />,
+        kind: "primary",
+        label: t(scanAvailable ? "remoteP2p.mobile.rescanButton" : "remoteP2p.mobile.pasteUriLabel"),
+        onClick: onPair,
+      },
+    ],
+    reconnect: [
+      {
+        disabled: busy !== null,
+        kind: "primary",
+        label: t("remoteP2p.mobile.reconnectButton"),
+        onClick: () => void connect(),
+      },
+      disconnectAction(t("remoteP2p.mobile.stopButton"), "plain"),
+    ],
   };
 
-  const handleReconnect = async () => {
-    setP2pBusy("connect");
-    setP2pErrorKey(null);
-    try {
-      const res = await p2pConnectionManager.connectNow();
-      if (res.state === "connected") await queryClient.invalidateQueries();
-    } finally {
-      setP2pBusy(null);
-    }
-  };
+  const status = [
+    t(view.statusKey),
+    pathKey ? t(pathKey) : null,
+    connected && snapshot.rttMs != null ? t("remoteP2p.mobile.rttValue", { ms: snapshot.rttMs }) : null,
+  ].filter(Boolean);
+  const retryNote =
+    view.action === "reconnect" && snapshot.retryAttempt > 0 && retrySeconds > 0
+      ? t("remoteP2p.mobile.retryInfo", { attempt: snapshot.retryAttempt, seconds: retrySeconds })
+      : null;
 
-  const handleDisconnect = async () => {
-    setP2pBusy("disconnect");
-    try {
-      await p2pConnectionManager.disconnectManual();
-      await queryClient.invalidateQueries();
-    } finally {
-      setP2pBusy(null);
-    }
-  };
+  return (
+    <PcConnectionHero
+      actions={mainActions[view.action]}
+      // While the phone keeps trying, what went wrong is advice and not yet a failure.
+      error={view.tone === "warn" ? null : error}
+      notes={[
+        snapshot.relayDataSaver ? t("remoteP2p.mobile.relayDataSaver") : null,
+        view.tone === "warn" ? error : null,
+        retryNote,
+      ]}
+      status={status.join(" · ")}
+      title={
+        snapshot.pcName || config.pcName || (endpointId ? shortEndpointId(endpointId) : t("ops.runtime.tabRemoteIdle"))
+      }
+      tone={view.tone}
+    />
+  );
+}
 
-  const handleUnbind = async () => {
-    setP2pBusy("unbind");
-    try {
-      await p2pConnectionManager.unbind();
-      setPairedPcId("");
-      setPairedPcName("");
-      setPairedRelayUrl("");
-      await queryClient.invalidateQueries();
-    } finally {
-      setP2pBusy(null);
-    }
+/** A computer reached by its address on the same network. */
+function LanHero({ connection, onPair }: HeroProps) {
+  const { t } = useOptionalI18n();
+  const { busy, config, error, lanError, lanReachability, recheckLan, scanAvailable, switchMode } = connection;
+  const offline = lanReachability === "offline";
+  const leave: PcConnectionHeroAction = {
+    kind: offline ? "plain" : "tonal",
+    label: t("remoteP2p.mobile.disconnectButton"),
+    onClick: () => void switchMode("standalone", config.url, config.token),
   };
-
-  const handleSaveCustomRelay = () => {
-    const port = Number.parseInt(customRelayQuicPort.trim(), 10);
-    saveRemoteBridgeConfig({
-      bootstrapUrl: bootstrapUrl.trim(),
-      customRelayEnabled,
-      customRelayQuicPort: Number.isFinite(port) && port >= 0 && port <= 65535 ? port : 7842,
-      customRelayUrl: customRelayUrl.trim(),
-    });
-    showToast({ kind: "success", title: t("remoteP2p.desktop.savedSuccess") });
+  const retry: PcConnectionHeroAction = {
+    kind: "primary",
+    label: t("remoteP2p.mobile.retryButton"),
+    onClick: recheckLan,
   };
-
-  const handleTestRemoteBridge = async () => {
-    setTestingRemote(true);
-    setRemoteStatusMsg("");
-    setRemoteStatusKind(null);
-    try {
-      const result = await testRemotePcBridge({ bridgeUrl: remoteUrl, token: remoteToken });
-      setRemoteStatusMsg(result.message);
-      setRemoteStatusKind("ok");
-      showToast({ kind: "success", title: t("ops.runtime.pcConnected"), message: result.message });
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      setRemoteStatusMsg(msg);
-      setRemoteStatusKind("error");
-      showToast({ kind: "error", title: t("ops.runtime.pcConnectFailed"), message: msg });
-    } finally {
-      setTestingRemote(false);
-    }
+  // A paired computer has its own rows below; without one this is the only place to scan from.
+  const scan: PcConnectionHeroAction = {
+    disabled: busy !== null,
+    icon: <QrCode aria-hidden />,
+    kind: "plain",
+    label: t(busy === "scan" ? "remoteP2p.mobile.scanning" : "remoteP2p.mobile.scanQrButton"),
+    onClick: onPair,
   };
+  return (
+    <PcConnectionHero
+      actions={[...(offline ? [retry] : []), leave, ...(scanAvailable && !config.pcEndpointId ? [scan] : [])]}
+      error={error}
+      notes={[config.url.replace(/^https?:\/\//, ""), offline ? lanError : null]}
+      status={t(
+        lanReachability === "ok"
+          ? "remoteP2p.mobile.state.connected"
+          : offline
+            ? "remoteP2p.mobile.lanOffline"
+            : "remoteP2p.mobile.state.connecting",
+      )}
+      title={t("remoteP2p.mobile.lanTitle")}
+      tone={lanReachability === "ok" ? "ok" : offline ? "warn" : "busy"}
+    />
+  );
+}
 
-  const handleApplyConnectionMode = async (nextMode: MobileConnectionMode) => {
-    const cleanUrl = remoteUrl.trim().replace(/\/+$/, "");
-    if (nextMode === "remote-pc" && !cleanUrl) {
-      showToast({
-        kind: "error",
-        title: t("ops.runtime.pcAddressRequiredTitle"),
-        message: t("ops.runtime.pcAddressRequiredMsg"),
-      });
-      return;
-    }
-    setConnectionMode(nextMode);
-    await p2pConnectionManager.switchToLanOrStandalone({
-      mode: nextMode,
-      url: cleanUrl,
-      token: remoteToken.trim(),
-    });
-    await queryClient.invalidateQueries();
-    showToast({
-      kind: "success",
-      title: nextMode === "remote-pc" ? t("ops.runtime.switchedPcTitle") : t("ops.runtime.switchedStandaloneTitle"),
-      message: nextMode === "remote-pc" ? t("ops.runtime.switchedPcMsg") : t("ops.runtime.switchedStandaloneMsg"),
-    });
+/** What to do with the paired computer besides connecting to it. */
+function PairedPcRows({ connection, onPair }: HeroProps) {
+  const { t } = useOptionalI18n();
+  const { busy, config, connect, lanActive, setAutoConnect, snapshot, switchMode, unbind } = connection;
+  const [confirming, setConfirming] = useState(false);
+  const name = config.pcName || shortEndpointId(config.pcEndpointId ?? "");
+  // Disconnected, the app still waits for this computer; leaving it for the phone's own models keeps the pairing.
+  const canLeave =
+    config.mode === "remote-pc" && !lanActive && (snapshot.state === "idle" || snapshot.state === "auth_revoked");
+  return (
+    <div className="pc-connect__card">
+      {lanActive ? (
+        <button className="pc-connect__row" disabled={busy !== null} onClick={() => void connect()} type="button">
+          <span className="pc-connect__row-label">{t("remoteP2p.mobile.switchTo", { name })}</span>
+        </button>
+      ) : (
+        <Switch
+          checked={config.autoConnect !== false}
+          className="pc-connect__row pc-connect__switch"
+          onChange={(event) => setAutoConnect(event.target.checked)}
+        >
+          {t("remoteP2p.mobile.autoConnectLabel")}
+        </Switch>
+      )}
+      {canLeave ? (
+        <button
+          className="pc-connect__row"
+          disabled={busy !== null}
+          onClick={() => void switchMode("standalone", config.url, config.token)}
+          type="button"
+        >
+          <span className="pc-connect__row-label">{t("remoteP2p.mobile.phoneOnly")}</span>
+        </button>
+      ) : null}
+      <button className="pc-connect__row" disabled={busy !== null} onClick={onPair} type="button">
+        <span className="pc-connect__row-label">{t("remoteP2p.mobile.changePc")}</span>
+      </button>
+      <button
+        className="pc-connect__row pc-connect__row--danger"
+        disabled={busy !== null}
+        onClick={() => setConfirming(true)}
+        type="button"
+      >
+        <span className="pc-connect__row-label">{t("remoteP2p.mobile.unbindButton")}</span>
+      </button>
+      <AlertDialog
+        body={t("remoteP2p.mobile.unbindBody", { name })}
+        cancelLabel={t("common.cancel")}
+        closeLabel={t("common.close")}
+        confirmLabel={t("remoteP2p.mobile.unbindConfirm")}
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => {
+          setConfirming(false);
+          void unbind();
+        }}
+        open={confirming}
+        title={t("remoteP2p.mobile.unbindTitle")}
+      />
+    </div>
+  );
+}
+
+/** Connects the phone to a computer: the state and one main button first, everything else below it. */
+export function RemotePcConnectionTab({ initialTransport }: RemotePcConnectionTabProps) {
+  const connection = usePcConnection();
+  const { config, lanActive, scan, scanAvailable, snapshot } = connection;
+  const paired = Boolean(config.pcEndpointId);
+  const [method, setMethod] = useState<PcConnectionMethod | null>(() => {
+    if (initialTransport === "lan") return "lan";
+    return scanAvailable || paired || lanActive ? null : "paste";
+  });
+  const pair = () => {
+    if (scanAvailable) void scan();
+    else setMethod("paste");
   };
-
-  const activePcId = snapshot.pcEndpointId || pairedPcId;
-  const activePcName = snapshot.pcName || pairedPcName;
-  const activeRelay = snapshot.relayUrl || pairedRelayUrl;
-  const displayError =
-    (p2pErrorKey ? t(p2pErrorKey) : null) ?? (snapshot.errorI18nKey ? t(snapshot.errorI18nKey) : snapshot.errorMessage);
-  const lanActive = connectionMode === "remote-pc" && getRemoteBridgeConfig().transportType !== "iroh";
 
   return (
     <div className="pc-connect">
-      <div className="pc-connect__tabs" role="tablist">
-        <button
-          aria-selected={transportTab === "p2p"}
-          className="pc-connect__tab"
-          data-active={transportTab === "p2p" ? "true" : "false"}
-          onClick={() => setTransportTab("p2p")}
-          role="tab"
-          type="button"
-        >
-          <Laptop aria-hidden size={15} />
-          <span>{t("remoteP2p.tab.p2p")}</span>
-        </button>
-        <button
-          aria-selected={transportTab === "lan"}
-          className="pc-connect__tab"
-          data-active={transportTab === "lan" ? "true" : "false"}
-          onClick={() => setTransportTab("lan")}
-          role="tab"
-          type="button"
-        >
-          <Wifi aria-hidden size={15} />
-          <span>{t("remoteP2p.tab.lan")}</span>
-        </button>
-      </div>
-
-      {transportTab === "p2p" ? (
-        <div className="pc-connect__stack">
-          <div className="pc-connect__card">
-            <div className="pc-connect__card-head">
-              <div className="pc-connect__title-wrap">
-                <span aria-hidden className="pc-connect__dot" data-state={snapshot.state} />
-                <strong>
-                  {activePcId ? activePcName || shortId(activePcId) : t("remoteP2p.mobile.statusCardTitle")}
-                </strong>
-              </div>
-              <span className="pc-connect__badge" data-state={snapshot.state}>
-                {t(stateLabelKey(snapshot.state))}
-              </span>
-            </div>
-
-            {activePcId ? (
-              <div className="pc-connect__meta">
-                <code>{shortId(activePcId)}</code>
-                {activeRelay ? <span className="pc-connect__relay">{activeRelay}</span> : null}
-              </div>
-            ) : null}
-
-            {snapshot.state === "connected" ? (
-              <p className="pc-connect__path">
-                {t(pathLabelKey(snapshot.pathType))}
-                {snapshot.rttMs != null ? ` · ${t("remoteP2p.mobile.rttValue", { ms: snapshot.rttMs })}` : ""}
-              </p>
-            ) : null}
-
-            {snapshot.relayDataSaver ? (
-              <p className="pc-connect__callout" data-tone="warn">
-                {t("remoteP2p.mobile.relayDataSaver")}
-              </p>
-            ) : null}
-
-            {(snapshot.state === "reconnecting" || snapshot.state === "peer_offline") && snapshot.retryAttempt > 0 ? (
-              <p className="pc-connect__hint">
-                {t("remoteP2p.mobile.retryInfo", { attempt: snapshot.retryAttempt, seconds: retrySeconds })}
-              </p>
-            ) : null}
-
-            {displayError ? (
-              <p className="pc-connect__callout" data-tone="danger" role="alert">
-                {displayError}
-              </p>
-            ) : null}
-
-            {activePcId ? (
-              <>
-                <hr className="pc-connect__divider" />
-                <Switch
-                  checked={autoConnect}
-                  onChange={(e) => {
-                    setAutoConnect(e.target.checked);
-                    p2pConnectionManager.setAutoConnect(e.target.checked);
-                  }}
-                >
-                  {t("remoteP2p.mobile.autoConnectLabel")}
-                </Switch>
-                <div className="pc-connect__actions">
-                  <Button
-                    disabled={p2pBusy !== null}
-                    icon={<RefreshCw aria-hidden className="button__icon" />}
-                    onClick={() => void handleReconnect()}
-                    type="button"
-                  >
-                    {t("remoteP2p.mobile.reconnectButton")}
-                  </Button>
-                  {snapshot.state !== "idle" ? (
-                    <Button
-                      disabled={p2pBusy !== null}
-                      icon={<WifiOff aria-hidden className="button__icon" />}
-                      onClick={() => void handleDisconnect()}
-                      type="button"
-                    >
-                      {t("remoteP2p.mobile.disconnectButton")}
-                    </Button>
-                  ) : null}
-                  <Button
-                    disabled={p2pBusy !== null}
-                    icon={<Unlink aria-hidden className="button__icon" />}
-                    onClick={() => void handleUnbind()}
-                    type="button"
-                    variant="danger"
-                  >
-                    {t("remoteP2p.mobile.unbindButton")}
-                  </Button>
-                </div>
-              </>
-            ) : null}
-          </div>
-
-          <div className="pc-connect__card">
-            <p className="pc-connect__hint">{t("remoteP2p.mobile.hint")}</p>
-            {tauriAvailable ? (
-              <Button
-                className="pc-connect__scan-btn"
-                disabled={p2pBusy !== null}
-                icon={<Camera aria-hidden className="button__icon" />}
-                onClick={() => void handleScanQr()}
-                type="button"
-                variant="primary"
-              >
-                {p2pBusy === "scan" ? t("remoteP2p.mobile.scanning") : t("remoteP2p.mobile.scanQrButton")}
-              </Button>
-            ) : null}
-
-            <label className="pc-connect__field">
-              <span>{t("remoteP2p.mobile.pasteUriLabel")}</span>
-              <div className="pc-connect__uri-row">
-                <TextInput
-                  onChange={(e) => {
-                    setUriInput(e.target.value);
-                    if (p2pErrorKey === "remoteP2p.error.invalidPairingUri") {
-                      setP2pErrorKey(null);
-                    }
-                  }}
-                  placeholder={t("remoteP2p.mobile.pasteUriPlaceholder")}
-                  value={uriInput}
-                />
-                <Button
-                  disabled={p2pBusy !== null || !uriInput.trim()}
-                  icon={<Link2 aria-hidden className="button__icon" />}
-                  onClick={() => void handlePairUri()}
-                  type="button"
-                  variant={tauriAvailable ? "default" : "primary"}
-                >
-                  {p2pBusy === "pair" ? t("remoteP2p.mobile.pairing") : t("remoteP2p.mobile.pairButton")}
-                </Button>
-              </div>
-            </label>
-          </div>
-
-          <RemoteRelayOverrideDetails
-            bootstrapUrl={bootstrapUrl}
-            customRelayEnabled={customRelayEnabled}
-            customRelayQuicPort={customRelayQuicPort}
-            customRelayUrl={customRelayUrl}
-            onChangeBootstrapUrl={setBootstrapUrl}
-            onChangeCustomRelayEnabled={setCustomRelayEnabled}
-            onChangeCustomRelayQuicPort={setCustomRelayQuicPort}
-            onChangeCustomRelayUrl={setCustomRelayUrl}
-            onSave={handleSaveCustomRelay}
-          />
-        </div>
+      {snapshot.state !== "idle" || (paired && !lanActive) ? (
+        <PairedHero connection={connection} onPair={pair} />
+      ) : lanActive ? (
+        <LanHero connection={connection} onPair={pair} />
       ) : (
-        <LanBridgePanel
-          connectionMode={connectionMode}
-          lanActive={lanActive}
-          onApplyConnectionMode={handleApplyConnectionMode}
-          onChangeToken={setRemoteToken}
-          onChangeUrl={setRemoteUrl}
-          onTestRemoteBridge={handleTestRemoteBridge}
-          remoteStatusKind={remoteStatusKind}
-          remoteStatusMsg={remoteStatusMsg}
-          remoteToken={remoteToken}
-          remoteUrl={remoteUrl}
-          testingRemote={testingRemote}
-        />
+        <UnpairedHero connection={connection} onPair={pair} />
       )}
+      {paired ? <PairedPcRows connection={connection} onPair={pair} /> : null}
+      <PcConnectionMethods connection={connection} onOpenChange={setMethod} open={method} />
     </div>
   );
 }
