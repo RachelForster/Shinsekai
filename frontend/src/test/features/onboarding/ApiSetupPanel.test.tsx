@@ -1,12 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_TTS_SERVER_URL, HTTPS_DEFAULT_TTS_SERVER_URL } from "../../../features/api-settings/apiSettingsUtils";
 import { ApiSetupPanel } from "../../../features/onboarding/steps/ApiSetupPanel";
 import { I18nProvider } from "../../../shared/i18n";
 import { sampleConfig } from "../../../shared/platform/sampleData";
 import { ToastProvider } from "../../../shared/ui";
+import { stubViewport } from "../chat-workspace/viewport";
 
 const mocks = vi.hoisted(() => ({
   cancelTtsBundleDownload: vi.fn(),
@@ -43,6 +44,12 @@ function renderPanel() {
   );
 }
 
+/** The address and model appear once the service has a name. */
+function chooseOwnService(provider: string) {
+  fireEvent.click(screen.getByRole("radio", { name: /我用别的服务/ }));
+  fireEvent.change(screen.getByLabelText("服务商"), { target: { value: provider } });
+}
+
 function appConfigForOnboarding(overrides: Partial<typeof sampleConfig.api_config> = {}) {
   return {
     ...sampleConfig,
@@ -59,6 +66,8 @@ function appConfigForOnboarding(overrides: Partial<typeof sampleConfig.api_confi
 }
 
 describe("ApiSetupPanel", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getTtsBundleRecommendation.mockResolvedValue({
@@ -209,14 +218,13 @@ describe("ApiSetupPanel", () => {
     );
 
     renderPanel();
-    const apiKeyInput = await screen.findByLabelText("API Key");
-    const modelInput = screen.getByRole("combobox", { name: "模型 ID" });
-
-    const downloadButton = screen.getByRole("button", { name: "一键下载语音包" });
+    const downloadButton = await screen.findByRole("button", { name: "一键下载语音包" });
     await waitFor(() => expect(downloadButton).toBeEnabled());
     fireEvent.click(downloadButton);
 
-    fireEvent.change(apiKeyInput, { target: { value: "sk-concurrent" } });
+    chooseOwnService("Deepseek");
+    const modelInput = screen.getByRole("combobox", { name: "模型 ID" });
+    fireEvent.change(screen.getByLabelText("API Key"), { target: { value: "sk-concurrent" } });
     fireEvent.change(modelInput, { target: { value: "deepseek-chat" } });
     fireEvent.blur(modelInput);
 
@@ -255,7 +263,7 @@ describe("ApiSetupPanel", () => {
     );
 
     renderPanel();
-    expect(await screen.findByLabelText("基础地址")).toBeInTheDocument();
+    expect(await screen.findByLabelText("API Key")).toBeInTheDocument();
     expect(screen.queryByText("已完成")).not.toBeInTheDocument();
 
     const downloadButton = screen.getByRole("button", { name: "一键下载语音包" });
@@ -321,10 +329,11 @@ describe("ApiSetupPanel", () => {
     mocks.fetchLlmModels.mockResolvedValue([{ id: "qwen2.5:7b", tags: ["text"] }]);
 
     renderPanel();
-    const providerSelect = await screen.findByLabelText("服务商");
+    await screen.findByLabelText("API Key");
+    chooseOwnService("Deepseek");
     expect(screen.getByLabelText("模型 ID")).toHaveAttribute("placeholder", "deepseek-chat");
 
-    fireEvent.change(providerSelect, { target: { value: "Ollama" } });
+    fireEvent.change(screen.getByLabelText("服务商"), { target: { value: "Ollama" } });
     expect(screen.getByText("本地 Ollama 模型无需 API Key，留空即可。")).toBeInTheDocument();
     expect(screen.getByLabelText("模型 ID")).toHaveAttribute("placeholder", "qwen2.5:7b");
 
@@ -388,7 +397,7 @@ describe("ApiSetupPanel", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "一键下载语音包" })).toBeEnabled());
   });
 
-  it("keeps the voice download section open when Qwen3-TTS GGUF is selected without verified local assets", async () => {
+  it("does not call the built-in voice ready when Qwen3-TTS GGUF is selected without verified local assets", async () => {
     mocks.getAppConfig.mockResolvedValue(
       appConfigForOnboarding({
         tts_provider: "qwen3-tts-gguf",
@@ -404,11 +413,13 @@ describe("ApiSetupPanel", () => {
     const downloadButton = screen.getByRole("button", { name: "一键下载语音包" });
     const detailsEl = downloadButton.closest("details");
     expect(detailsEl).not.toBeNull();
-    expect(detailsEl?.open).toBe(true);
+    // Voice is an extra: the step shows the AI first and keeps this folded.
+    expect(detailsEl?.open).toBe(false);
     await waitFor(() => expect(downloadButton).toBeEnabled());
   });
 
-  it("opens quick free-tier LLM presets modal on trigger click and applies preset", async () => {
+  it("opens quick free-tier LLM presets modal on the phone and applies preset", async () => {
+    stubViewport(true);
     mocks.getAppConfig.mockResolvedValue(appConfigForOnboarding({ llm_api_key: {}, llm_model: {} }));
 
     renderPanel();

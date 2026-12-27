@@ -40,4 +40,5 @@ export * from "./useRegionScreenshot";
 export * from "./AppearancePicker";
 export * from "./BottomSheet";
 export * from "./MobileTopBarSlot";
+export * from "./MobileStepChrome";
 export * from "./MobileAddButton";

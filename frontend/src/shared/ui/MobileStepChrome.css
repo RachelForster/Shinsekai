@@ -1,0 +1,140 @@
+/* The frame of a flow in steps on the phone: the count and progress at the top, the buttons at the bottom. */
+
+.m3-top-app-bar .mobile-step-count {
+  padding: 0 12px 0 8px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mobile-step-progress {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  margin: calc(var(--mobile-space-3) * -1) calc(var(--mobile-page-gutter) * -1) 0;
+  padding: 4px 20px 8px;
+  background: var(--m3-bg-canvas);
+  /* Covers the strip between the title bar and the bar while the page scrolls under it. */
+  box-shadow: 0 -16px 0 var(--m3-bg-canvas);
+}
+
+.mobile-step-progress__track {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--m3-card-border);
+}
+
+.mobile-step-progress__fill {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--m3-filled);
+  transition: width 0.2s ease;
+}
+
+/* ── Bottom bar ── */
+
+.mobile-step-footer {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--m3-card-border);
+  background: var(--m3-card-bg);
+}
+
+.mobile-step-footer__error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.mobile-step-footer__actions {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* A launcher that reports its own error (the script launcher does) shows it above the buttons. */
+.mobile-step-footer__actions > [role="alert"] {
+  flex: 0 0 100%;
+  order: -1;
+  margin: 0;
+  color: var(--color-danger);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.app-shell .mobile-step-footer__actions > .button {
+  height: 52px;
+  min-height: 52px;
+  padding: 0 24px;
+  border-radius: var(--m3-shape-full);
+  box-shadow: none;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Outweighs the shell's rule for plain buttons, which is five classes deep. */
+.app-shell .mobile-step-footer .mobile-step-footer__actions > .button.mobile-step-footer__back:not(.button--primary),
+.app-shell
+  .mobile-step-footer
+  .mobile-step-footer__actions
+  > .button.mobile-step-footer__back:not(.button--primary):hover:not(:disabled) {
+  flex: none;
+  border: 1px solid var(--m3-card-border);
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+}
+
+.app-shell .mobile-step-footer__actions > .button--primary,
+.app-shell .mobile-step-footer__actions > .button--primary:hover:not(:disabled) {
+  flex: 1;
+  min-width: 0;
+  gap: 8px;
+  border: 0;
+  background: var(--m3-filled);
+  color: var(--m3-on-filled);
+}
+
+.mobile-step-footer__actions > .button--primary .button__icon {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+.app-shell .mobile-step-footer__actions > .button--primary:disabled {
+  background: var(--m3-surface-container-highest);
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
+/* ── In a window made wider than a phone: part of the column instead of the screen's edges ── */
+
+@media (min-width: 761px) {
+  .mobile-step-progress {
+    position: static;
+    width: min(100%, 640px);
+    margin: 0 auto;
+    padding: 4px;
+    box-shadow: none;
+  }
+
+  .mobile-step-footer {
+    position: sticky;
+    /* Reaches into the page's own bottom margin, so nothing shows through below the bar. */
+    bottom: calc(var(--settings-page-gutter) * -1);
+    padding: 12px 0;
+    background: var(--m3-bg-canvas);
+  }
+}

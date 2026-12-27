@@ -13,6 +13,7 @@ import {
 } from "../../../entities/config/repository";
 import type { ApiConfig } from "../../../entities/config/types";
 import { useDebouncedAutoSave } from "../../../shared/hooks/useDebouncedAutoSave";
+import { useIsPhoneViewport } from "../../../shared/hooks/useIsPhoneViewport";
 import { useI18n } from "../../../shared/i18n";
 import { isDesktopOnlyFeaturesHidden } from "../../../shared/platform/runtimeTarget";
 import type { LlmModelOption, TtsBundleDownloadResult } from "../../../shared/platform/types";
@@ -41,6 +42,8 @@ import {
   type ModelFetchStatus,
 } from "../onboardingUtils";
 import { LlmConnectionCard } from "./LlmConnectionCard";
+import type { LlmConnectionProps } from "./LlmConnectionFields";
+import { LlmServicePicker } from "./LlmServicePicker";
 import { VoiceBundleCard } from "./VoiceBundleCard";
 
 type AppConfigResult = Awaited<ReturnType<typeof getAppConfig>>;
@@ -53,6 +56,7 @@ interface ApiSetupPanelProps {
 
 export function ApiSetupPanel({ flushSaveRef, onBusyChange, onDirtyChange }: ApiSetupPanelProps) {
   const { t } = useI18n();
+  const isPhone = useIsPhoneViewport();
   const desktopOnlyHidden = isDesktopOnlyFeaturesHidden();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
@@ -412,67 +416,67 @@ export function ApiSetupPanel({ flushSaveRef, onBusyChange, onDirtyChange }: Api
     );
   }
 
+  const connection: LlmConnectionProps = {
+    apiKey,
+    autoSaveErrorMessage: autoSave.errorMessage,
+    autoSavePhase: autoSave.phase,
+    availableModelOptions,
+    baseUrl,
+    canSave,
+    isConnectionVerified: Boolean(verifiedLlmKey && verifiedLlmKey === currentLlmKey),
+    isDirty,
+    llmConfigured,
+    llmSummary,
+    model,
+    modelFieldHelp,
+    onApiKeyBlur: handleFieldBlurWithModelFetch,
+    onApiKeyChange: (nextApiKey) => {
+      modelFetchSeqRef.current += 1;
+      setModelOptions([]);
+      setModelFetchStatus({ kind: "idle" });
+      updateDraft((current) => ({
+        ...current,
+        llm_api_key: updateProviderValue(current.llm_api_key, provider, nextApiKey),
+      }));
+    },
+    onApplyQuickPreset: handleApplyQuickPreset,
+    onAutoSaveRetry: autoSave.retry,
+    onBaseUrlBlur: handleFieldBlurWithModelFetch,
+    onBaseUrlChange: (nextBaseUrl) => {
+      modelFetchSeqRef.current += 1;
+      setModelOptions([]);
+      setModelFetchStatus({ kind: "idle" });
+      updateDraft((current) => ({
+        ...current,
+        llm_base_url: nextBaseUrl,
+        llm_base_urls: updateProviderValue(current.llm_base_urls, provider, nextBaseUrl),
+      }));
+    },
+    onModelBlur: () => autoSave.flush(),
+    onModelChange: (value) =>
+      updateDraft((current) => ({
+        ...current,
+        llm_model: updateProviderValue(current.llm_model, provider, value),
+      })),
+    onProviderChange: handleProviderChange,
+    onTestConnection: () => draft && testMutation.mutate(draft),
+    provider,
+    providerChoices,
+    requiresApiKey,
+    testing: testMutation.isPending,
+  };
+
   return (
     <OnboardingPanelLayout
-      description={t("onboarding.api.description")}
+      description={t(isPhone ? "onboarding.mobile.api.description" : "onboarding.quick.api.description")}
       done={llmConfigured && !isDirty}
-      title={t("onboarding.api.title")}
+      title={t(isPhone ? "onboarding.mobile.api.title" : "onboarding.quick.api.title")}
     >
-      <LlmConnectionCard
-        apiKey={apiKey}
-        autoSaveErrorMessage={autoSave.errorMessage}
-        autoSavePhase={autoSave.phase}
-        availableModelOptions={availableModelOptions}
-        baseUrl={baseUrl}
-        canSave={canSave}
-        isConnectionVerified={Boolean(verifiedLlmKey && verifiedLlmKey === currentLlmKey)}
-        isDirty={isDirty}
-        llmConfigured={llmConfigured}
-        llmSummary={llmSummary}
-        model={model}
-        modelFieldHelp={modelFieldHelp}
-        onApiKeyBlur={handleFieldBlurWithModelFetch}
-        onApiKeyChange={(nextApiKey) => {
-          modelFetchSeqRef.current += 1;
-          setModelOptions([]);
-          setModelFetchStatus({ kind: "idle" });
-          updateDraft((current) => ({
-            ...current,
-            llm_api_key: updateProviderValue(current.llm_api_key, provider, nextApiKey),
-          }));
-        }}
-        onApplyQuickPreset={handleApplyQuickPreset}
-        onAutoSaveRetry={autoSave.retry}
-        onBaseUrlBlur={handleFieldBlurWithModelFetch}
-        onBaseUrlChange={(nextBaseUrl) => {
-          modelFetchSeqRef.current += 1;
-          setModelOptions([]);
-          setModelFetchStatus({ kind: "idle" });
-          updateDraft((current) => ({
-            ...current,
-            llm_base_url: nextBaseUrl,
-            llm_base_urls: updateProviderValue(current.llm_base_urls, provider, nextBaseUrl),
-          }));
-        }}
-        onModelBlur={() => autoSave.flush()}
-        onModelChange={(value) =>
-          updateDraft((current) => ({
-            ...current,
-            llm_model: updateProviderValue(current.llm_model, provider, value),
-          }))
-        }
-        onProviderChange={handleProviderChange}
-        onTestConnection={() => draft && testMutation.mutate(draft)}
-        provider={provider}
-        providerChoices={providerChoices}
-        requiresApiKey={requiresApiKey}
-        testing={testMutation.isPending}
-      />
+      {isPhone ? <LlmConnectionCard {...connection} /> : <LlmServicePicker {...connection} />}
 
       {desktopOnlyHidden ? null : (
         <VoiceBundleCard
           baseApiConfig={persistedApiConfig}
-          defaultOpen={!isBundledQwen3TtsReady}
           isBundledQwen3TtsReady={isBundledQwen3TtsReady}
           onBusyChange={setTtsBusy}
           onRetryRecommendation={() => void recommendationQuery.refetch()}

@@ -225,6 +225,8 @@ export interface TemplatesPlatform {
   listDialogFormats: () => Promise<DialogFormatOption[]>;
   save: (template: TemplateSummary) => Promise<TemplateSummary>;
   savePresets: (library: UserPromptPresetLibrary) => Promise<UserPromptPresetLibrary>;
+  /** Records a launch made anywhere but on the setup page, whose own options stay as they are. */
+  saveLaunch: (session: TemplateLaunchSession) => Promise<TemplateLaunchSession>;
   saveSession: (session: TemplateLaunchSession) => Promise<TemplateLaunchSession>;
   /** Remembers the setup page's options without recording a launch. */
   saveSetupDraft: (session: TemplateLaunchSession) => Promise<TemplateLaunchSession>;

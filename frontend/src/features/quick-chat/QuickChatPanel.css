@@ -1,0 +1,146 @@
+.quick-chat {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-4);
+  border: 1px solid var(--m3-card-border, var(--color-border));
+  border-radius: 20px;
+  padding: 24px;
+  background: var(--m3-card-bg, var(--color-surface));
+  box-shadow: var(--m3-card-shadow, none);
+}
+
+.quick-chat__header {
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.quick-chat__title,
+.quick-chat__missing-text h2 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.quick-chat__composer {
+  display: flex;
+  min-width: 0;
+  align-items: flex-end;
+  gap: 10px;
+  border: 1px solid var(--m3-field-border, var(--color-border));
+  border-radius: 18px;
+  padding: 8px;
+  background: var(--m3-field-bg, var(--color-bg-input));
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.quick-chat__composer:focus-within {
+  border-color: var(--m3-primary, var(--color-accent-primary));
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--m3-primary, var(--color-accent-primary)) 16%, transparent);
+}
+
+/* The frame around the box and the button is the field; the box itself has none. */
+.quick-chat__composer .quick-chat__input.textarea:is(*, :hover, :focus, :disabled) {
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  border: 0;
+  padding: 7px 10px;
+  background: transparent;
+  box-shadow: none;
+  font-size: 15px;
+  resize: none;
+}
+
+.quick-chat__start.button {
+  flex: 0 0 auto;
+}
+
+.quick-chat__ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.quick-chat__idea {
+  border: 1px solid var(--m3-card-border, var(--color-border));
+  border-radius: 999px;
+  padding: 7px 14px;
+  color: var(--color-text-secondary);
+  background: var(--m3-inner-bg, transparent);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.3;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.quick-chat__idea:hover:not(:disabled) {
+  color: var(--m3-on-secondary-container, var(--color-text-primary));
+  background: var(--m3-secondary-container, var(--color-surface-hover));
+}
+
+.quick-chat__idea:focus-visible {
+  outline: 2px solid var(--color-accent-primary);
+  outline-offset: 2px;
+}
+
+.quick-chat__note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.quick-chat--missing {
+  justify-items: center;
+  padding-block: 32px;
+  text-align: center;
+}
+
+.quick-chat__mascot {
+  width: 168px;
+  aspect-ratio: 1;
+}
+
+.quick-chat__missing-text {
+  display: grid;
+  max-width: 420px;
+  gap: 6px;
+}
+
+.quick-chat__missing-text p {
+  margin: 0;
+  color: var(--color-text-muted);
+  line-height: 1.6;
+}
+
+.quick-chat--compact {
+  gap: var(--space-3);
+  padding: 16px 18px 18px;
+}
+
+.quick-chat--compact :is(.quick-chat__title, .quick-chat__missing-text h2) {
+  font-size: 16px;
+}
+
+.quick-chat--compact .quick-chat__composer {
+  align-items: center;
+  border-radius: 999px;
+  padding: 5px 5px 5px 10px;
+}
+
+.quick-chat--compact.quick-chat--missing {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  justify-items: start;
+  padding-block: 16px;
+  text-align: start;
+}

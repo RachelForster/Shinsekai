@@ -105,17 +105,18 @@
   }
 }
 
-.guided-flow__step[data-selected="true"] {
-  border-color: var(--color-accent-border-strong);
-  color: var(--color-text-primary);
-  background: var(--color-accent-bg-hover);
-}
-
 .guided-flow__step[data-complete="true"] {
   border-color: color-mix(in oklch, var(--color-accent-primary) 22%, var(--color-border));
   color: var(--color-text-primary);
   background: color-mix(in oklch, var(--color-accent-primary) 3%, var(--color-surface));
   box-shadow: none;
+}
+
+/* After "complete": a finished step that is open still shows that it is the open one. */
+.guided-flow__step[data-selected="true"] {
+  border-color: var(--color-accent-border-strong);
+  color: var(--color-text-primary);
+  background: var(--color-accent-bg-hover);
 }
 
 .guided-flow__step[data-complete="true"]:active {

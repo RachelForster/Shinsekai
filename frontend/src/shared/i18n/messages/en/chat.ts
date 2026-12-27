@@ -8,6 +8,7 @@ import { chatReplayEnMessages } from "./chatReplay";
 import { chatConversationEnMessages } from "./chatConversation";
 import { chatConfigEnMessages } from "./chatConfig";
 import { chatMediaEnMessages } from "./chatMedia";
+import { chatWorkspaceMobileEnMessages } from "./chatWorkspaceMobile";
 
 export const chatEnMessages: Record<ChatMessageKey, string> = {
   "chat.stats.label": "Character stats",
@@ -196,4 +197,5 @@ export const chatEnMessages: Record<ChatMessageKey, string> = {
   ...chatConversationEnMessages,
   ...chatConfigEnMessages,
   ...chatMediaEnMessages,
+  ...chatWorkspaceMobileEnMessages,
 };

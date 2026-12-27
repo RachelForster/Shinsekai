@@ -1917,6 +1917,12 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         const session = await baseTemplates.getSession();
         return session ? normalizeStandaloneTemplateSession(session) : null;
       },
+      async saveLaunch(session) {
+        await ensureInitialized();
+        const res = await baseTemplates.saveLaunch(normalizeStandaloneTemplateSession(session));
+        await persistTemplateSession();
+        return normalizeStandaloneTemplateSession(res);
+      },
       async saveSession(session) {
         await ensureInitialized();
         const res = await baseTemplates.saveSession(normalizeStandaloneTemplateSession(session));

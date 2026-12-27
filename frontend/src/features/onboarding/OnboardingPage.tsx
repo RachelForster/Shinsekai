@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, FileImage, Gamepad2, Globe, Plug, Settings } from "lucide-react";
+import { Globe, MessageCircle, PlugZap, UserRound } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { backgroundsQueryKey, listBackgrounds } from "../../entities/background/repository";
@@ -10,8 +10,20 @@ import { listPlugins, pluginsQueryKey } from "../../entities/plugin/repository";
 import { useOptionalAppState } from "../../shared/app-state/AppState";
 import { UI_LANGUAGE_OPTIONS } from "../../shared/constants";
 import { formatCharacterDisplayName, useI18n } from "../../shared/i18n";
-import { AlertDialog, Button, GuidedFlow, Select, useToast } from "../../shared/ui";
+import { useDismissOnBack } from "../../shared/hooks/useDismissOnBack";
+import { useIsPhoneViewport } from "../../shared/hooks/useIsPhoneViewport";
+import {
+  AlertDialog,
+  Button,
+  EmptyState,
+  GuidedFlow,
+  QueryErrorState,
+  Select,
+  useToast,
+  type GuidedFlowStep,
+} from "../../shared/ui";
 import { normalizeUiLanguage, type UiLanguage } from "../api-settings/apiSettingsUtils";
+import { MobileLanguageRow } from "./MobileLanguageRow";
 import { markOnboardingSeen } from "./onboardingState";
 import {
   findInstalledPresetPlugin,
@@ -19,39 +31,36 @@ import {
   getAiCharacters,
   isPersistedLlmConfigured,
   splitKeywords,
-  type OnboardingStepId,
   type PluginPreset,
 } from "./onboardingUtils";
 import { ApiSetupPanel } from "./steps/ApiSetupPanel";
 import { BackgroundSetupPanel } from "./steps/BackgroundSetupPanel";
 import { CharacterSetupPanel } from "./steps/CharacterSetupPanel";
 import { CompletionSetupPanel } from "./steps/CompletionSetupPanel";
+import { FirstChatPanel } from "./steps/FirstChatPanel";
 import { PluginSetupPanel } from "./steps/PluginSetupPanel";
+import { isOnboardingStepId, useOnboardingSteps, type StepLocationState } from "./useOnboardingSteps";
 import "./OnboardingPage.css";
+import "./OnboardingMobile.css";
 
 export type { OnboardingStepId } from "./onboardingUtils";
 
-function isOnboardingStepId(value: unknown): value is OnboardingStepId {
-  return (
-    value === "api" || value === "plugins" || value === "characters" || value === "backgrounds" || value === "complete"
-  );
-}
-
 export function OnboardingPage() {
-  const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const { language, t } = useI18n();
   const appState = useOptionalAppState();
+  const isPhone = useIsPhoneViewport();
+  const { activeStep, isDetour, openFromSummary, show } = useOnboardingSteps(isPhone);
 
-  const requestedStep = isOnboardingStepId((location.state as { activeStep?: unknown } | null)?.activeStep)
-    ? (location.state as { activeStep: OnboardingStepId }).activeStep
-    : undefined;
-  const [activeStep, setActiveStep] = useState<OnboardingStepId>(requestedStep ?? "api");
   const [apiBusy, setApiBusy] = useState(false);
   const [apiDirty, setApiDirty] = useState(false);
   const [pluginsBusy, setPluginsBusy] = useState(false);
+  /** Who the first chat is with, and what is said first. Kept here, as the steps come and go. */
+  const returned = (useLocation().state as StepLocationState | null)?.firstChat;
+  const [picked, setPicked] = useState(returned?.picked ?? "");
+  const [sentence, setSentence] = useState(returned?.sentence ?? "");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmBody, setConfirmBody] = useState("");
   const confirmResolver = useRef<((ok: boolean) => void) | null>(null);
@@ -77,12 +86,6 @@ export function OnboardingPage() {
     confirmResolver.current?.(ok);
     confirmResolver.current = null;
   }, []);
-
-  useEffect(() => {
-    if (requestedStep) {
-      setActiveStep(requestedStep);
-    }
-  }, [requestedStep]);
 
   useEffect(() => {
     if (activeStep !== "api") {
@@ -160,8 +163,19 @@ export function OnboardingPage() {
     return pluginPresets.filter((preset) => Boolean(findInstalledPresetPlugin(currentPlugins, preset))).length;
   }, [pluginPresets, pluginsQuery.data]);
 
+  const stepBusy = (activeStep === "api" && apiBusy) || (activeStep === "plugins" && pluginsBusy);
+
+  // The phone's back button leaves the step as well, so it asks the same question as the buttons on the page.
+  useDismissOnBack(isPhone && stepBusy, () => {
+    void showConfirm(t("onboarding.common.taskInProgressWarning")).then((ok) => {
+      if (ok) {
+        navigate(-1);
+      }
+    });
+  });
+
   const handleSkipGuide = useCallback(async () => {
-    if ((activeStep === "api" && apiBusy) || (activeStep === "plugins" && pluginsBusy)) {
+    if (stepBusy) {
       const ok = await showConfirm(t("onboarding.common.taskInProgressWarning"));
       if (!ok) {
         return;
@@ -169,7 +183,13 @@ export function OnboardingPage() {
     }
     markOnboardingSeen();
     navigate("/settings/templates");
-  }, [activeStep, apiBusy, navigate, pluginsBusy, showConfirm, t]);
+  }, [navigate, showConfirm, stepBusy, t]);
+
+  const closeExtra = async () => {
+    if (!stepBusy || (await showConfirm(t("onboarding.common.taskInProgressWarning")))) {
+      show("complete");
+    }
+  };
 
   const headerExtra = (
     <div className="onboarding-header-tools">
@@ -194,71 +214,95 @@ export function OnboardingPage() {
     </div>
   );
 
-  const steps = useMemo(
-    () => [
-      {
-        accent: "accent" as const,
-        badge: "required" as const,
-        content: <ApiSetupPanel flushSaveRef={flushLlmSaveRef} onBusyChange={setApiBusy} onDirtyChange={setApiDirty} />,
-        icon: <Settings aria-hidden size={18} />,
-        id: "api",
-        status: llmReady && !apiDirty ? ("complete" as const) : ("pending" as const),
-        title: t("onboarding.api.title"),
-      },
-      {
-        accent: "info" as const,
-        badge: "optional" as const,
-        content: <PluginSetupPanel onBusyChange={setPluginsBusy} />,
-        icon: <Plug aria-hidden size={18} />,
-        id: "plugins",
-        optional: true,
-        status: installedRecommendedCount > 0 ? ("complete" as const) : ("pending" as const),
-        title: t("onboarding.plugins.title"),
-      },
-      {
-        accent: "success" as const,
-        badge: "required" as const,
-        content: <CharacterSetupPanel />,
-        icon: <Gamepad2 aria-hidden size={18} />,
-        id: "characters",
-        status: charactersReady ? ("complete" as const) : ("pending" as const),
-        title: t("onboarding.characters.title"),
-      },
-      {
-        accent: "warning" as const,
-        badge: "optional" as const,
-        content: <BackgroundSetupPanel />,
-        icon: <FileImage aria-hidden size={18} />,
-        id: "backgrounds",
-        optional: true,
-        status: backgroundsCount > 0 ? ("complete" as const) : ("pending" as const),
-        title: t("onboarding.backgrounds.title"),
-      },
-      {
-        accent: "accent" as const,
-        badge: "none" as const,
-        content: (
-          <CompletionSetupPanel
-            aiCharacterNames={aiCharacterNames}
-            backgroundCount={backgroundsCount}
-            installedPluginCount={installedRecommendedCount}
-            llmSummary={llmSummary}
-            onJumpToStep={setActiveStep}
-          />
-        ),
-        icon: <CheckCircle2 aria-hidden size={18} />,
-        id: "complete",
-        status: "pending" as const,
-        title: t("onboarding.complete.title"),
-      },
-    ],
-    [aiCharacterNames, apiDirty, backgroundsCount, charactersReady, installedRecommendedCount, llmReady, llmSummary, t],
-  );
+  /** Without these, the last step cannot tell what is missing. */
+  const unloaded = [charactersQuery, configQuery].find((query) => query.isError && !query.data);
+
+  const pluginStep = <PluginSetupPanel firstChat={{ picked, sentence }} onBusyChange={setPluginsBusy} />;
+  const backgroundStep = <BackgroundSetupPanel />;
+  const apiStep: GuidedFlowStep = {
+    content: <ApiSetupPanel flushSaveRef={flushLlmSaveRef} onBusyChange={setApiBusy} onDirtyChange={setApiDirty} />,
+    id: "api",
+    status: llmReady && !apiDirty ? "complete" : "pending",
+    title: t("onboarding.quick.api.step"),
+  };
+  const characterStep: GuidedFlowStep = {
+    content: <CharacterSetupPanel onPick={setPicked} picked={picked} />,
+    id: "characters",
+    status: charactersReady ? "complete" : "pending",
+    title: t("onboarding.quick.characters.step"),
+  };
+  // The phone walks through everything; the wide screen goes straight to the first sentence.
+  const steps: GuidedFlowStep[] = isPhone
+    ? [
+        apiStep,
+        { content: pluginStep, id: "plugins", title: t("onboarding.plugins.title") },
+        characterStep,
+        { content: backgroundStep, id: "backgrounds", title: t("onboarding.backgrounds.title") },
+        {
+          content: (
+            <CompletionSetupPanel
+              aiCharacterNames={aiCharacterNames}
+              backgroundCount={backgroundsCount}
+              installedPluginCount={installedRecommendedCount}
+              llmSummary={llmSummary}
+              onJumpToStep={openFromSummary}
+            />
+          ),
+          id: "complete",
+          title: t("onboarding.complete.title"),
+        },
+      ]
+    : [
+        { ...apiStep, badge: "none", icon: <PlugZap aria-hidden size={18} /> },
+        { ...characterStep, badge: "none", icon: <UserRound aria-hidden size={18} /> },
+        {
+          badge: "none",
+          content:
+            charactersQuery.isPending || configQuery.isPending ? (
+              <EmptyState title={t("onboarding.common.loading")} />
+            ) : unloaded ? (
+              <QueryErrorState
+                error={unloaded.error}
+                onRetry={() => void unloaded.refetch()}
+                retryLabel={t("onboarding.actions.retry")}
+                title={t("onboarding.toastFailed")}
+              />
+            ) : (
+              <FirstChatPanel
+                aiReady={llmReady}
+                backgroundCount={backgroundsCount}
+                characters={charactersQuery.data ?? []}
+                installedPluginCount={installedRecommendedCount}
+                onJumpToStep={openFromSummary}
+                onPick={setPicked}
+                onSentenceChange={setSentence}
+                picked={picked}
+                sentence={sentence}
+              />
+            ),
+          icon: <MessageCircle aria-hidden size={18} />,
+          id: "complete",
+          ownsPrimaryAction: true,
+          status: "pending",
+          title: t("onboarding.quick.first.step"),
+        },
+      ];
+  /** Extras of the wide screen's last step. */
+  const extra = !isPhone && (activeStep === "plugins" || activeStep === "backgrounds") ? activeStep : null;
 
   return (
     <>
       <GuidedFlow
-        activeId={activeStep}
+        activeId={extra ? "complete" : activeStep}
+        aside={
+          extra
+            ? {
+                closeLabel: t("onboarding.quick.first.back"),
+                content: extra === "plugins" ? pluginStep : backgroundStep,
+                onClose: () => void closeExtra(),
+              }
+            : undefined
+        }
         backLabel={t("onboarding.actions.previous")}
         beforeNext={async (stepId) => {
           if (stepId === "api") {
@@ -271,12 +315,12 @@ export function OnboardingPage() {
             return true;
           }
           if (stepId === "characters" && !charactersReady) {
-            return showConfirm(t("onboarding.characters.missingWarning"));
+            return showConfirm(t("onboarding.mobile.characters.missingWarning"));
           }
           return true;
         }}
-        beforeStepChange={(currentStepId) => {
-          if (currentStepId === "api") {
+        beforeStepChange={() => {
+          if (activeStep === "api") {
             if (apiDirty) {
               return (async () => {
                 await flushLlmSaveRef.current?.();
@@ -288,17 +332,34 @@ export function OnboardingPage() {
             }
             return true;
           }
-          if (currentStepId === "plugins" && pluginsBusy) {
+          if (activeStep === "plugins" && pluginsBusy) {
             return showConfirm(t("onboarding.common.taskInProgressWarning"));
           }
           return true;
         }}
-        finishLabel={t("onboarding.finishLabel")}
+        finishLabel={t(isPhone ? "onboarding.mobile.finish" : "onboarding.quick.first.later")}
         headerExtra={headerExtra}
-        nextLabel={t("onboarding.actions.next")}
+        mobile={{
+          action:
+            activeStep === "complete" ? null : (
+              <button className="onboarding-mobile-skip" onClick={() => void handleSkipGuide()} type="button">
+                {t("onboarding.mobile.skip")}
+              </button>
+            ),
+          hideBack: isDetour,
+          lead:
+            activeStep === "api" ? (
+              <MobileLanguageRow
+                disabled={languageMutation.isPending || !configQuery.data?.system_config}
+                onChange={(nextLanguage) => languageMutation.mutate(nextLanguage)}
+                value={currentLanguage}
+              />
+            ) : null,
+        }}
+        nextLabel={t(isDetour ? "onboarding.mobile.backToSummary" : "onboarding.actions.next")}
         onActiveChange={(id) => {
           if (isOnboardingStepId(id)) {
-            setActiveStep(id);
+            show(id);
           }
         }}
         onFinish={() => {
@@ -309,7 +370,7 @@ export function OnboardingPage() {
         requiredLabel={t("onboarding.requiredLabel")}
         stepLabel={stepLabel}
         steps={steps}
-        title={t("onboarding.title")}
+        title={t(isPhone ? "onboarding.title" : "onboarding.quick.title")}
       />
       <AlertDialog
         body={confirmBody}

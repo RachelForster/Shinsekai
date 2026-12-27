@@ -7,6 +7,7 @@ import { chatReplayZhCNMessages } from "./chatReplay";
 import { chatConversationZhCNMessages } from "./chatConversation";
 import { chatConfigZhCNMessages } from "./chatConfig";
 import { chatMediaZhCNMessages } from "./chatMedia";
+import { chatWorkspaceMobileZhCNMessages } from "./chatWorkspaceMobile";
 
 export const chatZhCNMessages = {
   "chat.stats.label": "角色状态",
@@ -191,6 +192,7 @@ export const chatZhCNMessages = {
   ...chatConversationZhCNMessages,
   ...chatConfigZhCNMessages,
   ...chatMediaZhCNMessages,
+  ...chatWorkspaceMobileZhCNMessages,
 } satisfies Record<string, string>;
 
 export type ChatMessageKey = keyof typeof chatZhCNMessages;

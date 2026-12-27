@@ -643,6 +643,13 @@ export function createTemplatesPreviewPlatform(ctx: BrowserPreviewContext): Temp
       setUserPromptPresets(next);
       return delay(next);
     },
+    async saveLaunch(session) {
+      const next = clone(session);
+      if (!getTemplateSession()) {
+        setTemplateSession(next);
+      }
+      return delay(next);
+    },
     async saveSession(session) {
       const next = clone(session);
       setTemplateSession(next);
