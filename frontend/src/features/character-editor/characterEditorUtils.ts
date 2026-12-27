@@ -9,6 +9,9 @@ import {
 
 export const CHARACTER_RESOURCES_URL = "https://shinsekai.end0rph1n.icu/resources";
 
+/** What the character import accepts: character packages and character cards. */
+export const CHARACTER_IMPORT_EXTENSIONS: string[] = [".char", ".cha", ".png", ".json", ".charx"];
+
 export { DEFAULT_SPRITE_GROUP, SELF_PERSONA_ID, SELF_PERSONA_SPRITE_PREFIX, isSelfPersonaCharacter };
 
 export const SPRITE_SCALE_MIN = 0;
@@ -180,6 +183,16 @@ export function buildCommittedCharacterPayload(
     sprite_prefix: (identityOverride?.sprite_prefix ?? baseCharacter.sprite_prefix).trim(),
     sprite_scale: draft.sprite_scale ?? baseCharacter.sprite_scale ?? 1,
   };
+}
+
+/** The sprites whose voice line differs from the saved one. A line is saved on its own, not with the character. */
+export function unsavedVoiceLines(draft: Character, saved: Character): { index: number; text: string }[] {
+  return saved.sprites.flatMap((sprite, index) => {
+    const typed = draft.sprites[index];
+    const text = typed?.voice_text ?? "";
+    const isTyped = typed?.path === sprite.path && text.trim() !== (sprite.voice_text ?? "").trim();
+    return isTyped ? [{ index, text }] : [];
+  });
 }
 
 export function serializeCharacterNonIdentity(character: Character, pronunciationMap?: Record<string, string>): string {

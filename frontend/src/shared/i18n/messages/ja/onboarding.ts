@@ -1,6 +1,10 @@
 import type { OnboardingMessageKey } from "../zh_CN/onboarding";
+import { onboardingMobileJaMessages } from "./onboardingMobile";
+import { quickStartJaMessages } from "./quickStart";
 
 export const onboardingJaMessages: Record<OnboardingMessageKey, string> = {
+  ...onboardingMobileJaMessages,
+  ...quickStartJaMessages,
   "onboarding.actions.add": "追加",
   "onboarding.actions.api": "API 設定",
   "onboarding.actions.backgrounds": "背景",
@@ -8,14 +12,11 @@ export const onboardingJaMessages: Record<OnboardingMessageKey, string> = {
   "onboarding.actions.chat": "チャット",
   "onboarding.actions.create": "作成",
   "onboarding.actions.fetchModels": "モデル取得",
-  "onboarding.actions.goConfigure": "設定へ",
-  "onboarding.actions.goEdit": "変更する",
   "onboarding.actions.import": "インポート",
   "onboarding.actions.install": "インストール",
   "onboarding.actions.installed": "準備済み",
   "onboarding.actions.launch": "起動",
   "onboarding.actions.next": "次へ",
-  "onboarding.actions.openCharactersPage": "キャラクター管理で作る",
   "onboarding.actions.plugins": "プラグイン市場",
   "onboarding.actions.previous": "戻る",
   "onboarding.actions.resume": "前回のチャット",
@@ -38,12 +39,8 @@ export const onboardingJaMessages: Record<OnboardingMessageKey, string> = {
     "ダウンロード後の展開には時間がかかることがあります。進捗が完了するまでこのステップを開いたままにしてください。",
   "onboarding.api.connected": "接続テストに成功し、設定を保存しました",
   "onboarding.api.connectionPassed": "接続テスト成功",
-  "onboarding.api.description":
-    "AI 会話モデルの接続を設定し、必要に応じてより原音に近いローカル音声パックをダウンロードできます。",
   "onboarding.api.fetchingModels": "モデル一覧を自動取得中...",
   "onboarding.api.llmReadyStatus": "保存済み設定：{summary}",
-  "onboarding.api.llmSectionDesc":
-    "API Key 入力後にフォーカスを外すとモデル一覧を自動取得し、設定が揃うと自動保存されます。「接続テスト」で疎通確認できます。",
   "onboarding.api.llmSectionTitle": "LLM 接続",
   "onboarding.api.missingFieldsHint":
     "Base URL、API Key、モデル ID を入力すると自動保存され、接続テストが可能になります。",
@@ -56,7 +53,6 @@ export const onboardingJaMessages: Record<OnboardingMessageKey, string> = {
   "onboarding.api.modelsFetchFailedNoDetail": "モデル一覧の自動取得に失敗しました。モデル ID を手入力してください。",
   "onboarding.api.modelsFetched": "{count} 件のモデルを取得しました",
   "onboarding.api.provider": "プロバイダー",
-  "onboarding.api.title": "API 設定",
   "onboarding.api.ttsPath": "TTS サービスパス / URL",
   "onboarding.api.ttsProvider": "音声プロバイダー",
   "onboarding.api.ttsSpeed": "話速",
@@ -91,26 +87,19 @@ export const onboardingJaMessages: Record<OnboardingMessageKey, string> = {
     "背景は必須ではありません。導入しない場合はステージが透明になり、デスクトップマスコットのように表示できます。",
   "onboarding.backgrounds.transparentTitle": "透明背景も利用可能",
   "onboarding.characters.color": "テーマカラー",
-  "onboarding.characters.description":
-    ".char / .cha パッケージや SillyTavern カード（.png / .json / .charx）をインポートするか、「キャラクター管理」で新規作成します。",
   "onboarding.characters.empty": "AI キャラクターはまだありません。",
   "onboarding.characters.importHint":
     "複数の .char / .cha や SillyTavern カード（.png / .json / .charx）をまとめてインポートできます。現在の AI キャラクター：",
   "onboarding.characters.importTitle": "キャラクターパッケージ・カードをインポート",
   "onboarding.characters.imported": "キャラクターをインポートしました",
   "onboarding.characters.importedCount": "{count} 人のキャラクターをインポートしました。",
-  "onboarding.characters.missingWarning":
-    "AI キャラクターがまだ登録されていません。チャット相手がいない状態になりますが、それでもスキップしますか？",
   "onboarding.characters.name": "キャラクター名",
   "onboarding.characters.prefix": "立ち絵プレフィックス",
   "onboarding.characters.resourceBody":
     "リソースライブラリからキャラクターパッケージ（.char / .cha）をダウンロードし、次の手順でインポートします。",
   "onboarding.characters.resourceLink": "リソースを開く",
-  "onboarding.characters.selfPersonaHint":
-    "組み込みの「自設」はあなた自身を表すものであり、AI キャラクターではありません。「キャラクター管理」から新しい AI キャラを作ることもできます。",
   "onboarding.characters.setting": "人物設定",
   "onboarding.characters.tags": "感情タグ",
-  "onboarding.characters.title": "キャラクター",
   "onboarding.common.done": "完了",
   "onboarding.common.loading": "読み込み中",
   "onboarding.common.moreCount": "+{count} 件",
@@ -119,25 +108,14 @@ export const onboardingJaMessages: Record<OnboardingMessageKey, string> = {
   "onboarding.common.selectPlaceholder": "選択",
   "onboarding.common.taskInProgressWarning":
     "ダウンロードまたはインストールが進行中です。このまま移動すると進捗追跡や自動保存が中断される場合があります。移動しますか？",
-  "onboarding.complete.bannerBody":
-    "「チャット管理」を開いて「新しいチャット」をクリックすると、キャラクターやモードを選んで会話を始められます。",
-  "onboarding.complete.bannerIncompleteBody":
-    "下の「未完了」の必須項目を先に設定することをおすすめします。今すぐ「チャット管理」へ進み、後からサイドバーの「初回セットアップ」で設定することもできます。",
-  "onboarding.complete.bannerIncompleteTitle": "まだ未完了の必須項目があります",
-  "onboarding.complete.bannerTitle": "設定が完了しました。チャットできます。",
   "onboarding.complete.checklistApiEmpty": "LLM 接続がまだ設定されていません",
   "onboarding.complete.checklistBackgroundsCount": "{count} 件の背景をインポート済み",
-  "onboarding.complete.checklistBackgroundsTransparent": "未導入（透明ステージを使用）",
   "onboarding.complete.checklistCharactersCount": "{count} 人の AI キャラが準備済み：{names}",
   "onboarding.complete.checklistCharactersEmpty": "AI キャラクターがまだありません",
   "onboarding.complete.checklistPluginsCount": "{count} 個のおすすめプラグインを導入済み",
-  "onboarding.complete.checklistPluginsNone": "おすすめプラグインは未導入（任意）",
   "onboarding.complete.checklistTitle": "準備状況チェックリスト",
-  "onboarding.complete.description": "各設定の状況を確認し、「チャット管理」で最初の会話を始めましょう。",
-  "onboarding.complete.incompleteEyebrow": "あと少し",
   "onboarding.complete.openTemplates": "チャット管理へ進む",
   "onboarding.complete.title": "完了",
-  "onboarding.finishLabel": "チャット管理へ進む",
   "onboarding.languageAria": "表示言語",
   "onboarding.optionalLabel": "スキップ可",
   "onboarding.plugins.allInstalledHint": "おすすめプラグインはすべて導入済みです。",

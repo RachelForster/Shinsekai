@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 
 import { useI18n } from "../../shared/i18n";
 import { formatPlatformError } from "../../shared/platform/errors";
+import { canOpenComputerFolders } from "../../shared/platform/runtimeTarget";
 import type { AssetFolderOpenRequest } from "../../shared/platform/types";
 import { useOptionalToast } from "../../shared/ui/Toast";
 import { openAssetFolder } from "./repository";
@@ -50,5 +51,14 @@ export function useOpenAssetFolder() {
     [pendingKeys],
   );
 
-  return { isOpening, openFolder };
+  /** Props for a count that opens its folder, where this device can open one. */
+  const folderProps = useCallback(
+    (request: AssetFolderOpenRequest) => ({
+      busy: isOpening(request),
+      onClick: canOpenComputerFolders() ? () => void openFolder(request) : undefined,
+    }),
+    [isOpening, openFolder],
+  );
+
+  return { folderProps, isOpening, openFolder };
 }

@@ -50,7 +50,8 @@ export const stageLayers = defineBuiltinStageLayers(
       render: () => <StatLayer stats={viewModel.stats} />,
       slot: "hud",
       source: "builtin",
-      visible: ({ miniAvatarActive }) => !miniAvatarActive && viewModel.stats.length > 0,
+      // A phone shows the stats on its top bar's button, and in the panel that button opens.
+      visible: ({ miniAvatarActive }) => !miniAvatarActive && !stage.phoneLayoutActive && viewModel.stats.length > 0,
     },
     {
       builtinId: "token-usage",
@@ -60,6 +61,7 @@ export const stageLayers = defineBuiltinStageLayers(
       pointerMode: "hitbox",
       render: ({ hidden }) => (
         <TokenUsageLayer
+          coversStage={stage.phoneLayoutActive}
           hidden={hidden}
           onClose={() => modals.setTokenUsageOpen(false)}
           text={viewModel.tokenUsageText}

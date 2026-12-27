@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import type { ChatThemeManifest } from "../src/shared/theme/chatTheme";
+
 /**
  * The chat stage UI, checked in the theme customizer's preview: the dock at every size, the toolbar
  * tab, the phone input row and the phone pages. Run by playwright.stage-ui.config.ts; with
@@ -9,6 +11,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
  */
 const demo = process.env.STAGE_UI_DEMO === "1";
 const themeJsonPath = process.env.STAGE_UI_THEME_JSON;
+type ThemeTokens = NonNullable<ChatThemeManifest["tokens"]>;
 const SLIDER_MAX = 12;
 const PHONE = 2;
 const DESKTOP = 7;
@@ -33,6 +36,30 @@ async function openPreview(page: Page) {
   await page.locator(".chat-theme-preview__tool").last().click();
   await pause(page, 600);
 }
+
+/** Changes the theme through the customizer's own JSON dialog; the enlarged preview covers its button meanwhile. */
+async function changeTheme(page: Page, change: (tokens: ThemeTokens) => void) {
+  const enlarge = page.locator(".chat-theme-preview__tool").last();
+  await enlarge.click();
+  await page.getByRole("button", { exact: true, name: "JSON" }).click();
+  const dialog = page
+    .locator("[role=dialog], .dialog")
+    .filter({ has: page.locator("textarea") })
+    .last();
+  const draft = JSON.parse(await dialog.locator("textarea").inputValue());
+  change(draft.tokens);
+  await dialog.locator("textarea").fill(JSON.stringify(draft));
+  await dialog.locator("button").last().click();
+  await expect(dialog).toBeHidden();
+  await enlarge.click();
+  await pause(page, 1200);
+}
+
+/** The parts of the dock touch in a theme with this placement; the theme the preview opens with has another. */
+const placeToolbarOnDialog = (page: Page) =>
+  changeTheme(page, (tokens) => {
+    tokens.toolbar = { ...tokens.toolbar, placement: "dialog-top" };
+  });
 
 async function setSize(page: Page, position: number) {
   await page.locator(".chat-theme-preview__size-slider").evaluate((slider, value) => {
@@ -102,49 +129,58 @@ test.describe("chat stage UI", () => {
     await openPreview(page);
   });
 
-  test("the dock holds together at every size from phone to 2K", async ({ page }) => {
-    const problems: string[] = [];
-    let previous = 0;
-    for (let position = 0; position <= SLIDER_MAX; position += demo ? 1 : 0.25) {
-      await glideSize(page, previous, position);
-      previous = position;
-      const dock = await measureDock(page);
-      const issues: string[] = [];
-      if (dock.railClipped) {
-        issues.push("toolbar buttons are cut off");
-      }
-      if (dock.tab[0] < 0 || dock.tab[2] > dock.stage[2] + 1) {
-        issues.push("toolbar leaves the stage");
-      }
-      if (dock.dialog[1] < 0 || dock.input[3] > dock.stage[3] + 1) {
-        issues.push("dock leaves the stage");
-      }
-      if (dock.placement === "dialog-top") {
-        // The joined dock: this placement has the dialog stand directly on the input bar.
-        if (Math.abs(dock.input[1] - dock.dialog[3]) > 2) {
-          issues.push(`gap of ${dock.input[1] - dock.dialog[3]}px between dialog and input`);
+  for (const joined of [false, true]) {
+    test(`the dock holds together at every size from phone to 2K${joined ? ", with the toolbar on the dialog" : ""}`, async ({
+      page,
+    }) => {
+      if (joined) await placeToolbarOnDialog(page);
+      const problems: string[] = [];
+      let joinedSizes = 0;
+      let previous = 0;
+      for (let position = 0; position <= SLIDER_MAX; position += demo ? 1 : 0.25) {
+        await glideSize(page, previous, position);
+        previous = position;
+        const dock = await measureDock(page);
+        const issues: string[] = [];
+        if (dock.railClipped) {
+          issues.push("toolbar buttons are cut off");
         }
-        if (Math.abs(dock.tab[3] - dock.dialog[1]) > 3) {
-          issues.push(`toolbar is ${dock.tab[3] - dock.dialog[1]}px off the dialog's top edge`);
+        if (dock.tab[0] < 0 || dock.tab[2] > dock.stage[2] + 1) {
+          issues.push("toolbar leaves the stage");
         }
-        if (dock.name && dock.tab[0] < dock.name[2] && dock.tab[1] < dock.name[3] && dock.tab[3] > dock.name[1]) {
-          issues.push("toolbar covers the name tag");
+        if (dock.dialog[1] < 0 || dock.input[3] > dock.stage[3] + 1) {
+          issues.push("dock leaves the stage");
         }
-        if (dock.name && dock.tab[3] - dock.tab[1] > dock.name[3] - dock.name[1] + 2) {
-          issues.push("toolbar is taller than the name tag");
+        if (dock.placement === "dialog-top") {
+          // The joined dock: this placement has the dialog stand directly on the input bar.
+          joinedSizes += 1;
+          if (Math.abs(dock.input[1] - dock.dialog[3]) > 2) {
+            issues.push(`gap of ${dock.input[1] - dock.dialog[3]}px between dialog and input`);
+          }
+          if (Math.abs(dock.tab[3] - dock.dialog[1]) > 3) {
+            issues.push(`toolbar is ${dock.tab[3] - dock.dialog[1]}px off the dialog's top edge`);
+          }
+          if (dock.name && dock.tab[0] < dock.name[2] && dock.tab[1] < dock.name[3] && dock.tab[3] > dock.name[1]) {
+            issues.push("toolbar covers the name tag");
+          }
+          if (dock.name && dock.tab[3] - dock.tab[1] > dock.name[3] - dock.name[1] + 2) {
+            issues.push("toolbar is taller than the name tag");
+          }
+        }
+        if (issues.length > 0) {
+          problems.push(`${position.toFixed(2)} (${dock.size}): ${issues.join("; ")}`);
         }
       }
-      if (issues.length > 0) {
-        problems.push(`${position.toFixed(2)} (${dock.size}): ${issues.join("; ")}`);
-      }
-    }
-    expect(problems).toEqual([]);
-  });
+      expect(problems).toEqual([]);
+      if (joined) expect(joinedSizes).toBeGreaterThan(20);
+    });
+  }
 
   test("touching corners are square, free corners keep their rounding", async ({ page }) => {
+    await placeToolbarOnDialog(page);
     await setSize(page, DESKTOP);
     const stage = stageOf(page);
-    test.skip((await measureDock(page)).placement !== "dialog-top", "the theme's toolbar is not on top of the dialog");
+    expect((await measureDock(page)).placement).toBe("dialog-top");
     const px = (value: string) => value.split(" ").map((part) => Number.parseFloat(part));
     const corners = (value: string) => {
       const [a, b = a, c = a, d = b] = px(value);
@@ -169,17 +205,6 @@ test.describe("chat stage UI", () => {
     // The dock keeps a similar share of the screen instead of staying the same number of pixels.
     expect(height(large) / large.stage[3]).toBeGreaterThan((height(base) / base.stage[3]) * 0.75);
     await pause(page, 1500);
-  });
-
-  test("the screen settings button sits next to screen share", async ({ page }) => {
-    await setSize(page, DESKTOP);
-    const icons = await stageOf(page)
-      .locator(".dialog-stage-controls__rail button svg")
-      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("class") ?? ""));
-    const share = icons.findIndex((name) => /screen-share|monitor-up/.test(name));
-    const settings = icons.findIndex((name) => /monitor-cog|scan/.test(name));
-    test.skip(share < 0 || settings < 0, "screen settings only shows while it is available");
-    expect(settings).toBe(share + 1);
   });
 
   test("each element enters from the edge it is docked to", async ({ page }) => {
@@ -225,23 +250,11 @@ test.describe("chat stage UI", () => {
     };
     const dialogBefore = await boxOf(".dialog-layer");
 
-    // Rewrite the theme through the customizer's own JSON dialog (the enlarged preview covers its button).
-    const enlarge = page.locator(".chat-theme-preview__tool").last();
-    await enlarge.click();
-    await page.getByRole("button", { exact: true, name: "JSON" }).click();
-    const dialog = page
-      .locator("[role=dialog], .dialog")
-      .filter({ has: page.locator("textarea") })
-      .last();
-    const draft = JSON.parse(await dialog.locator("textarea").inputValue());
-    draft.tokens.topTools = { ...draft.tokens.topTools, dock: { anchor: "bottom-left" } };
-    draft.tokens.dialog = { ...draft.tokens.dialog, dock: { offsetY: -30 } };
-    draft.tokens.tiers = { phone: { dialog: { dock: { offsetY: -60 } } } };
-    await dialog.locator("textarea").fill(JSON.stringify(draft));
-    await dialog.locator("button").last().click();
-    await expect(dialog).toBeHidden();
-    await enlarge.click();
-    await pause(page, 1200);
+    await changeTheme(page, (tokens) => {
+      tokens.topTools = { ...tokens.topTools, dock: { anchor: "bottom-left" } };
+      tokens.dialog = { ...tokens.dialog, dock: { offsetY: -30 } };
+      tokens.tiers = { phone: { dialog: { dock: { offsetY: -60 } } } };
+    });
 
     const tools = await boxOf(".top-stage-tools");
     const frame = await stage.boundingBox();
@@ -313,13 +326,14 @@ test.describe("chat stage UI", () => {
     await expect(row).toBeVisible();
     const textarea = row.locator("textarea");
     const send = row.locator(".input-layer__quick-submit");
-    const plus = row.locator(".input-layer__extra-toggle");
+    const more = row.locator(".phone-stage-controls__button[aria-haspopup=dialog]");
     const middle = async (locator: Locator) => {
       const box = await locator.boundingBox();
       return box ? box.y + box.height / 2 : Number.NaN;
     };
     expect(Math.abs((await middle(send)) - (await middle(textarea)))).toBeLessThan(12);
-    expect(Math.abs((await middle(plus)) - (await middle(textarea)))).toBeLessThan(12);
+    // The icons are a row of their own under the text.
+    expect((await middle(more)) - (await middle(textarea))).toBeGreaterThan(24);
 
     const heightOf = () => textarea.evaluate((node) => (node as HTMLElement).offsetHeight);
     const oneLine = await heightOf();
@@ -332,22 +346,28 @@ test.describe("chat stage UI", () => {
     expect(await heightOf()).toBeLessThanOrEqual(threeLines + 2);
     await textarea.fill("");
 
-    const panel = row.locator(".input-layer__panel");
-    await plus.click();
-    await expect(panel).toHaveAttribute("data-open", "true");
-    await expect(panel.locator(".input-layer__panel-button").first()).toBeVisible();
+    const drawer = stage.locator('.phone-stage-drawer[data-state="open"]');
+    await more.click();
+    await expect(drawer).toBeVisible();
+    await expect(drawer.locator(".phone-stage-drawer__tile").first()).toBeVisible();
     await pause(page, 1500);
-    await plus.click();
-    await expect(panel).toHaveAttribute("data-open", "false");
+    await more.click();
+    await expect(drawer).toHaveCount(0);
   });
 
   test("on a phone, toolbar panels open as a page with a back button", async ({ page }) => {
     await glideSize(page, DESKTOP, PHONE);
     const stage = stageOf(page);
     const pageView = stage.locator(".mobile-stage-page");
+    const drawer = stage.locator('.phone-stage-drawer[data-state="open"]');
+    const more = stage.locator(".phone-stage-controls__button[aria-haspopup=dialog]");
 
-    await stage.locator(".dialog-stage-controls__rail button:has(svg.lucide-settings)").first().click();
+    await more.click();
+    await expect(drawer).toBeVisible();
+    await pause(page, 1500);
+    await drawer.locator('[data-tile-id="chat-settings"]').click();
     await expect(pageView).toBeVisible();
+    await expect(drawer).toHaveCount(0);
     const covers = await pageView.evaluate((node) => {
       const host = node.closest(".chat-theme-customizer__preview-stage") as HTMLElement;
       const page = node.getBoundingClientRect();
@@ -364,16 +384,6 @@ test.describe("chat stage UI", () => {
     await pause(page, 1500);
     await pageView.locator(".mobile-stage-page__back").click();
     await expect(pageView).toHaveCount(0);
-
-    const menu = stage.locator(".dialog-stage-controls__button--menu");
-    if ((await menu.count()) > 0) {
-      await menu.click();
-      await expect(pageView).toBeVisible();
-      await expect(pageView.locator(".dialog-stage-controls__overflow-item").first()).toBeVisible();
-      await pause(page, 1500);
-      await pageView.locator(".mobile-stage-page__back").click();
-      await expect(pageView).toHaveCount(0);
-    }
   });
 
   test("the editor edits position, entrance and per-size overrides", async ({ page }) => {
@@ -386,19 +396,31 @@ test.describe("chat stage UI", () => {
     const placement = editor.locator("[data-placement-block=dialog]");
     await expect(placement).toBeVisible();
     const offsetY = placement.locator("input[type=range]").nth(1);
-    const translateOf = () => stage.locator(".dialog-layer").evaluate((node) => getComputedStyle(node).translate);
+    const dialogLayer = stage.locator(".dialog-layer");
+    const translateOf = () => dialogLayer.evaluate((node) => getComputedStyle(node).translate);
     const before = await translateOf();
 
-    // Phone-only override: the desktop preview keeps its place, the phone preview moves.
+    // How the dialog arrives: it slides in, until the theme has it appear at once.
+    await expect(dialogLayer).toHaveCSS("animation-duration", "0.22s");
+    await placement.getByRole("combobox", { name: "进场方式" }).click();
+    await page.getByRole("option", { name: "直接出现" }).click();
+    await expect(dialogLayer).toHaveCSS("animation-duration", "1e-05s");
+
+    // Editing the phone's own values turns the preview into a phone, where the change shows.
     await editor.locator("[data-edit-tier=phone]").click();
+    await expect(stage.locator('.input-layer[data-phone-row="true"]')).toBeVisible();
     await offsetY.evaluate((node) => {
       const input = node as HTMLInputElement;
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "-40");
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await pause(page, 600);
-    expect(await translateOf()).toBe(before);
+    await expect.poll(translateOf).toBe("0px -40px");
     await expect(editor.locator("[data-edit-tier=phone] .chat-theme-customizer__tier-count")).toHaveText("1");
+    await pause(page, 1200);
+
+    // The desktop keeps its place, and the phone has its own again afterwards.
+    await glideSize(page, PHONE, DESKTOP);
+    expect(await translateOf()).toBe(before);
     await glideSize(page, DESKTOP, PHONE);
     expect(await translateOf()).toBe("0px -40px");
     await pause(page, 1200);
@@ -407,24 +429,10 @@ test.describe("chat stage UI", () => {
   test("a theme can decorate the dialog, the cursor and the input edge", async ({ page }) => {
     await setSize(page, DESKTOP);
     const stage = stageOf(page);
-    const enlarge = page.locator(".chat-theme-preview__tool").last();
-    await enlarge.click();
-    await page.getByRole("button", { exact: true, name: "JSON" }).click();
-    const dialog = page
-      .locator("[role=dialog], .dialog")
-      .filter({ has: page.locator("textarea") })
-      .last();
-    const draft = JSON.parse(await dialog.locator("textarea").inputValue());
-    draft.tokens.dialog = { ...draft.tokens.dialog, overlayImage: "decor-test.svg", overlayOpacity: 0.5 };
-    draft.tokens.input = {
-      ...draft.tokens.input,
-      topLine: "linear-gradient(90deg, transparent, #ffffff, transparent)",
-    };
-    await dialog.locator("textarea").fill(JSON.stringify(draft));
-    await dialog.locator("button").last().click();
-    await expect(dialog).toBeHidden();
-    await enlarge.click();
-    await pause(page, 800);
+    await changeTheme(page, (tokens) => {
+      tokens.dialog = { ...tokens.dialog, overlayImage: "decor-test.svg", overlayOpacity: 0.5 };
+      tokens.input = { ...tokens.input, topLine: "linear-gradient(90deg, transparent, #ffffff, transparent)" };
+    });
 
     const pseudo = (selector: string, which: string) =>
       stage

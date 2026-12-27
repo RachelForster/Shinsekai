@@ -12,6 +12,7 @@ import { I18nProvider } from "../../../shared/i18n";
 import { PlatformRequestError } from "../../../shared/platform/errors";
 import { sampleConfig } from "../../../shared/platform/sampleData";
 import { ToastProvider } from "../../../shared/ui";
+import { stubViewport } from "../chat-workspace/viewport";
 
 const mocks = vi.hoisted(() => ({
   cancelTtsBundleDownload: vi.fn(),
@@ -192,6 +193,21 @@ describe("ApiSettingsPage", () => {
     );
   });
 
+  it.each([
+    ["a wide window", false, 1],
+    ["a phone, which has it on its settings screen", true, 0],
+  ])("offers the API usage in its header on %s", async (_where, phone, count) => {
+    stubViewport(phone);
+    try {
+      mocks.getAppConfig.mockResolvedValue(validAppConfig());
+      renderPage();
+      await screen.findByRole("button", { name: "保存" });
+      expect(screen.queryAllByRole("button", { name: "API 用量" })).toHaveLength(count);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("places vision understanding and long-term memory after TTS in the navigation and page", async () => {
     mocks.getAppConfig.mockResolvedValue(validAppConfig());
 
@@ -204,7 +220,7 @@ describe("ApiSettingsPage", () => {
         .getAllByRole("button")
         .map((button) => button.textContent),
     ).toEqual([
-      "界面语言",
+      "语言与外观",
       "LLM",
       "语音模块",
       "视觉理解",

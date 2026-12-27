@@ -3,13 +3,20 @@ import { useMemo } from "react";
 import type { Background } from "../../entities/config/types";
 import { useOpenAssetFolder } from "../../entities/files/useOpenAssetFolder";
 import { useI18n } from "../../shared/i18n";
-import { BatchManageCountButton, BatchManageDialog, type BatchManageColumn } from "../../shared/ui";
+import { isDesktopOnlyFeaturesHidden } from "../../shared/platform/runtimeTarget";
+import {
+  BatchManageCountButton,
+  BatchManageDialog,
+  listBatchNames,
+  type BatchManageColumn,
+  type BatchRunner,
+} from "../../shared/ui";
 
 interface BackgroundBatchManageDialogProps {
   backgrounds: Background[];
   deletePending?: boolean;
-  onBatchDelete: (targets: Background[]) => Promise<string[]>;
-  onBatchExport: (targets: Background[]) => Promise<void>;
+  onBatchDelete: BatchRunner<Background>;
+  onBatchExport: BatchRunner<Background>;
   onClose: () => void;
   open: boolean;
 }
@@ -23,7 +30,7 @@ export function BackgroundBatchManageDialog({
   open,
 }: BackgroundBatchManageDialogProps) {
   const { t } = useI18n();
-  const { isOpening, openFolder } = useOpenAssetFolder();
+  const { folderProps } = useOpenAssetFolder();
 
   const columns = useMemo<BatchManageColumn<Background>[]>(
     () => [
@@ -63,13 +70,12 @@ export function BackgroundBatchManageDialog({
           };
           return (
             <BatchManageCountButton
-              busy={isOpening(request)}
+              {...folderProps(request)}
               count={background.sprites?.length ?? 0}
               label={t("common.batchOpenFolder", {
                 folder: t("background.batch.colImages"),
                 name: background.name,
               })}
-              onClick={() => void openFolder(request)}
             />
           );
         },
@@ -88,25 +94,31 @@ export function BackgroundBatchManageDialog({
           };
           return (
             <BatchManageCountButton
-              busy={isOpening(request)}
+              {...folderProps(request)}
               count={background.bgm_list?.length ?? 0}
               label={t("common.batchOpenFolder", {
                 folder: t("background.batch.colBgm"),
                 name: background.name,
               })}
-              onClick={() => void openFolder(request)}
             />
           );
         },
         width: "17%",
       },
     ],
-    [isOpening, openFolder, t],
+    [folderProps, t],
   );
 
   return (
     <BatchManageDialog
       cancelLabel={t("common.cancel")}
+      card={(background) => ({
+        name: background.name,
+        summary: t("background.batch.cardSummary", {
+          bgm: background.bgm_list?.length ?? 0,
+          images: background.sprites?.length ?? 0,
+        }),
+      })}
       clearSearchLabel={t("common.clearSearch")}
       clearSelectionLabel={t("common.clearSelection")}
       closeLabel={t("common.close")}
@@ -114,7 +126,10 @@ export function BackgroundBatchManageDialog({
       deleteConfirmBody={(rows) =>
         t("background.batch.deleteConfirmBody", {
           count: rows.length,
-          names: rows.map((item) => item.name).join(", "),
+          names: listBatchNames(
+            rows.map((item) => item.name),
+            t,
+          ),
         })
       }
       deleteConfirmLabel={t("common.delete")}
@@ -129,7 +144,7 @@ export function BackgroundBatchManageDialog({
       getRowSearchText={(background) => [background.name, background.sprite_prefix].filter(Boolean).join(" ")}
       noResultsTitle={t("common.batchNoResults")}
       onBatchDelete={onBatchDelete}
-      onBatchExport={onBatchExport}
+      onBatchExport={isDesktopOnlyFeaturesHidden() ? undefined : onBatchExport}
       onClose={onClose}
       open={open}
       rowSelectLabel={(background) => t("common.batchSelectItem", { name: background.name })}

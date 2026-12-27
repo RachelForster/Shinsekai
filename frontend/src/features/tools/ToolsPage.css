@@ -158,6 +158,17 @@
 
 /* ── Responsive ── */
 
+/* Beside the sidebar there is no room for three columns: the gallery goes below the other two. */
+@media (max-width: 1080px) {
+  .tools-grid--three {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tools-grid--three > .tool-gallery {
+    grid-column: 1 / -1;
+  }
+}
+
 @media (max-width: 860px) {
   .tools-grid--three,
   .tools-grid--two {

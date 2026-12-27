@@ -1,17 +1,22 @@
 import { useId, useState } from "react";
 import { ChevronDown, ChevronUp, Eye, FileText, X } from "lucide-react";
 
-import { currentActivity, describeActivity } from "../../../entities/agent/activityLabels";
+import { secondsSince } from "../../../entities/agent/activityLabels";
 import { isTerminal, type AgentTranscript } from "../../../entities/agent/events";
 import { InputPrompt } from "../../../entities/agent/ui/InputPrompt";
 import { MessageText } from "../../../entities/agent/ui/MessageText";
 import { TaskError } from "../../../entities/agent/ui/TaskError";
 import { WorkPlan } from "../../../entities/agent/ui/WorkPlan";
+import { useNow } from "../../../entities/agent/useNow";
 import { useI18n, type MessageKey } from "../../../shared/i18n";
 import type { AgentTask, AgentTaskStatus } from "../../../shared/platform/agentTypes";
 import { AgentQuestionNote } from "../components/AgentQuestion";
-import type { ChatTaskCard } from "./useChatTaskCards";
+import { TaskArtifacts } from "./TaskArtifacts";
+import { TaskLiveLine } from "./TaskLiveLine";
+import { TaskLog, taskSteps } from "./TaskLog";
 import { TaskReplayButton } from "./TaskReplayButton";
+import { TaskStopButton } from "./TaskStopButton";
+import type { ChatTaskCard } from "./useChatTaskCards";
 import "./TaskCard.css";
 
 /** Results longer than this start folded; the toggle shows the rest. */
@@ -28,15 +33,22 @@ function resultText(task: AgentTask, transcript: AgentTranscript | undefined): s
   return messages[messages.length - 1]?.text.trim() ?? "";
 }
 
-function outputFiles(task: AgentTask): string[] {
+/** How long the task has been going, like 1:05. */
+function elapsed(since: string, now: number) {
+  const seconds = secondsSince(since, now);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+/** Files the task wrote on the computer. */
+function writtenFiles(task: AgentTask): string[] {
   const written = (task.result?.effects ?? [])
     .filter((effect) => effect.state === "applied" && effect.resourceRef)
     .map((effect) => effect.resourceRef as string);
-  const artifacts = (task.result?.artifacts ?? []).map((artifact) => artifact.title);
-  return [...new Set([...written, ...artifacts])];
+  return [...new Set(written)];
 }
 
 export function TaskCard({
+  alone = false,
   card,
   canReplay = false,
   onAnswer,
@@ -44,6 +56,8 @@ export function TaskCard({
   onDismiss,
   onWatch,
 }: {
+  /** No dialog and no work window goes with the card: it asks, stops, shows the steps and opens files itself. */
+  alone?: boolean;
   card: ChatTaskCard;
   /** The running chat can tell a finished task's result again. */
   canReplay?: boolean;
@@ -57,22 +71,37 @@ export function TaskCard({
   const { t } = useI18n();
   const id = useId();
   const [expanded, setExpanded] = useState(false);
+  const [watching, setWatching] = useState(false);
   const { attempts, head, transcript } = card;
   const terminal = isTerminal(head.status);
-  const activity = head.status === "running" ? currentActivity(transcript?.activities ?? []) : undefined;
-  const described = activity ? describeActivity(activity, t) : null;
+  const running = head.status === "running";
+  const now = useNow(running);
   const input = terminal ? null : (transcript?.input ?? null);
   const expiredInput = terminal || input ? null : (transcript?.expiredInput ?? null);
+  const steps = alone ? taskSteps(transcript, head.status) : undefined;
+  const showsSteps = alone && (!terminal || !!steps?.timeline.length);
   const result = resultText(head, transcript);
   const foldable = result.length > FOLDED_RESULT_CHARS || result.split("\n").length > FOLDED_RESULT_LINES;
-  const files = outputFiles(head);
+  const written = writtenFiles(head);
+  const artifacts = head.result?.artifacts ?? [];
   return (
     <article aria-labelledby={`${id}-title`} className="task-card" data-status={head.status}>
       <header className="task-card__header">
         <span className="task-card__status">{t(statusKey(head.status))}</span>
+        {running ? (
+          <span className="task-card__time" role="timer">
+            {elapsed(head.createdAt, now)}
+          </span>
+        ) : null}
         {expiredInput ? <span className="task-card__expired">{t("agent.stageCards.expired")}</span> : null}
-        {onWatch ? (
-          <button className="task-card__watch" onClick={onWatch} type="button">
+        {onWatch || showsSteps ? (
+          <button
+            aria-controls={alone && watching ? `${id}-log` : undefined}
+            aria-expanded={alone ? watching : undefined}
+            className="task-card__watch"
+            onClick={alone ? () => setWatching(!watching) : onWatch}
+            type="button"
+          >
             <Eye aria-hidden />
             {t("agent.work.watch")}
           </button>
@@ -100,14 +129,17 @@ export function TaskCard({
           ))}
         </ol>
       ) : null}
-      {terminal || !transcript ? null : <WorkPlan plan={transcript.plan} status={head.status} />}
-      {described ? (
-        <p className="task-card__activity">
-          <strong>{described.label}</strong>
-          {described.target ? <span>{described.target}</span> : null}
-        </p>
+      {terminal || !transcript?.plan.length ? null : (
+        <div aria-live="off">
+          <WorkPlan plan={transcript.plan} status={head.status} />
+        </div>
+      )}
+      {running && !watching ? <TaskLiveLine now={now} transcript={transcript} /> : null}
+      {watching && showsSteps ? <TaskLog id={`${id}-log`} status={head.status} transcript={steps} /> : null}
+      {input && !alone ? <AgentQuestionNote onAnswer={onAnswer} /> : null}
+      {input && alone ? (
+        <InputPrompt key={input.inputRequestId} onAnswered={onAnswered} request={input} taskId={head.taskId} />
       ) : null}
-      {input ? <AgentQuestionNote onAnswer={onAnswer} /> : null}
       {expiredInput ? (
         <InputPrompt
           expired
@@ -141,19 +173,21 @@ export function TaskCard({
           ) : null}
         </section>
       ) : null}
-      {files.length ? (
+      {written.length || artifacts.length ? (
         <section aria-label={t("agent.stageCards.files")} className="task-card__files">
           <h4>{t("agent.stageCards.files")}</h4>
           <ul>
-            {files.map((file) => (
+            {(alone ? written : [...new Set([...written, ...artifacts.map(({ title }) => title)])]).map((file) => (
               <li key={file}>
                 <FileText aria-hidden />
                 <span>{file}</span>
               </li>
             ))}
+            {alone ? <TaskArtifacts artifacts={artifacts} /> : null}
           </ul>
         </section>
       ) : null}
+      {alone && !terminal ? <TaskStopButton onStopped={onAnswered} task={head} /> : null}
       {terminal && canReplay ? <TaskReplayButton taskId={head.taskId} /> : null}
     </article>
   );

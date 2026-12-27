@@ -1,81 +1,119 @@
 .p2p-connection-banner {
+  --banner-tone: var(--color-text-muted);
+
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  padding: 10px 14px;
+  gap: 4px;
+  min-height: 48px;
   margin-bottom: 10px;
-  border-radius: var(--m3-shape-md, var(--radius-control));
+  padding: 0 4px 0 0;
+  overflow: hidden;
   border: 1px solid var(--m3-card-border, var(--color-border));
-  background: var(--m3-card-bg, var(--color-surface));
-  box-shadow: var(--m3-card-shadow, none);
+  border-radius: 16px;
+  background: var(--m3-card-bg, var(--color-bg-panel));
   color: var(--color-text-primary);
-  font-size: var(--text-sm, 12.5px);
-  line-height: 1.45;
+  font-size: 14px;
+  line-height: 1.4;
 }
 
 .p2p-connection-banner[data-tone="ok"] {
-  border-color: var(--color-success-border);
-  background: color-mix(in oklch, var(--color-success) 10%, var(--m3-card-bg, transparent));
-}
-
-.p2p-connection-banner[data-tone="ok"] .p2p-connection-banner__status > svg {
-  color: var(--color-success);
+  --banner-tone: var(--color-success);
 }
 
 .p2p-connection-banner[data-tone="warn"] {
-  border-color: var(--color-warning-border);
-  background: color-mix(in oklch, var(--color-warning) 10%, var(--m3-card-bg, transparent));
-}
-
-.p2p-connection-banner[data-tone="warn"] .p2p-connection-banner__status > svg {
-  color: var(--color-warning);
+  --banner-tone: var(--color-warning);
 }
 
 .p2p-connection-banner[data-tone="danger"] {
-  border-color: var(--color-danger-border);
-  background: color-mix(in oklch, var(--color-danger) 10%, var(--m3-card-bg, transparent));
+  --banner-tone: var(--color-danger);
 }
 
-.p2p-connection-banner[data-tone="danger"] .p2p-connection-banner__status > svg {
-  color: var(--color-danger);
-}
-
-.p2p-connection-banner__status {
+.p2p-connection-banner__open {
   display: flex;
-  flex-wrap: wrap;
+  flex: 1;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  min-width: 0;
+  min-height: 46px;
+  padding: 4px 8px 4px 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.p2p-connection-banner__icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--banner-tone);
+}
+
+.p2p-connection-banner[data-tone="busy"] .p2p-connection-banner__icon {
+  animation: spin 1s linear infinite;
+}
+
+.p2p-connection-banner__text {
+  flex: 1;
   min-width: 0;
 }
 
 .p2p-connection-banner__meta {
+  flex: none;
   color: var(--color-text-muted);
-  font-size: var(--text-xs, 11.5px);
+  font-size: 13px;
 }
 
-.p2p-connection-banner__actions {
-  display: flex;
+.p2p-connection-banner__chevron {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--color-text-muted);
+}
+
+.p2p-connection-banner__action {
+  display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
+  gap: 6px;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--m3-on-secondary-container, var(--color-accent-primary));
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.p2p-connection-banner--stage {
+.p2p-connection-banner__action > svg {
+  width: 16px;
+  height: 16px;
+}
+
+.p2p-connection-banner :is(.p2p-connection-banner__open, .p2p-connection-banner__action):focus-visible {
+  outline: 2px solid var(--color-accent-primary);
+  outline-offset: -3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .p2p-connection-banner[data-tone="busy"] .p2p-connection-banner__icon {
+    animation: none;
+  }
+}
+
+.p2p-connection-banner[data-variant="stage"] {
   position: fixed;
   top: calc(var(--mobile-stage-top-bar-height, 56px) + env(safe-area-inset-top, 0px) + 8px);
-  left: 12px;
   right: 12px;
-  z-index: 45;
+  left: 12px;
+  /* Among the stage's layers (STAGE_SLOT_Z_BASE): over the hud, under the top tools and what they open. */
+  z-index: 910;
   margin-bottom: 0;
-  box-shadow: var(--m3-elevation-2, var(--m3-card-shadow, none));
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-
-.p2p-connection-banner__actions .button {
-  min-height: 30px;
-  padding: 4px 12px;
-  font-size: var(--text-xs, 12px);
 }

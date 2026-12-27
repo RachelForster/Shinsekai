@@ -6,10 +6,14 @@ interface BatchManageCountButtonProps {
   busy?: boolean;
   count: number;
   label: string;
-  onClick: () => void;
+  /** Left out where the app cannot open folders; only the number is shown then. */
+  onClick?: () => void;
 }
 
 export function BatchManageCountButton({ busy = false, count, label, onClick }: BatchManageCountButtonProps) {
+  if (!onClick) {
+    return <span className="batch-manage-count">{count}</span>;
+  }
   return (
     <button
       aria-busy={busy || undefined}
@@ -24,7 +28,7 @@ export function BatchManageCountButton({ busy = false, count, label, onClick }: 
       type="button"
     >
       <span className="batch-manage-count">{count}</span>
-      <FolderOpen aria-hidden="true" className="batch-manage-count-btn__icon" size={12} />
+      <FolderOpen aria-hidden="true" className="batch-manage-count-btn__icon" size={14} />
     </button>
   );
 }

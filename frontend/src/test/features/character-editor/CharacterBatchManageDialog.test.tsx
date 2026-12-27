@@ -325,10 +325,32 @@ describe("Batch manage folder shortcuts", () => {
       // Confirm batch delete passes only unlocked Alice.
       fireEvent.click(screen.getByRole("button", { name: "Delete (1)" }));
       fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-      await waitFor(() => expect(onBatchDelete).toHaveBeenCalledWith([sampleCharacter]));
+      await waitFor(() => expect(onBatchDelete).toHaveBeenCalledWith([sampleCharacter], expect.anything()));
     } finally {
       unsubscribe();
     }
+  });
+
+  it("does not tick an unlocked self persona with select all", async () => {
+    const selfPersona: Character = { ...sampleCharacter, id: "__self__", name: "自设" };
+    render(
+      <I18nProvider language="en">
+        <ToastProvider>
+          <CharacterBatchManageDialog
+            characters={[selfPersona, sampleCharacter]}
+            onBatchDelete={vi.fn().mockResolvedValue([])}
+            onBatchExport={vi.fn().mockResolvedValue([])}
+            onClose={vi.fn()}
+            open
+          />
+        </ToastProvider>
+      </I18nProvider>,
+    );
+    await screen.findByRole("button", { name: 'Lock "Alice" against deletion' });
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete (1)" }));
+    expect(screen.getByRole("dialog", { name: /^Delete 1 / })).toHaveTextContent("Alice");
   });
 
   it("keeps deletion disabled when lock statuses fail to load and retries when clicking a lock button", async () => {

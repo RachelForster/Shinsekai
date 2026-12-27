@@ -13,6 +13,7 @@ import { ThemeJsonDialog } from "./customizer/ThemeJsonDialog";
 import type { OptionPreviewState } from "./customizer/EditorSectionsInteractive";
 import type { PreviewTierRequest } from "./customizer/previewViewportSize";
 import "./chat-theme-customizer-page.css";
+import "./chat-theme-customizer-phone.css";
 import { useChatThemeCustomizer } from "./useChatThemeCustomizer";
 
 export function ChatThemeCustomizerPage() {

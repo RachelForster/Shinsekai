@@ -49,7 +49,11 @@ from sdk.adapters.memory import (
     RetentionPolicy,
     TurnRecallInput,
 )
-from sdk.adapters.session import MEMORY_MODE_SHARED, normalize_memory_mode
+from sdk.adapters.session import (
+    MEMORY_MODE_INHERIT_READONLY,
+    MEMORY_MODE_SHARED,
+    normalize_memory_mode,
+)
 
 logger = logging.getLogger(__name__)
 _MEMORY_SERVICE_URL_ENV = "SHINSEKAI_MEMORY_SERVICE_URL"
@@ -744,7 +748,12 @@ def memory_recall_turn(
                     if sess_store is not None and not explicit_mode
                     else normalize_memory_mode(explicit_mode or MEMORY_MODE_SHARED)
                 )
-                if save_repo is None and (resolved_mode != MEMORY_MODE_SHARED or (sid and not explicit_mode)):
+                # Without a save there is still something to read: ``inherit_readonly`` then means the
+                # shared memories alone, unchanged. A save that was named but is not there stays an error.
+                reads_without_save = resolved_mode == MEMORY_MODE_INHERIT_READONLY and not sid
+                if save_repo is None and not reads_without_save and (
+                    resolved_mode != MEMORY_MODE_SHARED or (sid and not explicit_mode)
+                ):
                     return {"error": "save-scoped memory store unavailable"}
                 effective_input = replace(turn_input, memory_mode=resolved_mode)
                 block = mem.orchestrator.recall_for_turn(

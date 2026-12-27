@@ -1,0 +1,122 @@
+@media (max-width: 760px) {
+  /* The name and save state that this screen puts into the phone's title bar. */
+  .character-mobile-bar__name {
+    margin: 0;
+    overflow: hidden;
+    color: var(--color-text-primary);
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .character-mobile-bar__status {
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-size: 12px;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The tabs continue the title bar, so the line goes under them instead of between the two. */
+  .app-shell:has(.character-mobile-tabs) .m3-top-app-bar--detail {
+    border-bottom-color: transparent;
+  }
+
+  .character-mobile-detail {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .character-mobile-tabs {
+    position: sticky;
+    /* The page's top padding counts as part of the sticky area, so the tabs give it back. */
+    top: calc(-1 * var(--mobile-space-3));
+    z-index: 6;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    margin: calc(-1 * var(--mobile-space-3)) calc(-1 * var(--mobile-page-gutter)) 0;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--m3-card-border);
+    background: var(--m3-bg-canvas);
+  }
+
+  .character-mobile-tabs__tab {
+    height: 48px;
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: transparent;
+    box-shadow: inset 0 -3px 0 transparent;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .character-mobile-tabs__tab[aria-selected="true"] {
+    box-shadow: inset 0 -3px 0 var(--m3-filled);
+    color: var(--m3-on-secondary-container);
+  }
+
+  .character-mobile-tabs__tab:focus-visible {
+    outline: 2px solid var(--color-accent-primary);
+    outline-offset: -2px;
+  }
+
+  .character-mobile-detail__panel {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .character-mobile-detail__panel[hidden],
+  .character-mobile-detail__plugin-actions:empty {
+    display: none;
+  }
+
+  .character-mobile-detail__plugin-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .character-mobile-detail__save-error {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 12px 12px 16px;
+    border: 1px solid var(--color-danger);
+    border-radius: 20px;
+    background: var(--m3-card-bg);
+    color: var(--color-danger);
+    font-size: 14px;
+  }
+
+  .character-mobile-detail__save-error-icon {
+    flex: none;
+    width: 20px;
+    height: 20px;
+  }
+
+  .character-mobile-detail__save-error-text {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .character-mobile-detail .empty-state {
+    border: 1px solid var(--m3-card-border);
+    border-radius: 20px;
+    background: var(--m3-card-bg);
+  }
+}

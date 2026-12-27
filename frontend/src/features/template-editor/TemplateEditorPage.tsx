@@ -54,7 +54,8 @@ export function TemplateEditorPage(props: TemplateEditorPageProps) {
   const sidebarVisible = ctx.setup.showSidebarSetting && resolveVisibleSections(allSections, ctx, "sidebar").length > 0;
 
   return (
-    <div className="page template-page">
+    // Nothing can be chosen until the last options are back: they would replace it, or pass for its system prompt.
+    <div className="page template-page" {...(ctx.optionsRestored ? undefined : { inert: "" })}>
       {ctx.setup.showTemplateHeader ? <TemplatePageHeader ctx={ctx} /> : null}
 
       <div className={`template-workbench${sidebarVisible ? "" : " template-workbench--single"}`}>

@@ -26,23 +26,25 @@ _MMD_EMOTION_CANDIDATES: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 
-def _match_morph(
-    morph_infos: tuple[PmxMorphInfo, ...],
-    aliases: tuple[str, ...],
-    *,
-    fallback_panel: int | None = None,
-    excluded: set[str] | None = None,
-) -> str:
-    blocked = excluded or set()
-    usable = [info for info in morph_infos if info.name and len(info.name) <= 200 and info.name not in blocked]
+def _match_morph(morph_infos: tuple[PmxMorphInfo, ...], aliases: tuple[str, ...], fallback_panel: int) -> str:
+    """Pick the mouth or blink morph exactly like detectBindings in the player's adapters/mmd/state.ts.
+
+    The player only splits vowels when the saved mouth morph is its own pick, so the first match in
+    file order wins here too.
+    """
+    usable = [info for info in morph_infos if info.name and len(info.name) <= 200]
+    for info in usable:
+        if info.name.lower() in aliases or info.english_name.lower() in aliases:
+            return info.name
+    return next((info.name for info in usable if info.panel == fallback_panel), "")
+
+
+def _match_emotion_morph(morph_infos: tuple[PmxMorphInfo, ...], aliases: tuple[str, ...], used: set[str]) -> str:
+    """Pick an unused emotion morph; the aliases are listed from the most to the least usual name."""
+    usable = [info for info in morph_infos if info.name and len(info.name) <= 200 and info.name not in used]
     for alias in aliases:
-        target = alias.lower()
         for info in usable:
-            if info.name.lower() == target or info.english_name.lower() == target:
-                return info.name
-    if fallback_panel is not None:
-        for info in usable:
-            if info.panel == fallback_panel:
+            if alias in (info.name.lower(), info.english_name.lower()):
                 return info.name
     return ""
 
@@ -160,12 +162,12 @@ class MmdAdapter(ModelAssetAdapter):
         morph_infos = _metadata(model, stat.st_mtime_ns, stat.st_size).morph_infos
         if not morph_infos:
             return ()
-        mouth_morph = _match_morph(morph_infos, _MOUTH_MORPH_ALIASES, fallback_panel=3)
-        blink_morph = _match_morph(morph_infos, _BLINK_MORPH_ALIASES, fallback_panel=2)
+        mouth_morph = _match_morph(morph_infos, _MOUTH_MORPH_ALIASES, 3)
+        blink_morph = _match_morph(morph_infos, _BLINK_MORPH_ALIASES, 2)
         used = {name for name in (mouth_morph, blink_morph) if name}
         matched: list[tuple[str, str]] = []
         for tag_key, aliases in _MMD_EMOTION_CANDIDATES:
-            morph_name = _match_morph(morph_infos, aliases, excluded=used)
+            morph_name = _match_emotion_morph(morph_infos, aliases, used)
             if morph_name:
                 used.add(morph_name)
                 matched.append((tag_key, morph_name))

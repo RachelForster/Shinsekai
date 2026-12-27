@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import {
   autoLabelCharacterSprites,
@@ -11,20 +11,33 @@ import {
   uploadCharacterSprites,
 } from "../../../entities/character/repository";
 import type { Character } from "../../../entities/config/types";
-import { removeTagRows } from "../../../shared/assets/assetText";
-import { TAG_PREFIX_SPRITE } from "../../../shared/constants";
 import { useI18n } from "../../../shared/i18n";
 import type { ImageAutoLabelResult, TaskSnapshot } from "../../../shared/platform/types";
 import { useToast, withSectionBusy } from "../../../shared/ui";
 import type { SpriteGroupsPatch } from "../CharacterSpritesSection";
-import { mergeSprites, type CharacterPageContext } from "../characterContext";
+import { findCatalogCharacter, requestCharacterRow } from "../characterCatalogCache";
+import type { CharacterPageContext } from "../characterContext";
+import { characterNameKey } from "../characterSelection";
 
+/** The character that a request is made for; the page may show another one when the reply arrives. */
+export interface CharacterRequestSource {
+  key: string;
+  name: string;
+}
+
+/**
+ * Changes to the open character's sprites. Each reply goes into the character list under the character it was asked
+ * for, and reaches the draft from there.
+ */
 export function useCharacterSpriteMutations(
   ctx: CharacterPageContext,
   { onPortraitCropSaved }: { onPortraitCropSaved: () => void },
 ) {
   const { showToast } = useToast();
   const { t } = useI18n();
+  const queryClient = useQueryClient();
+  const changeRow = (name: string, request: () => Promise<Character>) =>
+    requestCharacterRow(queryClient, characterNameKey({ name }), request);
   const [autoLabelDialogOpen, setAutoLabelDialogOpen] = useState(false);
   const [autoLabelTask, setAutoLabelTask] = useState<TaskSnapshot<ImageAutoLabelResult> | null>(null);
   const spriteUploadMutation = useMutation(
@@ -33,24 +46,25 @@ export function useCharacterSpriteMutations(
         character,
         emotionTags,
         group,
-        originalName,
         paths,
         saveFirst,
       }: {
         character: Character;
         emotionTags: string;
         group?: string;
-        originalName?: string;
         paths: string[];
         saveFirst: boolean;
+        sourceKey: string;
       }) => {
-        const saved = saveFirst ? await saveCharacter(character, originalName) : character;
-        return uploadCharacterSprites({
-          emotionTags,
-          ...(group ? { group } : {}),
-          name: saved.name,
-          paths,
-        });
+        const saved = saveFirst ? await saveCharacter(character) : character;
+        return changeRow(saved.name, () =>
+          uploadCharacterSprites({
+            emotionTags,
+            ...(group ? { group } : {}),
+            name: saved.name,
+            paths,
+          }),
+        );
       },
       onError(error) {
         showToast({
@@ -61,8 +75,9 @@ export function useCharacterSpriteMutations(
       },
       onSuccess(character, variables) {
         ctx.applyUploadedCharacter(character, {
-          originalName: variables.originalName,
           saveFirst: variables.saveFirst,
+          sent: variables.character,
+          sourceKey: variables.sourceKey,
         });
         showToast({ kind: "success", title: t("character.sprite.uploadImages") });
       },
@@ -71,7 +86,8 @@ export function useCharacterSpriteMutations(
 
   const emotionTagsMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "character-sprites", {
-      mutationFn: (emotionTags: string) => saveCharacterEmotionTags(ctx.currentCharacterName, emotionTags),
+      mutationFn: ({ emotionTags, name }: { emotionTags: string; name: string }) =>
+        changeRow(name, () => saveCharacterEmotionTags(name, emotionTags)),
       onError(error) {
         showToast({
           kind: "error",
@@ -80,9 +96,8 @@ export function useCharacterSpriteMutations(
         });
       },
       onSuccess(character) {
-        ctx.upsertCharacterInCache(character);
+        ctx.replaceCharacterInCache(character);
         ctx.invalidateCharacters();
-        ctx.patchDraft((current) => ({ ...current, emotion_tags: character.emotion_tags }));
         showToast({ kind: "success", title: t("character.sprite.saveTags") });
       },
     }),
@@ -90,8 +105,8 @@ export function useCharacterSpriteMutations(
 
   const autoLabelMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "character-sprites", {
-      mutationFn: () =>
-        autoLabelCharacterSprites(ctx.currentCharacterName, {
+      mutationFn: ({ name }: CharacterRequestSource) =>
+        autoLabelCharacterSprites(name, {
           onTaskUpdate: setAutoLabelTask,
         }),
       onError(error) {
@@ -101,12 +116,9 @@ export function useCharacterSpriteMutations(
           title: t("mediaAutoLabel.action"),
         });
       },
-      onSuccess(result) {
-        if (ctx.selected) {
-          ctx.replaceCharacterInCache({ ...ctx.selected, name: ctx.currentCharacterName, emotion_tags: result.tags });
-        }
+      onSuccess(result, { key }) {
+        ctx.updateCharacterInCache(key, { emotion_tags: result.tags });
         ctx.invalidateCharacters();
-        ctx.patchDraft((current) => ({ ...current, emotion_tags: result.tags }));
         showToast({
           kind: result.failedCount ? "info" : "success",
           message: t("mediaAutoLabel.complete", {
@@ -122,8 +134,8 @@ export function useCharacterSpriteMutations(
 
   const spriteDeleteMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "character-sprites", {
-      mutationFn: ({ index, name }: { draft: Character; index: number; name: string }) =>
-        deleteCharacterSprite(name, index),
+      mutationFn: ({ index, name }: { index: number; name: string }) =>
+        changeRow(name, () => deleteCharacterSprite(name, index)),
       onError(error) {
         showToast({
           kind: "error",
@@ -131,29 +143,8 @@ export function useCharacterSpriteMutations(
           title: t("common.remove"),
         });
       },
-      onSuccess(character, variables) {
-        const emotionTags = removeTagRows(
-          variables.draft.emotion_tags,
-          variables.draft.sprites.length,
-          [variables.index],
-          TAG_PREFIX_SPRITE,
-        );
-        const nextCharacter = {
-          ...character,
-          emotion_tags: emotionTags,
-          sprites: mergeSprites(character.sprites, variables.draft),
-        };
-        ctx.replaceCharacterInCache(nextCharacter);
-        ctx.patchDraft((current) => ({
-          ...current,
-          emotion_tags: removeTagRows(
-            current.emotion_tags,
-            current.sprites.length,
-            [variables.index],
-            TAG_PREFIX_SPRITE,
-          ),
-          sprites: mergeSprites(character.sprites, current),
-        }));
+      onSuccess(character) {
+        ctx.replaceCharacterInCache(character);
         showToast({ kind: "success", title: t("common.remove") });
       },
     }),
@@ -161,7 +152,7 @@ export function useCharacterSpriteMutations(
 
   const spriteDeleteAllMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "character-sprites", {
-      mutationFn: (name: string) => deleteAllCharacterSprites(name),
+      mutationFn: (name: string) => changeRow(name, () => deleteAllCharacterSprites(name)),
       onError(error) {
         showToast({
           kind: "error",
@@ -170,12 +161,8 @@ export function useCharacterSpriteMutations(
         });
       },
       onSuccess(character) {
+        ctx.replaceCharacterInCache(character);
         ctx.invalidateCharacters();
-        ctx.patchDraft((current) => ({
-          ...current,
-          emotion_tags: character.emotion_tags,
-          sprites: mergeSprites(character.sprites, current),
-        }));
         showToast({ kind: "success", title: t("character.sprite.clear") });
       },
     }),
@@ -183,11 +170,8 @@ export function useCharacterSpriteMutations(
 
   const spriteGroupsMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "character-sprites", {
-      mutationFn: (patch: SpriteGroupsPatch) =>
-        saveCharacterSpriteGroups({
-          name: ctx.currentCharacterName,
-          ...patch,
-        }),
+      mutationFn: ({ name, patch }: { name: string; patch: SpriteGroupsPatch }) =>
+        changeRow(name, () => saveCharacterSpriteGroups({ name, ...patch })),
       onError(error) {
         showToast({
           kind: "error",
@@ -196,15 +180,7 @@ export function useCharacterSpriteMutations(
         });
       },
       onSuccess(character) {
-        ctx.preserveImportedDraft(character);
-        ctx.upsertCharacterInCache(character);
-        ctx.patchDraft((current) => ({
-          ...current,
-          default_sprite_group: character.default_sprite_group,
-          fallback_to_default_group: character.fallback_to_default_group,
-          sprite_groups: character.sprite_groups,
-          sprites: mergeSprites(character.sprites, current),
-        }));
+        ctx.replaceCharacterInCache(character);
         showToast({ kind: "success", title: t("spriteGroup.savedToast") });
       },
     }),
@@ -212,9 +188,11 @@ export function useCharacterSpriteMutations(
 
   const portraitCropMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "character-sprites", {
-      mutationFn: (nextCharacter: Character) => {
-        const source = ctx.selected ? structuredClone(ctx.selected) : structuredClone(nextCharacter);
-        const { relation_graph: _omittedRelationGraph, ...base } = source;
+      mutationFn: async ({ nextCharacter, sourceKey }: { nextCharacter: Character; sourceKey: string }) => {
+        await ctx.whenSavesEnd(sourceKey);
+        // Read only now: a save that was still running when the crop was confirmed has changed the row since.
+        const saved = findCatalogCharacter(queryClient, sourceKey) ?? nextCharacter;
+        const { relation_graph: _omittedRelationGraph, ...base } = structuredClone(saved);
         const editedByPath = new Map(nextCharacter.sprites.map((sprite) => [sprite.path, sprite.portrait_crop]));
         base.portrait_crop = nextCharacter.portrait_crop;
         base.sprites = base.sprites.map((sprite, index) => {
@@ -226,7 +204,7 @@ export function useCharacterSpriteMutations(
             portrait_crop: editedCrop,
           };
         });
-        return saveCharacter(base, base.name);
+        return changeRow(base.name, () => saveCharacter(base, base.name));
       },
       onError(error) {
         showToast({
@@ -235,18 +213,11 @@ export function useCharacterSpriteMutations(
           title: t("character.sprite.portraitCropTitle"),
         });
       },
-      onSuccess(character) {
-        ctx.preserveImportedDraft(character);
+      onSuccess(character, { sourceKey }) {
         ctx.replaceCharacterInCache(character);
-        ctx.patchDraft((current) => ({
-          ...current,
-          portrait_crop: character.portrait_crop,
-          sprites: current.sprites.map((sprite, index) => {
-            const savedSprite = character.sprites.find((item) => item.path === sprite.path) ?? character.sprites[index];
-            return savedSprite ? { ...sprite, portrait_crop: savedSprite.portrait_crop } : sprite;
-          }),
-        }));
-        onPortraitCropSaved();
+        if (ctx.isSelectionActive(sourceKey, false)) {
+          onPortraitCropSaved();
+        }
         showToast({ kind: "success", title: t("character.sprite.portraitCropSaved") });
       },
     }),

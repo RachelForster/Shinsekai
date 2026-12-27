@@ -16,6 +16,7 @@ from config.background_ops.target import (
 )
 from config.models import Background
 from i18n import err_tr, tr
+from sdk.asset_tags import numbered_tags, tag_contents
 
 
 @_with_background_lock
@@ -40,20 +41,19 @@ def upload_background_bgms(
     Path(dest_dir).mkdir(parents=True, exist_ok=True)
 
     bgm_list = list(getattr(background, "bgm_list", None) or [])
-    num_existing = len(bgm_list)
-    tags_to_add = ""
+    base_tags = bgm_tags if bgm_tags is not None else background.bgm_tags
+    tags = tag_contents(base_tags, len(bgm_list))
     copied_paths: list[Path] = []
     try:
-        for i, file in enumerate(bgm_files):
+        for file in bgm_files:
             filename = os.path.basename(file.name)
             dest_path = os.path.join(dest_dir, filename)
             shutil.copyfile(file.name, dest_path)
             copied_paths.append(Path(dest_path))
             bgm_list.append(dest_path)
-            tags_to_add += f"音乐 {num_existing + i + 1}：\n"
+            tags.append("")
 
-        base_tags = bgm_tags if bgm_tags is not None else (getattr(background, "bgm_tags", "") or "")
-        next_tags = base_tags + tags_to_add
+        next_tags = numbered_tags("音乐", tags)
         updated = background.model_copy(update={"bgm_list": bgm_list, "bgm_tags": next_tags})
         target.save_background(updated)
     except Exception as exc:
@@ -123,16 +123,10 @@ def delete_single_background_bgm(
     bgm_path = bgm_list[bgm_index]
     if bgm_path and os.path.isfile(bgm_path):
         os.remove(bgm_path)
+    tags = tag_contents(bgm_tags, len(bgm_list))
     bgm_list.pop(bgm_index)
-
-    tags_lines = bgm_tags.strip().split("\n") if bgm_tags else []
-    if bgm_index < len(tags_lines):
-        tags_lines.pop(bgm_index)
-    next_tags = ""
-    for i, line in enumerate(tags_lines):
-        parts = line.split("：") if "：" in line else line.split(":")
-        tag_text = parts[-1].strip() if len(parts) > 1 else ""
-        next_tags += f"音乐 {i + 1}：{tag_text}\n"
+    tags.pop(bgm_index)
+    next_tags = numbered_tags("音乐", tags)
 
     updated = background.model_copy(update={"bgm_list": bgm_list, "bgm_tags": next_tags})
     target.save_background(updated)

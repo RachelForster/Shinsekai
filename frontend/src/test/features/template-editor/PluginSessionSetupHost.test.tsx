@@ -312,6 +312,16 @@ describe("PluginSessionSetupHost (mode=custom_page)", () => {
     );
   });
 
+  it("takes no choice until the last options are back", async () => {
+    let answer: (session: null) => void = () => undefined;
+    mocks.getTemplateSession.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    renderCustomHost();
+    const frame = await screen.findByTitle("Werewolf Lobby");
+    expect(frame.closest("[inert]")).not.toBeNull();
+    await act(async () => answer(null));
+    await waitFor(() => expect(frame.closest("[inert]")).toBeNull());
+  });
+
   it("shows empty state fallback when custom_page frontendUrl is unavailable", async () => {
     renderCustomHost({
       ...customBehavior,

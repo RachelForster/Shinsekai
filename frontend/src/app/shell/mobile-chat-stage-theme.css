@@ -95,108 +95,14 @@
   }
 }
 
-/* --- Script input: 【you】 and the field share one row, in line with the dialogue above. --- */
-@container style(--chat-input-field-style: script) {
-  .chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__field {
-    flex-flow: row wrap;
-    align-items: flex-start;
-    gap: 0;
-    padding-left: 6px;
-  }
-
-  .chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__field::before {
-    margin-left: -0.45em;
-    padding-block: 13px;
-    font-size: var(--mobile-stage-dialog-font);
-    line-height: 22px;
-  }
-
-  .chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__input {
-    width: auto;
-    flex: 1 1 0;
-    font-size: var(--mobile-stage-dialog-font) !important;
-  }
-}
-
-/* --- Band: it reaches the bottom of the screen, under the gap the input bar keeps there. --- */
-@container style(--chat-dock-bleed: on) {
-  .chat-stage.chat-stage[data-phone-layout="true"] .input-layer::after {
-    bottom: calc(-1px - var(--stage-dock-floor));
-  }
-}
-
-/* The script input is the band's last line, so the dialogue paints the whole band: two backgrounds
- * would meet in a visible line. */
-@container style(--chat-dock-bleed: on) and style(--chat-input-field-style: script) {
-  .chat-stage[data-phone-layout="true"]:has(.input-layer) .dialog-layer::before {
-    bottom: calc(-2px - var(--mobile-stage-dialog-bottom) / var(--chat-dialog-composed-scale, 1));
-  }
-
-  .chat-stage[data-phone-layout="true"]:has(.dialog-layer) .input-layer::after {
-    background: none;
-  }
-}
-
 /* --- Voice bar: on the name's line, where the right side is free, instead of over the icons. --- */
 @container style(--chat-voice-meter: on) {
   .chat-stage[data-phone-layout="true"]:not([data-mini-avatar="true"]) .chat-stage__voice-meter {
     right: calc(var(--mobile-stage-gutter) + 14px);
-    bottom: calc(var(--chat-dock-body-top-offset, var(--mobile-stage-dialog-bottom)) - 36px);
+    bottom: calc(var(--mobile-stage-dialog-bottom) + var(--chat-dock-body-height, 36px) - 36px);
   }
 
   .chat-stage[data-phone-layout="true"] .chat-stage__voice-meter .chat-stage__voice-meter-track {
     width: 104px;
-  }
-}
-
-/* --- Captions (toolbar.captions): the phone's row keeps its icons, each with its caption below. --- */
-@container style(--chat-toolbar-captions: on) {
-  .chat-stage.chat-stage[data-phone-layout="true"]
-    .input-layer__phone-bar
-    .dialog-stage-controls
-    .dialog-stage-controls__button.button {
-    flex-direction: column;
-    gap: 3px;
-    border-radius: 0;
-    color: var(--chat-toolbar-color, #fff);
-    filter: drop-shadow(0 0 2px var(--chat-toolbar-caption-glow, rgba(0, 0, 0, 0.6)));
-  }
-
-  .chat-stage.chat-stage[data-phone-layout="true"]
-    .input-layer__phone-bar
-    .dialog-stage-controls__button
-    :is(.button__icon, svg) {
-    width: 19px !important;
-    min-width: 19px !important;
-    height: 19px !important;
-  }
-
-  .chat-stage.chat-stage[data-phone-layout="true"]
-    .input-layer__phone-bar
-    .dialog-stage-controls
-    .dialog-stage-controls__rail
-    .button:has(.button__icon, svg)
-    .button__label {
-    position: static;
-    width: auto;
-    max-width: 100%;
-    height: auto;
-    margin: 0;
-    clip: auto;
-    clip-path: none;
-    font-family: Georgia, "Noto Serif SC", "Source Han Serif SC", "Songti SC", SimSun, serif;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    line-height: 1.2;
-    text-overflow: ellipsis;
-  }
-
-  .chat-stage.chat-stage[data-phone-layout="true"]
-    .input-layer__phone-bar
-    .dialog-stage-controls
-    .dialog-stage-controls__button.button[data-active="true"] {
-    color: color-mix(in oklch, var(--stage-accent) 55%, #fff);
-    background: none;
   }
 }

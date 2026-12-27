@@ -1,9 +1,10 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BottomBar } from "../../../app/shell/BottomBar";
+import { MobileBottomNav } from "../../../app/shell/MobileBottomNav";
 import { SidebarNav } from "../../../app/shell/SidebarNav";
 import { TopBar } from "../../../app/shell/TopBar";
 import { I18nProvider } from "../../../shared/i18n";
@@ -51,17 +52,25 @@ describe("app shell chrome", () => {
     vi.unstubAllGlobals();
   });
 
-  it("renders localized primary navigation and toggles the assistant button", async () => {
-    const onAssistantToggle = vi.fn();
-    renderWithI18n(<SidebarNav onAssistantToggle={onAssistantToggle} assistantOpen={false} />, ["/settings/plugins"]);
+  it("renders localized primary navigation and keeps what the shell puts at its foot", async () => {
+    renderWithI18n(
+      <SidebarNav>
+        <button type="button">Foot</button>
+      </SidebarNav>,
+      ["/settings/plugins"],
+    );
 
     expect(screen.getByRole("navigation", { name: "设置中心导航" })).toBeInTheDocument();
     expect(screen.getByText("基础设置")).toBeInTheDocument();
     expect(screen.getByText("扩展")).toBeInTheDocument();
     expect(screen.getByText("维护诊断")).toBeInTheDocument();
     expect(screen.queryByText("工作区")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /GitHub 仓库/i })).toBeInTheDocument();
-    expect(await screen.findByText("12 stars")).toBeInTheDocument();
+    const brand = screen.getByText("新世界").closest<HTMLElement>(".sidebar__brand")!;
+    expect(await within(brand).findByRole("button", { name: "GitHub 仓库 · 12 stars" })).toHaveTextContent(
+      /^GitHub12$/,
+    );
+    expect(await within(brand).findByText(/^v\d/)).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /GitHub/ })).toHaveLength(1);
     expect(screen.getByRole("link", { name: "AI 服务" })).toHaveAttribute("href", "/settings/api");
     expect(screen.getByRole("link", { name: "插件管理" })).toHaveAttribute("href", "/settings/plugins");
     expect(screen.getByRole("link", { name: "聊天主题" })).toHaveAttribute(
@@ -73,11 +82,21 @@ describe("app shell chrome", () => {
     const extensionsIndex = navChildren.indexOf("扩展");
     const maintenanceIndex = navChildren.indexOf("维护诊断");
     expect(navChildren.slice(extensionsIndex + 1, maintenanceIndex)).toEqual(["插件管理", "聊天主题"]);
+    // Talking to characters comes first, what it runs on after that, and the guide with the logs last.
+    expect(navChildren.slice(0, extensionsIndex)).toEqual([
+      "聊天",
+      "角色管理",
+      "背景素材",
+      "特效管理",
+      "基础设置",
+      "AI 服务",
+      "程序设置",
+    ]);
+    expect(navChildren.slice(maintenanceIndex + 1)).toEqual(["新手引导", "运行日志"]);
 
-    const assistant = screen.getByRole("button", { name: "智能助手" });
-    expect(assistant).toHaveAttribute("aria-pressed", "false");
-    fireEvent.click(assistant);
-    expect(onAssistantToggle).toHaveBeenCalledTimes(1);
+    const foot = within(screen.getByRole("navigation", { name: "辅助导航" }));
+    expect(foot.getByRole("button", { name: "Foot" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "API 用量" })).toBeNull();
   });
 
   it.each([
@@ -85,8 +104,8 @@ describe("app shell chrome", () => {
     ["/settings/system/chat-themes", true, false],
     ["/settings/system", false, true],
   ])("highlights chat themes vs system settings cleanly on %s", async (route, chatThemesActive, systemActive) => {
-    renderWithI18n(<SidebarNav onAssistantToggle={vi.fn()} assistantOpen={false} />, [route]);
-    await screen.findByText("12 stars");
+    renderWithI18n(<SidebarNav />, [route]);
+    await screen.findByRole("button", { name: "GitHub 仓库 · 12 stars" });
 
     const chatThemesLink = screen.getByRole("link", { name: "聊天主题" });
     const systemLink = screen.getByRole("link", { name: "程序设置" });
@@ -105,7 +124,7 @@ describe("app shell chrome", () => {
   it("links the top bar settings action to system settings", () => {
     renderWithI18n(<TopBar />);
 
-    expect(screen.getByText("新世界程序")).toBeInTheDocument();
+    expect(screen.getByText("新世界")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "程序设置" })).toHaveAttribute("href", "/settings/system");
   });
 
@@ -148,7 +167,7 @@ describe("app shell chrome", () => {
     try {
       renderWithI18n(
         <>
-          <SidebarNav onAssistantToggle={vi.fn()} assistantOpen={false} />
+          <MobileBottomNav />
           <input aria-label="夜间模式" type="checkbox" />
           <select aria-label="语言">
             <option value="zh_CN">中文</option>

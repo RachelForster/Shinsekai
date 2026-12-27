@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
+import { computeStageLayerZIndex, STAGE_SLOT_Z_BASE } from "../../../features/chat-stage/layers/zIndex";
+
 const mainTsx: string = readFileSync("src/main.tsx", "utf8");
 const chatStageCss: string = readFileSync("src/features/chat-stage/chat-stage.css", "utf8");
 const tokensCss: string = readFileSync("src/shared/theme/tokens.css", "utf8");
@@ -14,6 +16,11 @@ const mobileStageInputCss: string = readFileSync("src/app/shell/mobile-chat-stag
 const mobileStageThemeCss: string = readFileSync("src/app/shell/mobile-chat-stage-theme.css", "utf8");
 const mobileStageModalsCss: string = readFileSync("src/app/shell/mobile-chat-stage-modals.css", "utf8");
 const mobilePagesCss: string = readFileSync("src/app/shell/mobile-pages-adapt.css", "utf8");
+const phoneStageCss: string = readFileSync("src/features/chat-stage/styles/phone-stage.css", "utf8");
+const phoneControlsCss: string = readFileSync("src/features/chat-stage/components/PhoneStageControls.css", "utf8");
+const phoneTopBarCss: string = readFileSync("src/features/chat-stage/components/PhoneStageTopBar.css", "utf8");
+const connectionBannerCss: string = readFileSync("src/features/runtime-mode/P2pConnectionBanner.css", "utf8");
+const stageDrawerCss: string = readFileSync("src/features/chat-stage/components/PhoneStageDrawer.css", "utf8");
 const templateSummaryBarsCss: string = readFileSync("src/features/template-editor/TemplateSummaryBars.css", "utf8");
 
 function readVarPx(css: string, name: string): number {
@@ -22,6 +29,14 @@ function readVarPx(css: string, name: string): number {
 }
 
 describe("mobile chat stage >= 48x48 touch targets and mobile template layout", () => {
+  it("keeps the line about the lost connection above the picture and below the panels", () => {
+    const zIndex = Number(connectionBannerCss.match(/\[data-variant="stage"\] \{[^}]*z-index: (\d+);/s)?.[1]);
+    expect(zIndex).toBeGreaterThan(computeStageLayerZIndex("hud", 99));
+    expect(zIndex).toBeLessThan(STAGE_SLOT_Z_BASE.drawer);
+    // The phone rule places the line; it must not put it back under the picture.
+    expect(phoneTopBarCss).not.toMatch(/\.p2p-connection-banner \{[^}]*z-index/s);
+  });
+
   it("imports mobile-pages-adapt.css and mobile-chat-stage.css after mobile-adapt.css", () => {
     const adaptIndex = mainTsx.indexOf("./app/shell/mobile-adapt.css");
     const pagesIndex = mainTsx.indexOf("./app/shell/mobile-pages-adapt.css");
@@ -50,7 +65,11 @@ describe("mobile chat stage >= 48x48 touch targets and mobile template layout", 
     expect(mobileStageCss).toContain(".chat-stage__cg-button.button");
     expect(mobileStageCss).toContain("min-width: 48px;");
     expect(mobileStageCss).toContain("min-height: 48px;");
-    expect(mobileStageCss).toContain("min-height: 54px !important;");
+    // Choices are 54px high on a phone, in the theme's own shape and alignment.
+    expect(mobileStageCss).toMatch(/\.options-layer \.options-layer__button \{[^}]*min-height: 54px !important;/s);
+    expect(mobileStageCss).toMatch(
+      /\.options-layer \.options-layer__button \{[^}]*border-radius: var\(--chat-option-border-radius, 14px\)/s,
+    );
     expect(mobileStageCss).toContain("font-size: 14.5px;");
     expect(mobileStageCss).toContain("font-size: 15.5px;");
     expect(mobileStageCss).toContain(".token-usage-layer__chip");
@@ -97,6 +116,60 @@ describe("mobile chat stage >= 48x48 touch targets and mobile template layout", 
     expect(mobileStageModalsCss).toContain("height: 48px;");
     expect(mobileStageModalsCss).toContain("min-width: 48px;");
     expect(mobileStageModalsCss).toContain("min-height: 48px;");
+  });
+
+  it("sizes the phone stage's bar, action row, composer and drawer tiles for touch", () => {
+    expect(chatStageCss).toContain('@import "./styles/phone-stage.css";');
+    // Top bar: back, name and stats are 48px high; back is 48px wide.
+    expect(phoneTopBarCss).toMatch(
+      /:is\(\.phone-stage-top-bar__back, \.phone-stage-top-bar__title, \.phone-stage-top-bar__stats\) \{[^}]*height: 48px;/s,
+    );
+    expect(phoneTopBarCss).toMatch(/\.phone-stage-top-bar__back \{[^}]*width: 48px;/s);
+    // Action row: plain icons, 44px high, sharing the row evenly.
+    expect(phoneControlsCss).toMatch(/\.phone-stage-controls__button \{[^}]*height: 44px;[^}]*background: none;/s);
+    expect(phoneControlsCss).toMatch(/\.phone-stage-controls__button > svg \{[^}]*width: 24px;[^}]*height: 24px;/s);
+    expect(phoneControlsCss).toMatch(/\.phone-stage-controls__row \{[^}]*grid-auto-columns: minmax\(0, 1fr\);/s);
+    // Composer: a 48px input, and the 48px send button of the input rules.
+    expect(phoneStageCss).toMatch(
+      /\.input-layer__input\.input-layer__input \{[^}]*height: 48px;[^}]*min-height: 48px;[^}]*font-size: 16px !important;/s,
+    );
+    expect(phoneStageCss).toContain("grid-template-columns: minmax(0, 1fr) auto !important;");
+    // Drawer: pages of 92px rows in four columns, a 56px icon with its name below, colours from the stage theme.
+    expect(stageDrawerCss).toMatch(
+      /\.phone-stage-drawer__page \{[^}]*grid-auto-rows: 92px;[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/s,
+    );
+    expect(stageDrawerCss).toMatch(/\.phone-stage-drawer__tile-icon \{[^}]*width: 56px;[^}]*height: 56px;/s);
+    expect(stageDrawerCss).toMatch(/\.phone-stage-drawer__tile \{[^}]*font-size: 12px;/s);
+    // One page to a swipe, and the dock stands on the open drawer, whichever of its heights it has.
+    expect(stageDrawerCss).toMatch(/\.phone-stage-drawer__pages \{[^}]*scroll-snap-type: x mandatory;/s);
+    expect(stageDrawerCss).toContain("calc(var(--phone-stage-drawer-bottom) + var(--phone-stage-drawer-height))");
+    for (const [selector, height] of [
+      ['[data-state="open"]', "two-rows"],
+      ['[data-state="open"][data-rows="1"]', "one-row"],
+      ['[data-state="open"][data-paged="true"]', "paged"],
+    ]) {
+      expect(stageDrawerCss).toContain(
+        `:has(> .phone-stage-drawer${selector}) {\n  --phone-stage-drawer-height: var(--phone-stage-drawer-${height});`,
+      );
+    }
+  });
+
+  it("draws the composer, the icons and the open drawer as one box without a line, under a dialogue box of its own", () => {
+    // One plate, painted by the composer, down to the dock's floor or to the end of the open drawer.
+    expect(phoneStageCss).toContain("--phone-dock-plate-floor: var(--stage-dock-floor);");
+    expect(phoneStageCss).toMatch(/::before \{[^}]*background: var\(--phone-dock-plate\);/s);
+    expect(stageDrawerCss).toMatch(
+      /\.phone-stage-drawer\[data-state="open"\]\) \{[^}]*--phone-dock-plate-floor: var\(--phone-stage-drawer-bottom\);/s,
+    );
+    // No part on it has a ground of its own.
+    const drawer = stageDrawerCss.match(/\n\.chat-stage > \.phone-stage-drawer \{([^}]*)\}/)?.[1] ?? "";
+    expect(drawer).toContain("width: var(--phone-dock-width);");
+    expect(drawer).not.toMatch(/background|border(?!-box)|box-shadow/);
+    expect(stageDrawerCss).not.toContain(".phone-stage-drawer::before");
+    expect(phoneStageCss).toMatch(/\.dialog-layer[^{]*\{[^}]*background: none/s);
+    // The dialogue's plate ends with the dialogue, and there is a gap under it.
+    expect(phoneStageCss).toMatch(/\.dialog-layer::before \{[^}]*bottom: 0;/s);
+    expect(mobileStageCss).toMatch(/--mobile-stage-dialog-bottom:[^;]*\+\s+var\(--mobile-stage-stack-gap\)/s);
   });
 
   it("keeps mobile template editor cards and touch controls properly styled", () => {

@@ -3,6 +3,7 @@ import type { KeyboardEvent, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
+import { useDismissOnBack } from "../hooks/useDismissOnBack";
 import "./Dialog.css";
 import { Button, type ButtonProps } from "./Button";
 import { IconButton } from "./IconButton";
@@ -39,6 +40,7 @@ export function Dialog({
   const titleId = useId();
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const dialogRef = useRef<HTMLElement | null>(null);
+  useDismissOnBack(open && dismissible, onClose);
 
   useEffect(() => {
     if (!open) {

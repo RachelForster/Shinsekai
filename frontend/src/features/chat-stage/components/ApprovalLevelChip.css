@@ -25,6 +25,11 @@
   transform-origin: bottom right;
 }
 
+/* On a phone choices may stand above the dialogue, so its corner is found from the composer under it. */
+.chat-stage[data-phone-layout="true"] .approval-chip {
+  bottom: calc(var(--mobile-stage-dialog-bottom) + 5px);
+}
+
 .chat-stage:not(:has(.dialog-layer)) .approval-chip {
   display: none;
 }

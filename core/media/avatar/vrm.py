@@ -277,12 +277,16 @@ class VrmAssetAdapter(ModelAssetAdapter):
         return {**base, "motion": relative_path}
 
     def default_states(self, model: Path) -> tuple[ModelBootstrapState, ...]:
-        expressions, bones = _extract_vrm_capabilities(read_glb(model))
+        document = read_glb(model)
+        expressions, bones = _extract_vrm_capabilities(document)
+        # VRM 1.0 faces +Z and VRM 0.x faces -Z, so lowering an arm turns the opposite way.
+        is_vrm1 = isinstance(document["extensions"].get("VRMC_vrm"), dict)
+        left_sin = -_ARMS_DOWN_SIN if is_vrm1 else _ARMS_DOWN_SIN
         base_bones: dict[str, list[float]] = {}
         if "leftUpperArm" in bones:
-            base_bones["leftUpperArm"] = [0.0, 0.0, _ARMS_DOWN_SIN, _ARMS_DOWN_COS]
+            base_bones["leftUpperArm"] = [0.0, 0.0, left_sin, _ARMS_DOWN_COS]
         if "rightUpperArm" in bones:
-            base_bones["rightUpperArm"] = [0.0, 0.0, -_ARMS_DOWN_SIN, _ARMS_DOWN_COS]
+            base_bones["rightUpperArm"] = [0.0, 0.0, -left_sin, _ARMS_DOWN_COS]
 
         by_lower: dict[str, str] = {}
         for name in expressions:

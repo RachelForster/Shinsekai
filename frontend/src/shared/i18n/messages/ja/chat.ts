@@ -8,6 +8,8 @@ import { chatReplayJaMessages } from "./chatReplay";
 import { chatConversationJaMessages } from "./chatConversation";
 import { chatConfigJaMessages } from "./chatConfig";
 import { chatMediaJaMessages } from "./chatMedia";
+import { chatWorkspaceMobileJaMessages } from "./chatWorkspaceMobile";
+import { chatStageMobileJaMessages } from "./chatStageMobile";
 
 export const chatJaMessages: Record<ChatMessageKey, string> = {
   "chat.stats.label": "キャラクターステータス",
@@ -194,4 +196,6 @@ export const chatJaMessages: Record<ChatMessageKey, string> = {
   ...chatConversationJaMessages,
   ...chatConfigJaMessages,
   ...chatMediaJaMessages,
+  ...chatWorkspaceMobileJaMessages,
+  ...chatStageMobileJaMessages,
 };

@@ -1,5 +1,10 @@
 import { getPlatform } from "../../shared/platform/platform";
-import type { BackgroundTranslateInput, ImageAutoLabelResult, TaskProgressOptions } from "../../shared/platform/types";
+import type {
+  BackgroundTranslateInput,
+  ImageAutoLabelResult,
+  ShinsekaiPlatform,
+  TaskProgressOptions,
+} from "../../shared/platform/types";
 import type { Background } from "../config/types";
 
 export const backgroundsQueryKey = ["backgrounds"] as const;
@@ -44,8 +49,8 @@ export function importBackgrounds(items: File[] | string[]) {
   return getPlatform().backgrounds.import(items);
 }
 
-export function exportBackground(name: string) {
-  return getPlatform().backgrounds.export(name);
+export function exportBackground(...args: Parameters<ShinsekaiPlatform["backgrounds"]["export"]>) {
+  return getPlatform().backgrounds.export(...args);
 }
 
 export function translateBackgroundFields(input: BackgroundTranslateInput) {

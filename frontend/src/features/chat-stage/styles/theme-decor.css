@@ -38,13 +38,13 @@
  * it. Both draw the same image at the same size. useStageDockMetrics measures how far the canvas reaches
  * past each part, in that part's own pixels: the two are scaled by different transforms. */
 @container style(--chat-dialog-overlay: on) {
-  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]):has(.input-layer) .dialog-layer::before,
-  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]):has(.input-layer) .dialog-layer::after {
+  .chat-stage[data-desktop-dock="true"]:has(.input-layer) .dialog-layer::before,
+  .chat-stage[data-desktop-dock="true"]:has(.input-layer) .dialog-layer::after {
     background-position: center top;
     background-size: 100% calc(100% + var(--chat-dock-canvas-below-dialog, 0px));
   }
 
-  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]):has(.dialog-layer) .input-layer::before {
+  .chat-stage[data-desktop-dock="true"]:has(.dialog-layer) .input-layer::before {
     position: absolute;
     z-index: -1;
     inset: 0;

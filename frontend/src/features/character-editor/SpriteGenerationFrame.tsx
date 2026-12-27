@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 
+import { useDismissOnBack } from "../../shared/hooks/useDismissOnBack";
 import { useI18n } from "../../shared/i18n";
 import { IconButton } from "../../shared/ui";
 
@@ -31,6 +32,12 @@ export function SpriteGenerationPageFrame({
   useEffect(() => {
     titleRef.current?.focus();
   }, []);
+  // The workshop covers the page without an address of its own, so Back has to close it like the button up there.
+  useDismissOnBack(true, () => {
+    if (!busy) {
+      onClose();
+    }
+  });
 
   return (
     <div className="sprite-generation-screen">

@@ -1,0 +1,7 @@
+/* Phone only: what moved to the Settings screen is not repeated on the pages behind it. */
+@media (max-width: 760px) {
+  /* Language and dark mode are rows of the Settings screen. */
+  .app-shell .api-page #api-language {
+    display: none;
+  }
+}

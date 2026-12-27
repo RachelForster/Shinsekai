@@ -17,7 +17,7 @@
 
 Shinsekai 前端同时承载两类风格截然不同但共享底座的体验，由 CSS 作用域严格隔离：
 
-1. **设置中心与工作台（`.app-shell`、`.dialog` 等）**：采用统一跨端（Desktop + Android）的 **Material 3 Flagship 设计语言**，支持 **亮色与暗色双模式**（`color-scheme: light dark` + `:root[data-color-scheme="light"|"dark"]`），由单一可自定义强调色种子 `--theme-accent` 通过原生 CSS `light-dark()` 与 `color-mix(in oklch/oklab, ...)` 自动派生全部层级表面色、边框与交互态。
+1. **设置中心与工作台（`.app-shell`、`.dialog` 等）**：采用统一跨端（Desktop + Android）的 **Material 3 Flagship 设计语言**，支持 **亮色、暮色、暗色三套外观**（`color-scheme: light dark` + `:root[data-color-scheme="light"|"dark"]`；暮色是暗色加 `data-color-palette="dusk"`，见 3.1），由单一可自定义强调色种子 `--theme-accent` 通过原生 CSS `light-dark()` 与 `color-mix(in oklch/oklab, ...)` 自动派生全部层级表面色、边框与交互态。
 2. **聊天演出舞台（`.chat-stage`）**：以角色立绘/模型、背景、CG、对白与选项为视觉主体；样式完全由声明式 JSON 皮肤（`chatTheme.ts` + `assets/chat_ui_themes/*/theme.json`）独立驱动，**不受设置中心 M3 表面样式污染**。
 
 ### 非目标（Non-goals）
@@ -56,13 +56,14 @@ flowchart LR
 ### 3.1 色彩与双模式可读性
 
 - **唯一强调色种子**：默认 `--theme-accent: #d4788e`（`shared/theme/appTheme.ts`），用户可在系统设置中自由更换；所有页面背景、侧栏、卡片、选中项与边框均通过 `light-dark()` + `color-mix()` 自动适配，**禁止**在页面 CSS 中写死主背景或主文字的绝对色值。
+- **三套外观**：选择由 `shared/theme/colorScheme.ts` 保存和切换（`light` / `dusk` / `dark` / `clock`；没选过就是跟随系统，跟随系统不会出现暮色；`clock` 是 6 点亮色、17 点暮色、21 点暗色）。页面和插件只会看到 `data-color-scheme="light"|"dark"`，暮色只在 `shared/theme/dusk.css` 里换掉表面色、文字色和强调色角色，新页面用 Token 就自动支持。暮色自带淡紫强调色，用户自己选过强调色时用用户的。选择控件是 `shared/ui/AppearancePicker`，看板娘是 `shared/ui/Mascot`（暮色有自己的一位）。
 - **语义色独立**：危险、成功、警告、提示操作保持独立语义 Token（`--color-danger` 等），不随用户更换主题强调色而丧失警示语义；破坏性操作必须配合确认弹窗，不得仅靠颜色传达风险。
-- **对比度验证**：调整或新增自定义控件时，需同时保证浅色与深色模式、极浅与极深强调色、禁用态与 `:focus-visible` 键盘焦点态清晰可辨。
+- **对比度验证**：调整或新增自定义控件时，需同时保证亮色、暮色与暗色、极浅与极深强调色、禁用态与 `:focus-visible` 键盘焦点态清晰可辨。
 
 ### 3.2 控件几何与动效
 
 - **按钮形态**：常规文本按钮采用胶囊形（Stadium Pill，`border-radius: var(--m3-shape-full)`），纯图标按钮采用圆形；悬停提供轻度表面提亮或状态层叠加，按下提供轻微反馈，支持 `disabled`、`loading`、`focus-visible` 与 `tooltip`。
-- **导航与信息层级**：设置中心采用固定壳 `AppShell`（桌面端 `SidebarNav + TopBar + ContentOutlet + BottomBar`；移动端切换为 `MobileTopAppBar` 与底栏）；同功能子页优先使用 `SegmentedTabs` 而非多层嵌套标签页；避免无意义的嵌套卡片与营销式装饰元素。
+- **导航与信息层级**：设置中心采用固定壳 `AppShell`（桌面端 `SidebarNav + TopBar + ContentOutlet + BottomBar`；移动端切换为 `MobileTopAppBar` 与 `MobileBottomNav` 四个标签，详见 [前端架构 5.3](FRONTEND_ARCHITECTURE_zh-CN.md)）；同功能子页优先使用 `SegmentedTabs` 而非多层嵌套标签页；避免无意义的嵌套卡片与营销式装饰元素。
 - **减弱动态效果**：尊重 `@media (prefers-reduced-motion: reduce)`，在该偏好下取消过渡缩放/位移动画（立绘过渡亦退回静态/短切换）。
 
 ### 3.3 布局、字体与可访问性
@@ -93,7 +94,7 @@ flowchart LR
 
 ## 5. 新页面与样式改造验收清单
 
-- [ ] 在亮色与暗色双模式、以及不同 `--theme-accent` 种子色下文字与控件对比度均正常。
+- [ ] 在亮色、暮色、暗色三套外观、以及不同 `--theme-accent` 种子色下文字与控件对比度均正常。
 - [ ] 未向 `.chat-stage` 泄露设置中心样式，且尊重 `prefers-reduced-motion: reduce`。
 - [ ] 具备完整的 `loading`、`success`、`failure`、`empty`、`disabled` 与 `:focus-visible` 交互态。
 - [ ] 小窗口与移动端视口下可正常滚动操作，不截断关键文案或控件。

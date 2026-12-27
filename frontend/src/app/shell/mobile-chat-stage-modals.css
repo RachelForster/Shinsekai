@@ -200,3 +200,10 @@
     flex: 1 1 auto;
   }
 }
+
+/* Help lines and slider values in the interface settings stay readable on a phone. */
+.chat-stage[data-phone-layout="true"]
+  .chat-config-dialog
+  :is(.chat-config-dialog__help, .chat-config-dialog__range-value) {
+  font-size: 12px;
+}

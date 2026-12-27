@@ -12,7 +12,8 @@
 
   .app-shell .background-bgm-list__header-button {
     width: auto;
-    min-height: 36px;
+    min-width: 44px;
+    min-height: 44px;
     padding-inline: 8px;
   }
 
@@ -20,18 +21,34 @@
     display: none;
   }
 
+  /* Two lines of 44, the gap, 12 of padding and the 1 px line below make the 104 that PHONE_BGM_ROWS counts on. */
   .app-shell .background-bgm-row {
     grid-template-areas:
       "select index file file remove"
       "tag tag tag preview preview";
-    grid-template-rows: 36px 44px;
-    grid-template-columns: 30px 18px minmax(0, 1fr) 100px 36px;
+    grid-template-rows: 44px 44px;
+    grid-template-columns: 44px 18px minmax(0, 1fr) 100px 44px;
     align-content: center;
-    gap: 6px;
+    gap: 3px 6px;
   }
 
   .app-shell .background-bgm-row__select {
     grid-area: select;
+  }
+
+  .app-shell .background-bgm-row__select input[type="checkbox"] {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* The box drawn inside the hit area keeps its size. */
+  .app-shell .background-bgm-row__select input[type="checkbox"]::before {
+    inset: 14px;
+  }
+
+  .app-shell .background-bgm-row__select input[type="checkbox"]::after {
+    top: 18px;
+    left: 18px;
   }
 
   .app-shell .background-bgm-row__index {
@@ -56,6 +73,43 @@
 
   .app-shell .background-bgm-row__actions {
     grid-area: remove;
+  }
+
+  .app-shell .background-bgm-row .background-bgm-row__remove {
+    width: 44px;
+    min-width: 44px;
+    padding-inline: 0;
+  }
+
+  .app-shell .background-bgm-row .background-bgm-row__tag .input {
+    min-height: 44px;
+  }
+
+  /* The players in music and effect rows: play and seek are 44 high, the track is drawn as thin as before. */
+  .app-shell :is(.background-bgm-row, .effect-audio-row, .effect-image-row) .audio-player--compact {
+    height: 44px;
+    grid-template-columns: 44px minmax(0, 1fr);
+    grid-template-rows: 44px;
+    align-content: center;
+    gap: 0;
+    padding: 0 12px 0 0;
+  }
+
+  .app-shell :is(.background-bgm-row, .effect-audio-row, .effect-image-row) .audio-player__button {
+    width: 44px;
+    height: 44px;
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .app-shell
+    :is(.background-bgm-row, .effect-audio-row, .effect-image-row)
+    .audio-player--compact
+    .audio-player__range {
+    height: 44px;
+    background-position: center;
+    background-size: 100% 5px;
+    background-repeat: no-repeat;
   }
 
   /* ── Effects: picture and name, then the prompt, then three equal buttons ── */
@@ -165,5 +219,33 @@
 
   .app-shell .plugin-list-controls__pager {
     margin-left: auto;
+  }
+
+  /* The search row stands on the card itself: no band behind it, so it scrolls along with the list. */
+  .app-shell .plugin-page .plugin-list-controls {
+    position: static;
+    border-bottom: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  /* A plugin is as tall as what it says: at a fixed height the id, author and folder were cut off. */
+  .app-shell .plugin-card {
+    grid-template-rows: none;
+    height: auto;
+  }
+
+  .app-shell .plugin-card__description {
+    min-height: 0;
+  }
+
+  .app-shell .plugin-card__meta {
+    overflow: visible;
+  }
+
+  .app-shell .plugin-card__meta > .plugin-inline-link {
+    min-height: 44px;
+    margin-block: -13px;
   }
 }

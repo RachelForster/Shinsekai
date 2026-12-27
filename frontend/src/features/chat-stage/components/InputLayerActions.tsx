@@ -1,4 +1,4 @@
-import { Camera, Crop, FileText, ImagePlus, Plus, Send } from "lucide-react";
+import { Camera, Crop, FileText, ImagePlus, Plus, Puzzle, Send } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
 import type { ChatAttachmentInput, PluginActionRunContext } from "../../../shared/platform/types";
@@ -95,7 +95,7 @@ export function InputLayerPillActions({
   onTakeScreenshot?: () => void;
   panelOpen: boolean;
   pluginContext: PluginActionRunContext;
-  /** Phone: attachments and voice live on the bar under the field, so the panel holds plugins only. */
+  /** Phone: attachments are on the row of icons and in its drawer, so this panel holds plugins only. */
   pluginsOnly?: boolean;
 }) {
   const { t } = useI18n();
@@ -118,7 +118,11 @@ export function InputLayerPillActions({
             label={t("chat.input.moreActions")}
             onClick={() => onPanelOpenChange((current) => !current)}
           >
-            <Plus aria-hidden className="icon-button__icon" />
+            {pluginsOnly ? (
+              <Puzzle aria-hidden className="icon-button__icon" />
+            ) : (
+              <Plus aria-hidden className="icon-button__icon" />
+            )}
           </IconButton>
         </InputLayerPluginGate>
       </div>

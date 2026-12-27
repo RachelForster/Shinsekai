@@ -17,6 +17,8 @@ declare global {
 }
 
 let platform: ShinsekaiPlatform | null = null;
+/** Which device the platform above talks to. */
+let device = "";
 const modeChangeListeners = new Set<() => void>();
 
 export function onPlatformModeChange(listener: () => void): () => void {
@@ -118,8 +120,23 @@ export function resolvePlatformHttpUrl(pathOrUrl: string): string {
   }
 }
 
+function identifyDevice(): string {
+  if (!resolveEffectiveRemoteBridge()) {
+    return "";
+  }
+  const { pcEndpointId, transportType, url } = getRemoteBridgeConfig();
+  return transportType === "iroh" ? `p2p:${getActiveRemoteEndpoint()?.pcEndpointId || pcEndpointId}` : `lan:${url}`;
+}
+
+/** The computer the app works with, or "" for this device itself. The same again when a lost link is back. */
+export function getPlatformDevice(): string {
+  getPlatform();
+  return device;
+}
+
 export function getPlatform(): ShinsekaiPlatform {
   if (!platform) {
+    device = identifyDevice();
     const httpBase = import.meta.env.VITE_SHINSEKAI_API_BASE?.trim();
     const httpToken = import.meta.env.VITE_SHINSEKAI_BRIDGE_TOKEN?.trim() ?? "";
     const desktopBridge = bridgeBaseFromUrl();

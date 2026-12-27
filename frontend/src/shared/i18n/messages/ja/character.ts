@@ -1,4 +1,5 @@
 import type { CharacterMessageKey } from "../zh_CN/character";
+import { characterMobileJaMessages } from "./characterMobile";
 
 export const characterJaMessages: Record<CharacterMessageKey, string> = {
   "character.lock.lock": "ロックして誤削除を防ぐ",
@@ -155,6 +156,8 @@ export const characterJaMessages: Record<CharacterMessageKey, string> = {
   "character.avatar.state": "モデル状態",
   "character.avatar.newState": "新しい状態",
   "character.avatar.generateDefaultPresets": "基本プリセットを自動生成",
+  "character.avatar.defaultPresetsAdded": "基本プリセットを {count} 件追加しました",
+  "character.avatar.defaultPresetsComplete": "基本プリセットはすべて揃っています",
   "character.avatar.noDefaultPresetsFound":
     "自動生成できるプリセットが見つかりませんでした。「新規状態」から作成してください。",
   "character.sdk.setup": "SDK をインストール",
@@ -387,6 +390,7 @@ export const characterJaMessages: Record<CharacterMessageKey, string> = {
   "character.cardImport.openSpriteWorkshop": "AI 立ち絵ワークショップで表情を増やす",
   "character.cardImport.dismiss": "閉じる",
   "character.batch.title": "キャラクター一括管理",
+  "character.batch.cardSummary": "立ち絵 {sprites} 枚 · 参考音声 {voices} 件",
   "character.batch.description":
     "エクスポートまたは削除するキャラクターを選択できます。行ごとにロックして誤削除を防げます。ロック中のキャラクターもエクスポートでき、削除時は自動でスキップされます。",
   "character.batch.searchPlaceholder": "キャラ名やフォルダ接頭辞で検索…",
@@ -406,4 +410,5 @@ export const characterJaMessages: Record<CharacterMessageKey, string> = {
     "ロック状態を読み込めなかったため、誤削除防止のため一括削除を一時停止しています。ロックボタンをクリックして再試行してください。",
   "character.batch.deleteConfirmTitle": "{count} 件のキャラクターを削除",
   "character.batch.deleteConfirmBody": "以下の {count} 件を削除しますか？元に戻せません：{names}",
+  ...characterMobileJaMessages,
 };

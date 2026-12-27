@@ -7,11 +7,13 @@ import type {
   CharacterOutfitState,
   ChatAttachmentInput,
   ChatCommand,
+  ChatStat,
   ChatTurnOptions,
   ChatTurnState,
 } from "../../../../shared/platform/types";
 import { DialogStageControls } from "../../components/DialogStageControls";
 import { InputLayer } from "../../components/InputLayer";
+import { PhoneStageTopBar } from "../../components/PhoneStageTopBar";
 import { TopStageTools } from "../../components/TopStageTools";
 
 export const HOSHINA_PREVIEW_SPRITE_URL = new URL(
@@ -72,8 +74,20 @@ function capturePick(pick: (target: Element) => void) {
   return (event: MouseEvent<HTMLElement>) => pick(event.target as Element);
 }
 
-/** The live top tools, so the pill in the preview is the one a real chat shows. */
-export function PreviewTopTools({ inspectActive, onInspect }: { inspectActive: boolean; onInspect?: () => void }) {
+/** The live top of the stage, so the preview shows what a real chat shows: the tools, or the phone's bar. */
+export function PreviewTopTools({
+  inspectActive,
+  name,
+  onInspect,
+  phone = false,
+  stats = [],
+}: {
+  inspectActive: boolean;
+  name?: string;
+  onInspect?: () => void;
+  phone?: boolean;
+  stats?: readonly ChatStat[];
+}) {
   const { t } = useI18n();
   const [themePickerOpen, setThemePickerOpen] = useState(false);
   const [tokenUsageOpen, setTokenUsageOpen] = useState(false);
@@ -83,22 +97,32 @@ export function PreviewTopTools({ inspectActive, onInspect }: { inspectActive: b
       data-inspect-ring={inspectActive ? "true" : "false"}
       onClickCapture={capturePick(() => onInspect?.())}
     >
-      <TopStageTools
-        hidden={false}
-        onCloseDesktopWindow={ignoreAsync}
-        onOpenPluginPage={ignore}
-        onOpenRuntimeMode={ignore}
-        onOpenWorkspace={ignore}
-        onThemePickerOpenChange={setThemePickerOpen}
-        onTokenUsageOpenChange={setTokenUsageOpen}
-        standaloneDesktopWindow={false}
-        status={t("chat.theme.customizer.previewDialog")}
-        themePickerOpen={themePickerOpen}
-        tokenUsageAvailable={false}
-        tokenUsageOpen={tokenUsageOpen}
-        transportMode="websocket"
-        transportState="connected"
-      />
+      {phone ? (
+        <PhoneStageTopBar
+          hidden={false}
+          name={name}
+          onBack={ignore}
+          stats={stats}
+          status={t("chat.theme.customizer.previewDialog")}
+        />
+      ) : (
+        <TopStageTools
+          hidden={false}
+          onCloseDesktopWindow={ignoreAsync}
+          onOpenPluginPage={ignore}
+          onOpenRuntimeMode={ignore}
+          onOpenWorkspace={ignore}
+          onThemePickerOpenChange={setThemePickerOpen}
+          onTokenUsageOpenChange={setTokenUsageOpen}
+          standaloneDesktopWindow={false}
+          status={t("chat.theme.customizer.previewDialog")}
+          themePickerOpen={themePickerOpen}
+          tokenUsageAvailable={false}
+          tokenUsageOpen={tokenUsageOpen}
+          transportMode="websocket"
+          transportState="connected"
+        />
+      )}
     </div>
   );
 }
@@ -195,7 +219,7 @@ export function PreviewToolbar({
   );
 }
 
-const PREVIEW_PHONE_BAR = { onPickAttachments: ignore, onTakePhoto: ignore, voice: true };
+const PREVIEW_PHONE_BAR = { attachments: { onPick: ignore, onTakePhoto: ignore }, voice: true };
 
 const NO_ATTACHMENTS: ChatAttachmentInput[] = [];
 const NO_MESSAGES: string[] = [];

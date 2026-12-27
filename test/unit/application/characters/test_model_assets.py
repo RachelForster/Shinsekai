@@ -40,7 +40,7 @@ def test_cold_authorization_of_full_batch_only_reads_dependency_indexes(harness,
     assert model_file(state, str(model), model.name) == model
     saved = Path(result["avatars"]["mmd"]["sprites"][-1]["path"])
     assert model_file(state, str(model), saved.relative_to(model.parent).as_posix()) == saved
-    value = json.loads(saved.read_text())
+    value = json.loads(saved.read_text(encoding="utf-8"))
     assert model_file(state, str(model), value["motion"]).is_file()
 
 
@@ -68,7 +68,7 @@ def test_dependency_index_fails_closed_if_resources_change(harness, changed):
     result = execute(use_case, CharacterOperation.IMPORT_MODEL_STATES, **body)
     model = Path(body["model_path"])
     saved = Path(result["avatars"]["mmd"]["sprites"][0]["path"])
-    value = json.loads(saved.read_text())
+    value = json.loads(saved.read_text(encoding="utf-8"))
     if changed == "state":
         saved.write_text(json.dumps({**value, "morphs": {"smile": 0.5}}))
     elif changed == "motion":
@@ -169,7 +169,7 @@ def test_recovery_preserves_batch_after_its_original_presets_leave_the_list(harn
         for index, saved in enumerate(paths):
             execute(use_case, CharacterOperation.SAVE_MODEL_STATE, name="Haru", avatar_type="mmd",
                     model_path=str(model), sprite_index=index, path=str(saved),
-                    state=json.loads(saved.read_text()), tags="edited")
+                    state=json.loads(saved.read_text(encoding="utf-8")), tags="edited")
     recover_model_imports(state)
     assert batch.exists()
     assert len(list(batch.rglob("preset.*"))) == 2
@@ -512,7 +512,7 @@ def test_pmx_import_state_and_protected_texture_route(harness):
     saved = execute(use_case, CharacterOperation.SAVE_MODEL_STATE, name="Haru", avatar_type="mmd", model_path=model,
                     sprite_index=-1, path="", state={"morphs": {"笑顔": 0.5}, "mouthMorph": "あ", "blinkMorph": "まばたき", "camera": camera}, tags="happy")
     state_path = Path(saved["avatars"]["mmd"]["sprites"][0]["path"])
-    restored = json.loads(model_file(state, model, state_path.relative_to(Path(model).parent).as_posix()).read_text())
+    restored = json.loads(model_file(state, model, state_path.relative_to(Path(model).parent).as_posix()).read_text(encoding="utf-8"))
     assert restored["morphs"] == {"笑顔": 0.5}
     assert restored["camera"] == camera
 
@@ -800,7 +800,7 @@ def test_new_format_reuses_import_startup_events_and_snapshot(harness, monkeypat
     for key in ("avatarType", "modelUrl", "path", "scale"):
         assert initial[0][key] == restored[key]
     relative_state = Path(saved_path).relative_to(Path(model).parent).as_posix()
-    assert json.loads(model_file(state, model, relative_state).read_text()) == {"pose": [1, 2, 3]}
+    assert json.loads(model_file(state, model, relative_state).read_text(encoding="utf-8")) == {"pose": [1, 2, 3]}
 
 
 def test_vrm_import_vrma_batch_and_scoped_file_access(harness):

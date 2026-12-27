@@ -7,7 +7,6 @@ import {
   type MouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { createPortal } from "react-dom";
 import { Menu } from "lucide-react";
 
 import { PermissionLevel } from "../../../entities/agent/ui/PermissionLevel";
@@ -29,18 +28,16 @@ import { useDialogControlsDensity } from "../hooks/useDialogControlsDensity";
 import { useDismissableLayer } from "../hooks/useDismissableLayer";
 import { usePhoneBarSlot } from "../hooks/usePhoneBarSlot";
 import { useStagePopoverPlacement } from "../hooks/useStagePopoverPlacement";
+import type { DialogStagePhoneBar } from "./DialogStagePhoneBar";
 import { MobileStagePage } from "./MobileStagePage";
+import { PhoneStageControls } from "./PhoneStageControls";
 import { ChatOutfitPopover } from "./ChatOutfitPopover";
 import { ChatTurnSettingsPopover } from "./ChatTurnSettingsPopover";
 import {
   buildDesktopDialogControls,
+  buildDialogControlCatalog,
   buildMobileDialogControls,
-  buildPhoneBarControlCatalog,
   DialogStageToolbarButton,
-  PHONE_BAR_INLINE,
-  PHONE_BAR_OVERFLOW,
-  selectDialogControls,
-  type DialogStagePhoneBar,
 } from "./DialogControlCatalog";
 import {
   DialogStageMobileOverflowMenu,
@@ -48,8 +45,6 @@ import {
   EMPTY_MOBILE_PLUGIN_ITEMS,
   partitionMobileDialogControls,
 } from "./DialogStageMobileControls";
-
-export type { DialogStagePhoneBar } from "./DialogControlCatalog";
 
 export interface DialogStageControlsProps {
   asrEnabled: boolean;
@@ -68,7 +63,7 @@ export interface DialogStageControlsProps {
   locked: boolean;
   memoryMode?: MemoryMode;
   mobile?: boolean;
-  /** Phone layout: the controls become the row of icons under the input field, when there is one. */
+  /** Phone layout: a row of icons under the input, and one drawer for everything else. */
   phoneBar?: DialogStagePhoneBar;
   onAutoChange: (auto: boolean) => void;
   onBgmVolumeChange: (value: number) => void;
@@ -118,10 +113,10 @@ export function DialogStageControls(props: DialogStageControlsProps) {
   const [overflowMenuOpen, setOverflowMenuOpen] = useState(false);
   const [levelOpen, setLevelOpen] = useState(false);
   const [pluginItems, setPluginItems] = useState<readonly PluginSlotContribution[]>(EMPTY_MOBILE_PLUGIN_ITEMS);
-  const mobile = mobileProp || Boolean(phoneBar);
+  const phone = Boolean(phoneBar);
+  const mobile = mobileProp || phone;
   const markerRef = useRef<HTMLSpanElement | null>(null);
-  const barSlot = usePhoneBarSlot(markerRef, Boolean(phoneBar) && !hidden);
-  const bar = Boolean(phoneBar && barSlot);
+  const barSlot = usePhoneBarSlot(markerRef, phone && !hidden);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const railRef = useRef<HTMLDivElement | null>(null);
@@ -142,8 +137,9 @@ export function DialogStageControls(props: DialogStageControlsProps) {
     surfaceRef,
     chatSettingsOpen ? "chat-settings" : outfitOpen ? "outfit" : overflowMenuOpen ? "overflow" : null,
   );
+  // The phone's drawer closes itself.
   useDismissableLayer({
-    active: chatSettingsOpen || levelOpen || outfitOpen || overflowMenuOpen,
+    active: chatSettingsOpen || levelOpen || outfitOpen || (overflowMenuOpen && !phone),
     onDismiss: closePopovers,
     rootRef,
   });
@@ -193,7 +189,7 @@ export function DialogStageControls(props: DialogStageControlsProps) {
     outfitOpen,
     screenShareStarting,
     screenSharing,
-    showAsrControl: bar ? Boolean(phoneBar?.voice) : props.showAsrControl,
+    showAsrControl: phoneBar ? phoneBar.voice : props.showAsrControl,
     t,
     videoCallActive,
     videoCallStarting,
@@ -222,31 +218,13 @@ export function DialogStageControls(props: DialogStageControlsProps) {
       surfaceRef,
     });
 
-  const mobileSlots = useMobileInlineSlots({ enabled: mobile && !bar && !hidden, railRef, rootRef, surfaceRef });
+  const mobileSlots = useMobileInlineSlots({ enabled: mobile && !phone && !hidden, railRef, rootRef, surfaceRef });
   const mobileBuiltins = mobile ? buildMobileDialogControls(builderInput) : [];
-  const tabPartition = partitionMobileDialogControls(
+  const mobilePartition = partitionMobileDialogControls(
     mobileBuiltins,
     mobile ? pluginItems.length : 0,
     collapse ? 1 : mobileSlots,
   );
-  const barCatalog =
-    bar && phoneBar
-      ? buildPhoneBarControlCatalog(builderInput, phoneBar, {
-          levelOpen,
-          onToggleLevel: () => {
-            closePopovers();
-            props.onConfigOpenChange(false);
-            setLevelOpen(!levelOpen);
-          },
-        })
-      : {};
-  const mobilePartition = bar
-    ? {
-        inlineBuiltins: selectDialogControls(barCatalog, PHONE_BAR_INLINE),
-        overflowBuiltins: selectDialogControls(barCatalog, PHONE_BAR_OVERFLOW),
-        showMenu: true,
-      }
-    : tabPartition;
 
   // Desktop: next to choices everything folds into one menu button; otherwise lower-priority controls
   // fold progressively into "more" only when width detection sees they would squeeze neighboring UI.
@@ -268,7 +246,7 @@ export function DialogStageControls(props: DialogStageControlsProps) {
   const showDesktopInlinePlugins = !mobile && !foldedAll && (!foldedRest || !foldPlugins);
   const showDesktopOverflowPlugins = !mobile && (foldedAll || (foldedRest && foldPlugins));
 
-  const menuVisible = mobile ? mobilePartition.showMenu : collapsed;
+  const menuVisible = phone || (mobile ? mobilePartition.showMenu : collapsed);
   const overflowBuiltins = mobile ? mobilePartition.overflowBuiltins : desktopOverflow;
   const overflowPluginItems = mobile || showDesktopOverflowPlugins ? pluginItems : EMPTY_MOBILE_PLUGIN_ITEMS;
   const hasActiveOverflow = menuVisible && overflowBuiltins.some((item) => Boolean(item.active));
@@ -301,10 +279,11 @@ export function DialogStageControls(props: DialogStageControlsProps) {
   }, [closePopovers, hidden]);
 
   useEffect(() => {
-    if (!menuVisible) {
+    // While the row is being measured again nothing counts as folded; the open menu must survive that.
+    if (!menuVisible && !measuring) {
       setOverflowMenuOpen(false);
     }
-  }, [menuVisible]);
+  }, [measuring, menuVisible]);
 
   const stopDialogActionPropagation = (event: MouseEvent<HTMLDivElement>) => {
     event.stopPropagation();
@@ -329,10 +308,110 @@ export function DialogStageControls(props: DialogStageControlsProps) {
     page: props.pluginContext?.page ?? "chat-stage",
   };
 
+  const pages = (
+    <MobileStagePage
+      anchorRef={rootRef}
+      onClose={closePopovers}
+      open={mobile && (chatSettingsOpen || levelOpen || outfitOpen || (overflowMenuOpen && !phone))}
+      title={
+        chatSettingsOpen
+          ? t("chat.input.settings")
+          : outfitOpen
+            ? t("chat.outfit.title")
+            : t(levelOpen ? "agent.level.title" : "chat.toolbar.moreControls")
+      }
+    >
+      {phone && levelOpen ? <PermissionLevel /> : null}
+      {menuVisible && !phone ? (
+        <DialogStageMobileOverflowMenu
+          onClose={closeOverflowMenu}
+          onOpenPluginPage={props.onOpenPluginPage}
+          open={overflowMenuOpen}
+          overflowBuiltins={overflowBuiltins}
+          pluginContext={resolvedPluginContext}
+          pluginItems={overflowPluginItems}
+        />
+      ) : null}
+      {hasSwitchableOutfits && props.outfitCatalog ? (
+        <ChatOutfitPopover
+          autoOutfitSwitch={autoOutfitSwitch}
+          onClose={closeOutfitPopover}
+          onCommand={props.onCommand}
+          open={outfitOpen}
+          outfitCatalog={props.outfitCatalog}
+          outfits={props.outfits ?? {}}
+        />
+      ) : null}
+      <ChatTurnSettingsPopover
+        behaviorId={props.behaviorId}
+        onEditConversation={
+          props.onEditConversation
+            ? () => {
+                closeChatSettings();
+                props.onEditConversation?.();
+              }
+            : undefined
+        }
+        bgmVolume={props.bgmVolume}
+        effectVolume={props.effectVolume}
+        keyboardShortcuts={!phone}
+        longPressTalk={props.longPressTalk}
+        memoryMode={props.memoryMode}
+        onBgmVolumeChange={props.onBgmVolumeChange}
+        onEffectVolumeChange={props.onEffectVolumeChange}
+        onCancelBatch={props.onCancelBatch}
+        onClose={closeChatSettings}
+        onFlushBatch={props.onFlushBatch}
+        onLongPressTalkChange={props.onLongPressTalkChange}
+        onMemoryModeChange={
+          props.memoryMode
+            ? (nextMode) => props.onCommand({ type: "set-memory-mode", payload: { memoryMode: nextMode } })
+            : undefined
+        }
+        onTurnOptionsChange={props.onTurnOptionsChange}
+        open={chatSettingsOpen}
+        pluginContext={resolvedPluginContext}
+        sessionId={props.sessionId}
+        turnOptions={props.turnOptions}
+        turnState={props.turnState}
+      />
+    </MobileStagePage>
+  );
+
+  if (phoneBar) {
+    return (
+      <>
+        <span className="dialog-stage-controls__marker" hidden ref={markerRef} />
+        <PhoneStageControls
+          barSlot={barSlot}
+          controls={buildDialogControlCatalog(builderInput)}
+          levelOpen={levelOpen}
+          moreOpen={overflowMenuOpen}
+          onCloseMore={closeOverflowMenu}
+          onOpenPluginPage={props.onOpenPluginPage}
+          onToggleLevel={() => {
+            closePopovers();
+            props.onConfigOpenChange(false);
+            setLevelOpen(!levelOpen);
+          }}
+          onToggleMore={() => {
+            closePopovers();
+            props.onConfigOpenChange(false);
+            setOverflowMenuOpen(!overflowMenuOpen);
+          }}
+          phoneBar={phoneBar}
+          pluginContext={resolvedPluginContext}
+          rootRef={rootRef}
+        >
+          {pages}
+        </PhoneStageControls>
+      </>
+    );
+  }
+
   const root = (
     <div
       className="dialog-stage-controls"
-      data-phone-bar={bar ? "true" : undefined}
       data-chat-stage-hitbox="true"
       data-collapsed={collapsed ? "true" : "false"}
       data-density={foldedAll ? "full" : density}
@@ -391,72 +470,7 @@ export function DialogStageControls(props: DialogStageControlsProps) {
             </>
           )}
         </div>
-        <MobileStagePage
-          anchorRef={rootRef}
-          onClose={closePopovers}
-          open={mobile && (chatSettingsOpen || levelOpen || outfitOpen || overflowMenuOpen)}
-          title={
-            chatSettingsOpen
-              ? t("chat.input.settings")
-              : outfitOpen
-                ? t("chat.outfit.title")
-                : t(levelOpen ? "agent.level.title" : "chat.toolbar.moreControls")
-          }
-        >
-          {bar && levelOpen ? <PermissionLevel /> : null}
-          {menuVisible ? (
-            <DialogStageMobileOverflowMenu
-              onClose={closeOverflowMenu}
-              onOpenPluginPage={props.onOpenPluginPage}
-              open={overflowMenuOpen}
-              overflowBuiltins={overflowBuiltins}
-              pluginContext={resolvedPluginContext}
-              pluginItems={overflowPluginItems}
-            />
-          ) : null}
-          {hasSwitchableOutfits && props.outfitCatalog ? (
-            <ChatOutfitPopover
-              autoOutfitSwitch={autoOutfitSwitch}
-              onClose={closeOutfitPopover}
-              onCommand={props.onCommand}
-              open={outfitOpen}
-              outfitCatalog={props.outfitCatalog}
-              outfits={props.outfits ?? {}}
-            />
-          ) : null}
-          <ChatTurnSettingsPopover
-            behaviorId={props.behaviorId}
-            onEditConversation={
-              props.onEditConversation
-                ? () => {
-                    closeChatSettings();
-                    props.onEditConversation?.();
-                  }
-                : undefined
-            }
-            bgmVolume={props.bgmVolume}
-            effectVolume={props.effectVolume}
-            longPressTalk={props.longPressTalk}
-            memoryMode={props.memoryMode}
-            onBgmVolumeChange={props.onBgmVolumeChange}
-            onEffectVolumeChange={props.onEffectVolumeChange}
-            onCancelBatch={props.onCancelBatch}
-            onClose={closeChatSettings}
-            onFlushBatch={props.onFlushBatch}
-            onLongPressTalkChange={props.onLongPressTalkChange}
-            onMemoryModeChange={
-              props.memoryMode
-                ? (nextMode) => props.onCommand({ type: "set-memory-mode", payload: { memoryMode: nextMode } })
-                : undefined
-            }
-            onTurnOptionsChange={props.onTurnOptionsChange}
-            open={chatSettingsOpen}
-            pluginContext={resolvedPluginContext}
-            sessionId={props.sessionId}
-            turnOptions={props.turnOptions}
-            turnState={props.turnState}
-          />
-        </MobileStagePage>
+        {pages}
       </div>
     </div>
   );
@@ -464,7 +478,7 @@ export function DialogStageControls(props: DialogStageControlsProps) {
   return (
     <>
       <span className="dialog-stage-controls__marker" hidden ref={markerRef} />
-      {barSlot && bar ? createPortal(root, barSlot) : root}
+      {root}
     </>
   );
 }

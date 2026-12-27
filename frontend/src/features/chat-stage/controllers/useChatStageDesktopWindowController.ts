@@ -9,6 +9,7 @@ import {
   syncDesktopChatWindowMiniLayout,
   type DesktopMiniDockSide,
 } from "../../../shared/desktop/desktopApi";
+import { useIsPhoneViewport } from "../../../shared/hooks/useIsPhoneViewport";
 import { closeChatRuntime } from "../../chat-startup/runtimeState";
 import type { ChatStageState } from "../chatState";
 import { useDesktopClickThrough } from "../hooks/useDesktopClickThrough";
@@ -140,10 +141,12 @@ export function useChatStageDesktopWindowController({
     setRuntimeConfig((current) => (current.miniAvatarMode ? { ...current, miniAvatarMode: false } : current));
   }, [setRuntimeConfig]);
 
+  const isPhone = useIsPhoneViewport();
   const closeSurface = () =>
     closeChatSurface({
       closeRuntime: closeChatRuntime,
-      webPath: state.story ? "/settings/templates?mode=story&view=library" : undefined,
+      // A wide window goes back to the scripts. On a phone that address is the start of a new chat, so it goes home.
+      webPath: state.story && !isPhone ? "/settings/templates?mode=story&view=library" : undefined,
       navigate,
       snapshot: state,
     });

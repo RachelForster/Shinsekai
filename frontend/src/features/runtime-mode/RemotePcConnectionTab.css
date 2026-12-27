@@ -1,0 +1,165 @@
+.pc-connect {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pc-connect__group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pc-connect__group-title {
+  margin: 8px 4px 0;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.pc-connect__card {
+  overflow: hidden;
+  border: 1px solid var(--m3-card-border, var(--color-border));
+  border-radius: 20px;
+  background: var(--m3-card-bg, var(--color-surface));
+}
+
+.pc-connect__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pc-connect__card > * + *:is(.pc-connect__row, .pc-connect__method) {
+  border-top: 1px solid var(--m3-card-border, var(--color-border));
+}
+
+.pc-connect__row:active:not(:disabled) {
+  background: var(--m3-surface-container-highest, var(--color-control-hover));
+}
+
+.pc-connect__row:focus-visible {
+  outline: 2px solid var(--color-accent-primary);
+  outline-offset: -2px;
+}
+
+.pc-connect__row:disabled {
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
+.pc-connect__row--danger:not(:disabled) {
+  color: var(--color-danger);
+}
+
+.pc-connect__row-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-text-secondary);
+}
+
+.pc-connect__row-icon > svg {
+  width: 20px;
+  height: 20px;
+}
+
+.pc-connect__row-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.pc-connect__row-state {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.pc-connect__row-chevron {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--color-text-muted);
+  transition: transform 160ms ease;
+}
+
+.pc-connect__row[aria-expanded="true"] .pc-connect__row-chevron {
+  transform: rotate(180deg);
+}
+
+/* The switch reads like the other rows: its words first, the control at the right end. */
+.pc-connect .pc-connect__switch {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+}
+
+.pc-connect .pc-connect__row.pc-connect__switch {
+  min-height: 56px;
+  font-size: 16px;
+}
+
+.pc-connect .pc-connect__switch .switch__label {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  font-size: inherit;
+}
+
+.pc-connect__method-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 16px 16px;
+}
+
+.pc-connect__method-body :is(.input, .button) {
+  min-height: 44px;
+}
+
+.pc-connect__field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+}
+
+.pc-connect__result {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.pc-connect__result[data-tone="ok"] {
+  color: var(--color-success);
+}
+
+.pc-connect__result[data-tone="danger"] {
+  color: var(--color-danger);
+}
+
+.pc-connect__form-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.pc-connect__form-actions > .button {
+  flex: 1;
+}

@@ -98,13 +98,14 @@
 
   .chat-stage .dialog-layer-shell[data-speaker-portrait="true"] .dialog-layer__body,
   .chat-stage .dialog-layer-shell[data-speaker-portrait="true"] .dialog-layer__name {
-    margin-left: max(
+    --speaker-text-indent: max(
       0px,
       calc(
         (var(--speaker-text-x) - var(--speaker-column-x)) / var(--chat-dialog-composed-scale, 1) -
           var(--chat-dialog-padding-inline, 24px)
       )
     );
+    margin-left: var(--speaker-text-indent);
   }
 
   .chat-stage[data-desktop-dock="true"]:has(.dialog-layer-shell[data-speaker-portrait="true"]) .input-layer {

@@ -215,13 +215,17 @@ def _load_template_session_payload(state: BridgeState) -> dict[str, Any] | None:
 def _save_template_session_payload(
     state: BridgeState, payload: dict[str, Any]
 ) -> dict[str, Any]:
-    """Record a launch; an ordinary chat also becomes the setup page's latest options."""
+    """Record a launch; an ordinary chat also becomes the setup page's latest options.
+
+    A chat started elsewhere sends ``keepSetupDraft``: what is on the setup page stays.
+    """
     from application.chat.history.session_store import save_template_session
 
+    behavior_id = str(payload.get("behaviorId") or "").strip()
     save_template_session(
         state.template_dir_path,
         _template_session_record(state, payload),
-        as_setup_draft=not str(payload.get("behaviorId") or "").strip(),
+        as_setup_draft=not (payload.get("keepSetupDraft") or behavior_id),
     )
     loaded = _load_template_session_payload(state)
     if loaded is None:

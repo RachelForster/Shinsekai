@@ -247,6 +247,7 @@ xml_r_bgm_vibe: 'BGM change ({bgm_t}): Emit <bgm vibe="music mood, tempo, atmosp
 xml_r_sequence: 'Tag sequence: Emit all dialogue and stage events in chronological order as consecutive XML/HTML tags (at least two stage tags per turn).'
 xml_r_dialog_max_items: 'Reply length: Emit at most {n} stage tags in a single turn.'
 xml_r_narration: '{narr}: Emit <narr>...</narr> for action beats, scene flavor, and atmosphere (no sprite attribute).'
+xml_r_narration_directed: '{narr}: Emit <narr>...</narr> for changes of scene or time and for the surroundings (no sprite attribute). The speaking character''s own actions and looks go only into the act of the line, never into <narr>. Do not open every reply with one.'
 xml_r_choice_pos: 'Choices: The final stage tag in the turn must be <choice>...</choice> ({choice}).'
 xml_r_choice_format: 'Choice format ({choice}): Write <choice>Option 1 / Option 2 / Option 3</choice> (or child <option>...</option> tags) with concise plain choices only.'
 xml_r_stats: 'Stats ({stat}): Place near the start when needed using <stat>icon|label|value|max</stat> (max optional; allowed icons: heart, shield, zap, star, sparkles, target, coins, clock, gauge).'

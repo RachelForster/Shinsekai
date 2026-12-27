@@ -92,9 +92,9 @@ describe("replay bar", () => {
     for (const path of ["src/features/chat-stage/styles/base.css", "src/features/chat-stage/styles/desktop-dock.css"]) {
       expect(read(path)).toMatch(/--stage-control-stack-height: calc\(\s*var\(--stage-dock-floor\)/);
     }
-    for (const path of ["src/app/shell/mobile-chat-stage.css", "src/app/shell/mobile-chat-stage-controls.css"]) {
-      expect(read(path)).toMatch(/--mobile-stage-dialog-bottom: calc\(\s*var\(--stage-dock-floor\)/);
-    }
+    expect(read("src/app/shell/mobile-chat-stage.css")).toMatch(
+      /--mobile-stage-dialog-bottom: calc\(\s*var\(--stage-dock-floor\)/,
+    );
   });
 
   it("is as wide as the dock and takes the input panel's colours", () => {

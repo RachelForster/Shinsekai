@@ -82,19 +82,17 @@ export function ExistingList({ emptyLabel, items }: { emptyLabel: string; items:
 
 export function OnboardingTaskPanel({
   children,
-  defaultOpen = false,
   description,
   statusBadge,
   title,
 }: {
   children: ReactNode;
-  defaultOpen?: boolean;
   description?: string;
   statusBadge?: string;
   title: string;
 }) {
   return (
-    <details className="onboarding-task-panel" open={defaultOpen}>
+    <details className="onboarding-task-panel">
       <summary className="onboarding-task-panel__summary">
         <span>
           <span className="onboarding-task-panel__title">{title}</span>

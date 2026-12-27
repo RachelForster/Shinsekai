@@ -80,6 +80,10 @@ export function useApiSettingsPageController() {
   const saveMutation = useMutation({
     mutationFn: async (payload: { api: ApiConfig; system: SystemConfig }) => {
       const savedApi = await saveApiConfig(payload.api);
+      // Stored from here on, even if the second half fails: the page must not go back to the old values.
+      queryClient.setQueryData<AppConfig>(configQueryKey, (current) =>
+        current ? { ...current, api_config: savedApi } : current,
+      );
       const savedSystem = await saveSystemConfig(payload.system);
       return { api: savedApi, system: savedSystem };
     },
