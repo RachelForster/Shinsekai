@@ -286,6 +286,7 @@ export const shellEnMessages: Record<ShellMessageKey, string> = {
   "domain.ttsProvider.doubao-tts": "Doubao TTS (Volcengine)",
   "domain.ttsProvider.qwen-tts": "Qwen TTS (DashScope)",
   "domain.ttsProvider.minimax-tts": "MiniMax Speech (T2A v2)",
+  "domain.ttsProvider.moss-tts": "MOSS Speech (MOSS-TTS)",
   "domain.ttsProvider.fish-audio-cloud": "Fish Audio Cloud",
   "domain.ttsProvider.elevenlabs-tts": "ElevenLabs",
   "domain.ttsProvider.cosyvoice": "CosyVoice (Legacy)",

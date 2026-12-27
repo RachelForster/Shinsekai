@@ -15,6 +15,7 @@ from ai.tts.adapters.cloud_http import download_tts_audio_bytes, post_tts_audio
 from ai.tts.adapters.elevenlabs_tts import ElevenLabsTtsAdapter
 from ai.tts.adapters.fish_audio_cloud import FishAudioCloudAdapter
 from ai.tts.adapters.minimax_tts import MiniMaxTtsAdapter
+from ai.tts.adapters.moss_tts import MossTtsAdapter
 from ai.tts.adapters.openai_tts import OpenAITtsAdapter
 from ai.tts.adapters.qwen_tts import QwenTtsAdapter, _resolve_dashscope_endpoint
 from ai.tts.adapters.siliconflow_tts import SiliconFlowTtsAdapter
@@ -320,6 +321,7 @@ def test_cloud_tts_schemas_clean_labels_and_expose_tooltips() -> None:
         SiliconFlowTtsAdapter,
         QwenTtsAdapter,
         MiniMaxTtsAdapter,
+        MossTtsAdapter,
         ElevenLabsTtsAdapter,
         FishAudioCloudAdapter,
     ):
