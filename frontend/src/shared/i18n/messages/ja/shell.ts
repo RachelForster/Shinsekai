@@ -290,6 +290,7 @@ export const shellJaMessages: Record<ShellMessageKey, string> = {
   "domain.ttsProvider.doubao-tts": "Doubao TTS（火山エンジン）",
   "domain.ttsProvider.qwen-tts": "Qwen TTS (DashScope)",
   "domain.ttsProvider.minimax-tts": "MiniMax クラウド音声 (T2A v2)",
+  "domain.ttsProvider.moss-tts": "MOSS 音声 (MOSS-TTS)",
   "domain.ttsProvider.fish-audio-cloud": "Fish Audio Cloud",
   "domain.ttsProvider.elevenlabs-tts": "ElevenLabs",
   "domain.ttsProvider.cosyvoice": "CosyVoice（レガシー）",

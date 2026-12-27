@@ -260,7 +260,7 @@ export const settingsZhCNMessages = {
   "api.tts.modeOff": "关闭语音",
   "api.tts.modeOffHint": "仅显示角色文字对话，不生成语音。",
   "api.tts.modeCloud": "云端 API",
-  "api.tts.modeCloudHint": "使用 SiliconFlow、OpenAI、通义千问、MiniMax、Kaggle 远端等云端语音服务，开箱即用。",
+  "api.tts.modeCloudHint": "使用 SiliconFlow、OpenAI、通义千问、MiniMax、MOSS、Kaggle 远端等云端语音服务，开箱即用。",
   "api.tts.modeLocal": "本地 / 自建服务",
   "api.tts.modeLocalHint": "连接电脑本机的 GPT-SoVITS、Genie TTS、Fish Audio、Qwen3-TTS 等本地服务。",
   "api.tts.localUnavailableOnMobile":
@@ -284,6 +284,10 @@ export const settingsZhCNMessages = {
     "seed-tts-2.0：2.0 官方音色；seed-icl-2.0：2.0 复刻音色；doubao-seed-tts-3.0：3.0（官方 3.0 音色和训练过 3.0 版本的复刻音色都用它，支持豆包情感标记）。点「获取可用模型」可查这个音色能用哪些。",
   "api.tts.cloud.extra.voice": "默认音色",
   "api.tts.cloud.extra.voiceDesc": "各服务商默认音色名或音色 ID；若配置了按角色映射则会优先匹配角色。",
+  "api.tts.cloud.extra.mossModelDesc":
+    "2.0 Pro 最有表现力；2.0 Flash 出声更快；1.5 Flash 能说粤语；1.0 Pro 不能指定语言。",
+  "api.tts.cloud.extra.mossVoiceDesc":
+    "在 MOSS 音色库的音色卡片上点复制图标，把 ID 贴到这里。想用自己的声音，先在 MOSS 网站注册音色。",
   "api.tts.cloud.extra.characterVoices": "按角色音色映射",
   "api.tts.cloud.extra.characterVoicesDesc": "为不同角色分配专属音色 ID；点击编辑可在表格弹窗中按角色配置。",
   "api.tts.cloud.extra.groupId": "Group ID",

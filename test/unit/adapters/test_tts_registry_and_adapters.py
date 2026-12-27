@@ -18,6 +18,7 @@ from ai.tts.adapters import (
     KaggleGPTSoVitsAdapter,
     LocalHttpTTSAdapter,
     MiniMaxTtsAdapter,
+    MossTtsAdapter,
     OpenAITtsAdapter,
     Qwen3TTSLlamaAdapter,
     QwenTtsAdapter,
@@ -48,6 +49,7 @@ def test_isolated_tts_registry_builtins_and_cleanup_on_wait_failure() -> None:
         "siliconflow-tts",
         "qwen-tts",
         "minimax-tts",
+        "moss-tts",
         "fish-audio-cloud",
         "elevenlabs-tts",
         "cosyvoice",
@@ -63,6 +65,7 @@ def test_isolated_tts_registry_builtins_and_cleanup_on_wait_failure() -> None:
     assert isolated.get("siliconflow-tts") is SiliconFlowTtsAdapter
     assert isolated.get("qwen-tts") is QwenTtsAdapter
     assert isolated.get("minimax-tts") is MiniMaxTtsAdapter
+    assert isolated.get("moss-tts") is MossTtsAdapter
     assert isolated.get("fish-audio-cloud") is FishAudioCloudAdapter
     assert isolated.get("elevenlabs-tts") is ElevenLabsTtsAdapter
     assert isolated.get("cosyvoice") is CosyVoiceAdapter

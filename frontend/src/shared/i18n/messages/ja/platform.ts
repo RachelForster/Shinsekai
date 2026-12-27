@@ -310,6 +310,9 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "plat.standalone.tts.gptSovitsUrl": "GPT-SoVITS サーバー URL",
   "plat.standalone.tts.minimaxDesc": "MiniMax T2A v2 で高品質な音声を合成します。",
   "plat.standalone.tts.minimaxLabel": "MiniMax クラウド音声 (T2A v2)",
+  "plat.standalone.tts.mossDesc":
+    "MOSS 公式の音声合成。声は音色 ID で選びます。スマホアプリからは直接使えますが、Web 版では CORS プロキシが必要です。",
+  "plat.standalone.tts.mossLabel": "MOSS 音声 (MOSS-TTS 2.0)",
   "plat.standalone.tts.model": "モデル",
   "plat.standalone.tts.noneLabel": "音声オフ（テキストのみ）",
   "plat.standalone.tts.elevenlabsDesc": "ElevenLabs 多言語クラウド音声合成。安定性と明瞭度を調整できます。",

@@ -190,6 +190,7 @@ def test_all_five_domains_auto_discover_expected_builtins() -> None:
         "siliconflow-tts",
         "qwen-tts",
         "minimax-tts",
+        "moss-tts",
         "fish-audio-cloud",
         "elevenlabs-tts",
         "cosyvoice",

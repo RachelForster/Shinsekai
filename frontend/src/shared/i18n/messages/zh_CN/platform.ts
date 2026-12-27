@@ -277,6 +277,8 @@ export const platformZhCNMessages = {
   "plat.standalone.tts.gptSovitsUrl": "GPT-SoVITS 服务地址",
   "plat.standalone.tts.minimaxDesc": "对齐仓库 minimax-tts 插件字段，调用 MiniMax T2A v2 合成高质量拟人语音。",
   "plat.standalone.tts.minimaxLabel": "MiniMax 云端语音 (T2A v2)",
+  "plat.standalone.tts.mossDesc": "MOSS 官方语音合成，用音色 ID 选声音。手机 App 可直接用；网页端需配 CORS 代理。",
+  "plat.standalone.tts.mossLabel": "MOSS 语音 (MOSS-TTS 2.0)",
   "plat.standalone.tts.model": "模型",
   "plat.standalone.tts.noneLabel": "关闭语音 (仅文字)",
   "plat.standalone.tts.elevenlabsDesc": "ElevenLabs 多语言语音合成接口，支持音色稳定度与相似度调节。",

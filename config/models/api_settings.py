@@ -244,7 +244,7 @@ class ApiConfig(LlmRoutingSettings):
         default="gpt-sovits",
         description=(
             "TTS 提供器: openai-tts / siliconflow-tts / qwen-tts / minimax-tts / fish-audio-cloud / "
-            "elevenlabs-tts / qwen3-tts-gguf / genie-tts / gpt-sovits / fish-audio-gguf / "
+            "elevenlabs-tts / moss-tts / qwen3-tts-gguf / genie-tts / gpt-sovits / fish-audio-gguf / "
             "fish-audio-local / index-tts / kaggle-gpt-sovits / cosyvoice / none（不使用语音合成）"
         ),
     )

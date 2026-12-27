@@ -125,6 +125,7 @@ const CLOUD_TTS_DISPLAY_NAMES: Record<string, string> = {
   "elevenlabs-tts": "ElevenLabs",
   "fish-audio-cloud": "Fish Audio Cloud",
   "minimax-tts": "MiniMax Speech",
+  "moss-tts": "MOSS-TTS",
   "openai-tts": "OpenAI Speech",
   "qwen-tts": "Qwen TTS",
   "siliconflow-tts": "SiliconFlow Speech",

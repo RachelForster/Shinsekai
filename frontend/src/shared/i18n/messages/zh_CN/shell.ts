@@ -281,6 +281,7 @@ export const shellZhCNMessages = {
   "domain.ttsProvider.doubao-tts": "豆包语音 (Doubao TTS)",
   "domain.ttsProvider.qwen-tts": "通义千问 Qwen TTS (百炼 DashScope)",
   "domain.ttsProvider.minimax-tts": "MiniMax 云端语音 (T2A v2)",
+  "domain.ttsProvider.moss-tts": "MOSS 语音 (MOSS-TTS)",
   "domain.ttsProvider.fish-audio-cloud": "Fish Audio Cloud",
   "domain.ttsProvider.elevenlabs-tts": "ElevenLabs",
   "domain.ttsProvider.cosyvoice": "CosyVoice (兼容旧版)",

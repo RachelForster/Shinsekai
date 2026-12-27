@@ -88,6 +88,7 @@ describe("dialogOutputParser, adapters & toySdkBridge", () => {
       "doubao-tts",
       "qwen-tts",
       "minimax-tts",
+      "moss-tts",
       "fish-audio-cloud",
       "elevenlabs-tts",
     ]);

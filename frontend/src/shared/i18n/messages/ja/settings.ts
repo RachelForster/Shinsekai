@@ -278,7 +278,8 @@ export const settingsJaMessages: Record<SettingsMessageKey, string> = {
   "api.tts.modeOff": "オフ",
   "api.tts.modeOffHint": "音声を生成せず、テキストのみで会話を表示します。",
   "api.tts.modeCloud": "クラウド API",
-  "api.tts.modeCloudHint": "SiliconFlow・OpenAI・Qwen・MiniMax・Fish Audio・ElevenLabs や Kaggle を利用できます。",
+  "api.tts.modeCloudHint":
+    "SiliconFlow・OpenAI・Qwen・MiniMax・MOSS・Fish Audio・ElevenLabs や Kaggle を利用できます。",
   "api.tts.modeLocal": "ローカル / セルフホスト",
   "api.tts.modeLocalHint": "PC 上の GPT-SoVITS・Genie TTS・Fish Audio・Qwen3-TTS に接続します。",
   "api.tts.localUnavailableOnMobile":
@@ -307,6 +308,10 @@ export const settingsJaMessages: Record<SettingsMessageKey, string> = {
   "api.tts.cloud.extra.voice": "デフォルト音色",
   "api.tts.cloud.extra.voiceDesc":
     "既定のボイス名または ID。キャラクター別マッピングが一致する場合はそちらが優先されます。",
+  "api.tts.cloud.extra.mossModelDesc":
+    "2.0 Pro は表現力が最も高く、2.0 Flash は再生開始が速め。1.5 Flash は広東語に対応し、1.0 Pro は言語を指定できません。",
+  "api.tts.cloud.extra.mossVoiceDesc":
+    "MOSS の音色ライブラリでカードのコピーアイコンを押し、ID をここに貼り付けます。自分の声を使うには、先に MOSS のサイトで音色を登録してください。",
   "api.tts.cloud.extra.characterVoices": "キャラクター別音色マップ",
   "api.tts.cloud.extra.characterVoicesDesc":
     "キャラクターごとに専用ボイス ID を割り当てます。編集からテーブル形式で設定できます。",
