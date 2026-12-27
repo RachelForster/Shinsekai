@@ -17,6 +17,7 @@ from config.background_ops.target import (
 )
 from config.models import Background, Sprite
 from i18n import err_tr, tr
+from sdk.asset_tags import numbered_tags, tag_contents
 
 
 @_with_background_lock
@@ -123,16 +124,10 @@ def delete_single_background_sprite(
     sprite_path = _sprite_path(sprite_data)
     if sprite_path and os.path.isfile(sprite_path):
         os.remove(sprite_path)
+    tags = tag_contents(background.bg_tags, len(sprites))
     sprites.pop(sprite_index)
-
-    tags_lines = background.bg_tags.strip().split("\n") if background.bg_tags else []
-    if sprite_index < len(tags_lines):
-        tags_lines.pop(sprite_index)
-    next_tags = ""
-    for i, line in enumerate(tags_lines):
-        parts = line.split("：") if "：" in line else line.split(":")
-        tag_text = parts[-1].strip() if len(parts) > 1 else ""
-        next_tags += f"场景 {i + 1}：{tag_text}\n"
+    tags.pop(sprite_index)
+    next_tags = numbered_tags("场景", tags)
 
     updated = background.model_copy(update={"sprites": sprites, "bg_tags": next_tags})
     target.save_background(updated)

@@ -268,20 +268,15 @@ def delete_single_character_sprite(
     if v_path and _norm_path_key(v_path) not in protected_voices and os.path.isfile(v_path):
         os.remove(v_path)
 
+    tags = tag_contents(character.emotion_tags, len(sprites))
     sprites.pop(sprite_index)
     current_portrait = int(getattr(character, "portrait_sprite_index", 0) or 0)
     if sprite_index < current_portrait:
         current_portrait -= 1
     next_portrait = clamp_portrait_sprite_index(current_portrait, len(sprites))
 
-    tags_lines = character.emotion_tags.strip().split("\n") if character.emotion_tags else []
-    if sprite_index < len(tags_lines):
-        tags_lines.pop(sprite_index)
-    next_tags = ""
-    for i, line in enumerate(tags_lines):
-        parts = line.split("：") if "：" in line else line.split(":")
-        tag_text = parts[-1].strip() if len(parts) > 1 else ""
-        next_tags += f"立绘 {i + 1}：{tag_text}\n"
+    tags.pop(sprite_index)
+    next_tags = numbered_tags("立绘", tags)
 
     updated = character.model_copy(
         update={

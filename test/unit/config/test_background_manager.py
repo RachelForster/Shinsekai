@@ -1,5 +1,7 @@
 from types import SimpleNamespace
 
+import pytest
+
 from config.background_ops.manager import BackgroundManager
 from config.models import Background
 
@@ -119,3 +121,63 @@ def test_background_creation_allocates_unique_prefixes_and_protects_shared_legac
     )
     assert not img_a.exists()
     assert img_b.exists()
+
+
+def test_a_background_whose_files_are_in_use_still_counts_as_deleted(tmp_path, monkeypatch):
+    from config.background_ops import ConfigManagerBackgroundTarget, delete_background_and_assets
+
+    folder = tmp_path / "backgrounds" / "school"
+    folder.mkdir(parents=True)
+    manager = build_manager([Background(name="School", sprite_prefix="school")])
+
+    def in_use(_path):
+        raise PermissionError("in use")
+
+    monkeypatch.setattr("config.background_ops.profile.shutil.rmtree", in_use)
+    _message, names = delete_background_and_assets(
+        ConfigManagerBackgroundTarget(manager._config_manager),
+        "School",
+        upload_dir=tmp_path / "backgrounds",
+        bgm_dir=tmp_path / "bgm",
+    )
+
+    assert names == []
+    assert manager._config_manager.config.background_list == []
+
+
+@pytest.mark.parametrize(
+    ("tags", "expected"),
+    [
+        ("场景 1：street\n场景 2：海边：夜晚\n场景 3：time 10:30\n", "场景 1：海边：夜晚\n场景 2：time 10:30\n"),
+        ("street\nroof\nharbour", "场景 1：roof\n场景 2：harbour\n"),
+    ],
+)
+def test_deleting_an_image_keeps_the_whole_tag_of_the_others(tags, expected):
+    background = Background(
+        name="School", sprite_prefix="school", sprites=[{"path": f"{n}.png"} for n in "abc"], bg_tags=tags
+    )
+    manager = build_manager([background])
+
+    _message, paths, returned = manager.delete_single_sprite("School", 0)
+
+    assert paths == ["b.png", "c.png"]
+    assert returned == expected
+    assert background.bg_tags == expected
+
+
+@pytest.mark.parametrize(
+    ("tags", "expected"),
+    [
+        ("音乐 1：calm\n音乐 2：风格：爵士\n", "音乐 1：风格：爵士\n"),
+        ("calm\nlow", "音乐 1：low\n"),
+    ],
+)
+def test_deleting_a_track_keeps_the_whole_tag_of_the_others(tags, expected):
+    background = Background(name="School", sprite_prefix="school", bgm_list=["a.mp3", "b.mp3"], bgm_tags=tags)
+    manager = build_manager([background])
+
+    _message, tracks, returned = manager.delete_single_bgm("School", 0)
+
+    assert tracks == ["b.mp3"]
+    assert returned == expected
+    assert background.bgm_tags == expected

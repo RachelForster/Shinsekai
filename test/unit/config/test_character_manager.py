@@ -293,3 +293,19 @@ def test_upload_voice_does_not_delete_original_voice_outside_character_voice_dir
     assert uploaded_path.startswith(str(voice_dir / "mika"))
     assert sprite_field(character.sprites[0], "voice_path") == uploaded_path
     assert manager._config_manager.save_count == 1
+
+
+def test_deleting_a_sprite_keeps_the_whole_tag_of_the_others():
+    character = Character(
+        name="Mika",
+        color="#66ccff",
+        sprite_prefix="mika",
+        sprites=[{"path": "a.png"}, {"path": "b.png"}, {"path": "c.png"}],
+        emotion_tags="立绘 1：happy\n立绘 2：心情：开心\nsad",
+    )
+    manager = build_manager([character])
+
+    _message, _paths, tags = manager.delete_single_sprite("Mika", 0)
+
+    assert tags == "立绘 1：心情：开心\n立绘 2：sad\n"
+    assert character.emotion_tags == tags
