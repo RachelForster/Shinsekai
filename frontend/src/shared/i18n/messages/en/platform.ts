@@ -300,9 +300,6 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "plat.standalone.tts.gptSovitsUrl": "GPT-SoVITS server URL",
   "plat.standalone.tts.minimaxDesc": "Synthesizes expressive speech via MiniMax T2A v2.",
   "plat.standalone.tts.minimaxLabel": "MiniMax Cloud Speech (T2A v2)",
-  "plat.standalone.tts.mossDesc":
-    "The official MOSS speech service; a voice is chosen by its ID. The phone app calls it directly, a web page needs a CORS proxy.",
-  "plat.standalone.tts.mossLabel": "MOSS Speech (MOSS-TTS 2.0)",
   "plat.standalone.tts.model": "Model",
   "plat.standalone.tts.noneLabel": "Disable voice (Text only)",
   "plat.standalone.tts.elevenlabsDesc": "ElevenLabs multilingual cloud TTS with stability and clarity controls.",
