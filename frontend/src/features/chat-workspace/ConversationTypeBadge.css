@@ -21,3 +21,8 @@
 .conversation-type-badge--plugin {
   color: var(--color-accent-primary);
 }
+@media (max-width: 760px) {
+  .conversation-type-badge {
+    font-size: 12px;
+  }
+}

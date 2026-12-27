@@ -2,12 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { resolveConversationTitle } from "../../../entities/chat/conversationTitle";
-import {
-  conversationsQueryKey,
-  installMissingRuntimeDependency,
-  launchChat,
-  reconfigureConversation,
-} from "../../../entities/chat/repository";
+import { conversationsQueryKey, launchChat, reconfigureConversation } from "../../../entities/chat/repository";
 import { getAppConfig, saveSystemConfig } from "../../../entities/config/repository";
 import {
   saveTemplate,
@@ -21,6 +16,7 @@ import type { ChatSnapshot, MobileAccessInfo, TemplateLaunchSession } from "../.
 import { useToast } from "../../../shared/ui";
 import { useChatInitialization, type ChatInitializationService } from "../../chat-startup/useChatInitialization";
 import { useChatLaunchGuard } from "../../chat-startup/useChatLaunchGuard";
+import { useMissingRuntimeDependency } from "../../chat-startup/useMissingRuntimeDependency";
 import { validateCharacterCount } from "../setupSpec";
 import type { SetupDraftPatch, TemplateEditorPageProps } from "../templateContext";
 import {
@@ -65,6 +61,7 @@ export function useTemplateLaunchController({
   const localInitialization = useChatInitialization();
   const initialization = initializationService ?? localInitialization;
   const { initializationPending, runChatInitialization } = initialization;
+  const offerMissingDependency = useMissingRuntimeDependency();
   useEffect(() => onPendingChange?.(initializationPending), [initializationPending, onPendingChange]);
 
   const validateName = () => {
@@ -73,38 +70,6 @@ export function useTemplateLaunchController({
       return false;
     }
     state.setNameError("");
-    return true;
-  };
-
-  const handleRuntimeDependencyError = async (snapshot: ChatSnapshot) => {
-    const dependencyError = snapshot.runtimeDependencyError;
-    if (!dependencyError) {
-      return false;
-    }
-    const shouldInstall = window.confirm(
-      t("runtimeDeps.installConfirm", {
-        module: dependencyError.moduleName,
-        package: dependencyError.packageName,
-      }),
-    );
-    if (!shouldInstall) {
-      showToast({ kind: "error", message: snapshot.dialogText, title: t("template.error.launchFailed") });
-      return true;
-    }
-    try {
-      const result = await installMissingRuntimeDependency({ moduleName: dependencyError.moduleName });
-      showToast({
-        kind: "success",
-        message: result.message || t("runtimeDeps.installSucceeded"),
-        title: t("runtimeDeps.installTitle"),
-      });
-    } catch (error) {
-      showToast({
-        kind: "error",
-        message: error instanceof Error ? error.message : t("runtimeDeps.installFailed"),
-        title: t("runtimeDeps.installFailed"),
-      });
-    }
     return true;
   };
 
@@ -227,7 +192,7 @@ export function useTemplateLaunchController({
       state.setSessionDraftActive(true);
       state.setDraft(normalized);
       if (snapshot.runtimeDependencyError) {
-        void handleRuntimeDependencyError(snapshot);
+        void offerMissingDependency(snapshot);
         return;
       }
       if (onApplied) {

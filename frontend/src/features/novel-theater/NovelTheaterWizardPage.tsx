@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Sparkles, Trash2, Upload } from "lucide-react";
 import { backgroundsQueryKey, listBackgrounds } from "../../entities/background/repository";
@@ -30,20 +30,24 @@ import { useMobileAccessPreference } from "../mobile-access/useMobileAccessPrefe
 import { CastMappingTable, candidatesToCastRows, rowsToCastBindings, type CastMappingRow } from "./CastMappingTable";
 import { NovelNameModeField, hasDuplicateCastTargets } from "./NovelNameModeField";
 import { NovelStageOptionsStep } from "./NovelStageOptionsStep";
+import "./NovelActions.css";
 import "./NovelTheaterWizardPage.css";
 
 const MAX_TOC_PREVIEW_ITEMS = 30;
 
 export function NovelTheaterWizardPage({
-  conversationTitle = "",
   initializationService,
   onLaunchStarted,
   onLaunched,
+  onTitleChange,
+  title,
 }: {
-  conversationTitle?: string;
   initializationService?: ChatInitializationService;
   onLaunchStarted?: () => void;
   onLaunched?: (snapshot: ChatSnapshot) => Promise<void> | void;
+  onTitleChange: (title: string) => void;
+  /** The new chat's name; the page's header shows the same one. */
+  title: string;
 }) {
   const { language, t } = useI18n();
   const queryClient = useQueryClient();
@@ -54,13 +58,20 @@ export function NovelTheaterWizardPage({
   const [selectedDocId, setSelectedDocId] = useState("");
   const [castRows, setCastRows] = useState<CastMappingRow[]>([]);
   const [nameMode, setNameMode] = useState<NovelNameMode>("actor");
-  const [titleOverride, setTitleOverride] = useState(conversationTitle);
   const [startChapterIndex, setStartChapterIndex] = useState(0);
   const [backgroundName, setBackgroundName] = useState("");
   const [mediaSelectionMode, setMediaSelectionMode] = useState<MediaSelectionMode>("indexed");
   const [outputFormat, setOutputFormat] = useState<DialogOutputFormatId>("json_v1");
   const [errorText, setErrorText] = useState("");
   const [launching, setLaunching] = useState(false);
+  // An import can outlive this page: by then the title belongs to another chat, which the book must not name.
+  const onScreen = useRef(false);
+  useLayoutEffect(() => {
+    onScreen.current = true;
+    return () => {
+      onScreen.current = false;
+    };
+  }, []);
 
   const documentsQuery = useQuery({
     queryKey: novelDocumentsQueryKey,
@@ -96,8 +107,8 @@ export function NovelTheaterWizardPage({
       setSelectedDocId(detail.manifest.docId);
       setStartChapterIndex(0);
       setCastRows([]);
-      if (!titleOverride.trim()) {
-        setTitleOverride(detail.manifest.title);
+      if (onScreen.current && !title.trim()) {
+        onTitleChange(detail.manifest.title);
       }
       queryClient.setQueryData([...novelDocumentsQueryKey, detail.manifest.docId], detail);
       void queryClient.invalidateQueries({ queryKey: novelDocumentsQueryKey });
@@ -111,7 +122,7 @@ export function NovelTheaterWizardPage({
     mutationFn: (docId: string) => deleteNovelDocument(docId),
     onSuccess(result) {
       setErrorText("");
-      if (selectedDocId === result.docId) {
+      if (activeDocId === result.docId) {
         setSelectedDocId("");
         setCastRows([]);
       }
@@ -124,7 +135,8 @@ export function NovelTheaterWizardPage({
 
   const extractMutation = useMutation({
     mutationFn: (docId: string) => extractNovelCast(docId),
-    onSuccess(result) {
+    onSuccess(result, docId) {
+      if (docId !== activeDocId) return; // another book was chosen meanwhile
       setErrorText("");
       setCastRows(candidatesToCastRows(result.characters));
     },
@@ -152,7 +164,7 @@ export function NovelTheaterWizardPage({
         nameMode,
         startChapterIndex,
         backgroundName,
-        conversationTitle: resolveConversationTitle(titleOverride) || undefined,
+        conversationTitle: resolveConversationTitle(title) || undefined,
         mediaSelectionMode,
         outputFormat,
         enableMobileAccess: mobileAccessEnabled,
@@ -245,6 +257,7 @@ export function NovelTheaterWizardPage({
                       <button
                         className="novel-wizard__doc-select"
                         onClick={() => {
+                          if (doc.manifest.docId !== activeDocId) setCastRows([]);
                           setSelectedDocId(doc.manifest.docId);
                           setStartChapterIndex(0);
                         }}
@@ -396,10 +409,10 @@ export function NovelTheaterWizardPage({
           onMediaSelectionModeChange={setMediaSelectionMode}
           onOutputFormatChange={setOutputFormat}
           onStartChapterIndexChange={setStartChapterIndex}
-          onTitleOverrideChange={setTitleOverride}
+          onTitleOverrideChange={onTitleChange}
           outputFormat={outputFormat}
           startChapterIndex={startChapterIndex}
-          titleOverride={titleOverride}
+          titleOverride={title}
         />
       ) : null}
     </section>

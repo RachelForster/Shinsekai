@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { NavLink, Outlet, useLocation, useMatch, useSearchParams } from "react-router-dom";
 
 import { FeatureHighlightsPrompt } from "../../features/release-highlights/FeatureHighlightsPrompt";
+import { CHAT_SETUP_STEP_PARAM } from "../../features/chat-workspace/useChatSetupSteps";
 import { CharacterTalkLauncher } from "../../features/character-talk/CharacterTalkLauncher";
 import { P2pConnectionBanner } from "../../features/runtime-mode/P2pConnectionBanner";
 import { useI18n, type MessageKey } from "../../shared/i18n";
@@ -97,7 +98,9 @@ export function AppShell() {
   useRoutedPageScroll(
     outletRef,
     {
-      key: parentPathname ? `${location.pathname}?` : location.pathname,
+      key: parentPathname
+        ? `${location.pathname}?${CHAT_SETUP_STEP_PARAM}=${params.get(CHAT_SETUP_STEP_PARAM) ?? ""}`
+        : location.pathname,
       parentPathname,
       pathname: location.pathname,
     },
