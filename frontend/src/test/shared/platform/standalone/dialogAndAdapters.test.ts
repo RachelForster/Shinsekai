@@ -93,7 +93,10 @@ describe("dialogOutputParser, adapters & toySdkBridge", () => {
     ]);
     // MOSS refuses requests from a page, so it is offered only where a backend sends them.
     expect([...toyCatalog.tts, ...mobileCatalog.tts].some((item) => item.value === "moss-tts")).toBe(false);
-    expect(resolveTtsAdapter("moss-tts", undefined, "mobile")).toBeNull();
+    // Nor is it used when the settings already name it.
+    for (const target of ["mobile", "toy", "web"] as const) {
+      expect(resolveTtsAdapter("moss-tts", { "moss-tts": { api_key: "k" } }, target)).toBeNull();
+    }
     expect(toyCatalog.tts.some((item) => item.value === "browser-speech")).toBe(true);
     expect(resolveTtsAdapter("openai-speech")?.id).toBe("siliconflow-tts");
     expect(resolveTtsAdapter("openai-speech", { "openai-speech": { base_url: "https://api.openai.com/v1" } })?.id).toBe(
