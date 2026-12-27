@@ -156,6 +156,8 @@ export const characterJaMessages: Record<CharacterMessageKey, string> = {
   "character.avatar.state": "モデル状態",
   "character.avatar.newState": "新しい状態",
   "character.avatar.generateDefaultPresets": "基本プリセットを自動生成",
+  "character.avatar.defaultPresetsAdded": "基本プリセットを {count} 件追加しました",
+  "character.avatar.defaultPresetsComplete": "基本プリセットはすべて揃っています",
   "character.avatar.noDefaultPresetsFound":
     "自動生成できるプリセットが見つかりませんでした。「新規状態」から作成してください。",
   "character.sdk.setup": "SDK をインストール",

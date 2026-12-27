@@ -5,7 +5,7 @@ import { numberedTags, tagContents } from "../../shared/assets/assetText";
 import { TAG_PREFIX_SPRITE } from "../../shared/constants";
 import type { AutoSavePhase } from "../../shared/hooks/useDebouncedAutoSave";
 import type { ImportedLorebookSummary } from "../../shared/platform/types";
-import type { SectionBusyLease } from "../../shared/ui";
+import type { BatchRunner, SectionBusyLease } from "../../shared/ui";
 import type { CharacterRenameTextPreview } from "./characterRenameText";
 
 export type CharacterSectionSlot = "top-grid" | "body";
@@ -74,14 +74,23 @@ export function mergeGeneratedSpritesIntoDraft(
   };
 }
 
+export interface UploadedCharacterOptions {
+  /** Whether the upload started from a new-character form, which was saved for it. */
+  saveFirst: boolean;
+  /** The character as it was sent. */
+  sent: Character;
+  /** `selectedCharacterKey` when the upload started. */
+  sourceKey: string;
+}
+
 export interface CharacterPageContext {
   aiActionPending: boolean;
-  applyUploadedCharacter: (character: Character, options: { originalName?: string; saveFirst: boolean }) => void;
+  applyUploadedCharacter: (character: Character, options: UploadedCharacterOptions) => void;
   autoSaveError: string;
   autoSavePhase: AutoSavePhase;
   autoSaveRetry: () => void;
-  batchDeleteCharacters?: (targets: Character[]) => Promise<string[]>;
-  batchExportCharacters?: (targets: Character[]) => Promise<void>;
+  batchDeleteCharacters?: BatchRunner<Character>;
+  batchExportCharacters?: BatchRunner<Character>;
   buildCharacterCreateInput: () => CharacterCreatePayload | null;
   cancelCreatingCharacter: () => void;
   cancelDeleteCharacter: () => void;
@@ -102,7 +111,8 @@ export interface CharacterPageContext {
   importGuide?: CharacterImportGuide | null;
   identityPending: boolean;
   identitySavingField: "name" | "sprite_prefix" | null;
-  importCharacters: (items: string[]) => void;
+  /** Imports files; with `open: false` the page stays where it is when they are in. */
+  importCharacters: (items: string[], options?: { open: boolean }) => void;
   importPending: boolean;
   inCreateMode: boolean;
   invalidateCharacters: () => void;
@@ -112,19 +122,22 @@ export interface CharacterPageContext {
   isSelectionActive: (sourceKey: string, wasCreating: boolean) => boolean;
   liveNameError: string;
   liveSpritePrefixError: string;
+  /** Why the character list could not be loaded, if the last try failed. */
+  loadError?: unknown;
   nameDirty: boolean;
   openSpriteGeneration: () => void;
   patchDraft: Dispatch<SetStateAction<Character>>;
   pendingDelete: string | null;
   pendingRenameText: CharacterRenameTextPreview | null;
-  preserveImportedDraft: (character: Character) => void;
   pronunciationText: string;
+  reloadCharacters: () => void;
   replaceCharacterInCache: (character: Character) => void;
   requestCharacterDelete: () => void;
   saveDraft: () => void;
   savePending: boolean;
   selfPersonaReset: { cancel: () => void; confirm: () => void; open: boolean; pending: boolean; request: () => void };
   selected: Character | undefined;
+  /** Tells the open character, or the open new-character form, from every other one. */
   selectedCharacterKey: string;
   selectedName: string;
   selectExistingCharacter: (name: string) => void;
@@ -146,8 +159,10 @@ export interface CharacterPageContext {
   }) => void;
   syncModelStateCharacter: (character: Character) => void;
   tryBeginAiAction: () => { identityEpoch: number; release: () => void } | null;
+  updateCharacterInCache: (sourceKey: string, changes: Partial<Character>) => void;
   updateField: <K extends keyof Character>(name: K, value: Character[K]) => void;
-  upsertCharacterInCache: (character: Character) => void;
   visionAvailable: boolean;
   voiceReferenceReadOnly: boolean;
+  /** Waits for the saves of a character, before a request that sends the whole of it again. */
+  whenSavesEnd: (key: string) => Promise<void>;
 }

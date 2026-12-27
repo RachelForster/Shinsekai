@@ -277,7 +277,7 @@ export function createCharactersHttpPlatform(transport: HttpTransport): Characte
         body: JSON.stringify({ name, spriteIndex }),
         method: "POST",
       }),
-    export: (name) => exportPackage("characters", name),
+    export: (name, options) => exportPackage("characters", name, options),
     ensureBriefs: (names) =>
       requestJson<CharacterBriefBatchResult>("/api/characters/ensure-briefs", {
         body: JSON.stringify({ names }),

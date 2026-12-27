@@ -1,3 +1,4 @@
+import { MOBILE_CHARACTER_PARAM } from "../../features/character-editor/mobileCharacterRoute";
 import { MOBILE_DETAIL_PARAM } from "../../shared/hooks/useMobileDetailRoute";
 import type { MessageKey } from "../../shared/i18n";
 import type { MobileAddKind } from "../../shared/ui/MobileAddButton";
@@ -84,12 +85,16 @@ export function resolveMobileRouteChrome(pathname: string, params: URLSearchPara
   }
 
   if (pathname.startsWith("/settings/characters")) {
-    return {
-      actionKind: "save",
-      conciseLabel: t("common.save"),
-      primarySelector: ".character-page__header .button--primary",
-      title: t("nav.mobile.characters"),
-    };
+    // The character page draws its own add button on the list and its own bottom bar on a character.
+    if (params.has(MOBILE_CHARACTER_PARAM)) {
+      return {
+        actionKind: "save",
+        backLabel: t("nav.mobile.characters"),
+        backTo: "/settings/characters",
+        title: t("nav.mobile.characters"),
+      };
+    }
+    return { actionKind: "add", title: t("nav.mobile.characters") };
   }
 
   if (pathname.startsWith("/settings/backgrounds")) {

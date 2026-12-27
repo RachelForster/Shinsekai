@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction } from "react";
 import { useCallback } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import {
   annotateCharacterVoiceReferences,
@@ -20,7 +20,9 @@ import type {
   VoiceReferenceUpdateItem,
 } from "../../../shared/platform/types";
 import { useToast, withSectionBusy } from "../../../shared/ui";
+import { requestCharacterRow } from "../characterCatalogCache";
 import type { CharacterPageContext } from "../characterContext";
+import { characterNameKey } from "../characterSelection";
 import type { VoiceRefRowDraft } from "./voiceReferenceValidation";
 
 export interface ScopedVoiceMutationTarget {
@@ -79,6 +81,18 @@ export function useCharacterVoiceReferenceMutations(
 ) {
   const { showToast } = useToast();
   const { t } = useI18n();
+  const queryClient = useQueryClient();
+  const changeRow = (name: string, request: () => Promise<Character>) =>
+    requestCharacterRow(queryClient, characterNameKey({ name }), request);
+  /** The same for a task, whose result holds more than the character. */
+  const changeRowByTask = async <T extends { character: Character }>(name: string, run: () => Promise<T>) => {
+    let result!: T;
+    const character = await changeRow(name, async () => {
+      result = await run();
+      return result.character;
+    });
+    return { ...result, character };
+  };
 
   const notifyError = useCallback(
     (error: unknown) => {
@@ -106,18 +120,13 @@ export function useCharacterVoiceReferenceMutations(
   );
 
   const applySavedCharacterResult = useCallback(
-    (saved: Character, variables: ScopedVoiceMutationTarget & { originalName?: string; saveFirst: boolean }) => {
-      const active = ctx.isSelectionActive(variables.sourceKey, variables.wasCreating);
+    (saved: Character, variables: ScopedVoiceMutationTarget & { character: Character; saveFirst: boolean }) => {
       if (variables.saveFirst) {
-        if (active) {
-          ctx.applyUploadedCharacter(saved, {
-            originalName: variables.originalName,
-            saveFirst: true,
-          });
-        } else {
-          ctx.replaceCharacterInCache(saved);
-          ctx.invalidateCharacters();
-        }
+        ctx.applyUploadedCharacter(saved, {
+          saveFirst: true,
+          sent: variables.character,
+          sourceKey: variables.sourceKey,
+        });
         return;
       }
       syncVoiceReferences(saved, variables.sourceKey, variables.wasCreating);
@@ -129,7 +138,7 @@ export function useCharacterVoiceReferenceMutations(
     withSectionBusy(ctx.beginSectionBusy, "character-voice-references", {
       mutationFn: async ({ character, originalName, paths, saveFirst }: UploadVoiceRefsVars) => {
         const targetChar = saveFirst ? await saveCharacter(character, originalName) : character;
-        return uploadCharacterVoiceReferences({ name: targetChar.name, paths });
+        return changeRow(targetChar.name, () => uploadCharacterVoiceReferences({ name: targetChar.name, paths }));
       },
       onError: notifyError,
       onSuccess(saved, variables) {
@@ -147,7 +156,7 @@ export function useCharacterVoiceReferenceMutations(
   const updateMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "character-voice-references", {
       mutationFn: ({ characterName, items }: UpdateVoiceRefsVars) =>
-        updateCharacterVoiceReferences({ name: characterName, items }),
+        changeRow(characterName, () => updateCharacterVoiceReferences({ name: characterName, items })),
       onError: notifyError,
       onSuccess(saved, variables) {
         if (ctx.isSelectionActive(variables.sourceKey, variables.wasCreating)) {
@@ -167,7 +176,7 @@ export function useCharacterVoiceReferenceMutations(
   const deleteMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "character-voice-references", {
       mutationFn: ({ characterName, ids }: DeleteVoiceRefsVars) =>
-        deleteCharacterVoiceReferences({ name: characterName, ids }),
+        changeRow(characterName, () => deleteCharacterVoiceReferences({ name: characterName, ids })),
       onError: notifyError,
       onSuccess(saved, variables) {
         if (ctx.isSelectionActive(variables.sourceKey, variables.wasCreating)) {
@@ -190,16 +199,18 @@ export function useCharacterVoiceReferenceMutations(
   const annotateMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "character-voice-references", {
       mutationFn: ({ characterName, ids, overwrite, sourceKey, wasCreating }: AnnotateVoiceRefsVars) =>
-        annotateCharacterVoiceReferences(
-          { name: characterName, ids, overwrite },
-          {
-            onTaskUpdate: (task) => {
-              if (ctx.isSelectionActive(sourceKey, wasCreating)) {
-                setActiveTaskKind("annotate");
-                setActiveTask(task as TaskSnapshot<unknown>);
-              }
+        changeRowByTask(characterName, () =>
+          annotateCharacterVoiceReferences(
+            { name: characterName, ids, overwrite },
+            {
+              onTaskUpdate: (task) => {
+                if (ctx.isSelectionActive(sourceKey, wasCreating)) {
+                  setActiveTaskKind("annotate");
+                  setActiveTask(task as TaskSnapshot<unknown>);
+                }
+              },
             },
-          },
+          ),
         ),
       onError: notifyError,
       onSuccess(result: VoiceReferenceAnnotateResult, variables) {
@@ -234,16 +245,18 @@ export function useCharacterVoiceReferenceMutations(
         wasCreating,
       }: SmartPickVoiceRefsVars) => {
         const targetChar = saveFirst ? await saveCharacter(character, originalName) : character;
-        return smartPickCharacterVoiceReferences(
-          { name: targetChar.name, folderPath, maxCount },
-          {
-            onTaskUpdate: (task) => {
-              if (ctx.isSelectionActive(sourceKey, wasCreating)) {
-                setActiveTaskKind("smart-pick");
-                setActiveTask(task as TaskSnapshot<unknown>);
-              }
+        return changeRowByTask(targetChar.name, () =>
+          smartPickCharacterVoiceReferences(
+            { name: targetChar.name, folderPath, maxCount },
+            {
+              onTaskUpdate: (task) => {
+                if (ctx.isSelectionActive(sourceKey, wasCreating)) {
+                  setActiveTaskKind("smart-pick");
+                  setActiveTask(task as TaskSnapshot<unknown>);
+                }
+              },
             },
-          },
+          ),
         );
       },
       onError: notifyError,

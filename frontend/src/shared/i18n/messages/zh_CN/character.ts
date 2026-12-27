@@ -149,6 +149,8 @@ export const characterZhCNMessages = {
   "character.avatar.state": "模型状态",
   "character.avatar.newState": "新建状态",
   "character.avatar.generateDefaultPresets": "自动生成基础预设",
+  "character.avatar.defaultPresetsAdded": "已新增 {count} 个基础预设",
+  "character.avatar.defaultPresetsComplete": "基础预设已经齐全",
   "character.avatar.noDefaultPresetsFound": "未检测到可自动生成的预设，请点击「新建状态」手动创建。",
   "character.sdk.setup": "安装 SDK",
   "character.sdk.title": "安装 {format} SDK",

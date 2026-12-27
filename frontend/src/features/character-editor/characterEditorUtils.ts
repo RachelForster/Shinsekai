@@ -9,6 +9,9 @@ import {
 
 export const CHARACTER_RESOURCES_URL = "https://shinsekai.end0rph1n.icu/resources";
 
+/** What the character import accepts: character packages and character cards. */
+export const CHARACTER_IMPORT_EXTENSIONS: string[] = [".char", ".cha", ".png", ".json", ".charx"];
+
 export { DEFAULT_SPRITE_GROUP, SELF_PERSONA_ID, SELF_PERSONA_SPRITE_PREFIX, isSelfPersonaCharacter };
 
 export const SPRITE_SCALE_MIN = 0;
