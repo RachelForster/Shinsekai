@@ -1294,9 +1294,8 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         await baseEffects.delete(name);
         await persistAppConfig();
       },
-      async export(name) {
-        await ensureInitialized();
-        return baseEffects.export(name);
+      async export() {
+        throw new PlatformRequestError(tr("error.local_app_required"), 501, "local_app_required");
       },
       async import(items) {
         await ensureInitialized();
@@ -1805,6 +1804,10 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         await ensureInitialized();
         await baseBackgrounds.delete(name);
         await persistAppConfig();
+      },
+      // There is no writer for .bg packages without the computer, and a made-up path would look like a saved file.
+      async export() {
+        throw new PlatformRequestError(tr("error.local_app_required"), 501, "local_app_required");
       },
       async import(items) {
         await ensureInitialized();

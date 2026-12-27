@@ -234,4 +234,45 @@ describe("AppShell", () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it("on a phone, shows one item of an asset list as its own screen without the segment or the tabs", () => {
+    try {
+      renderOnPhone("/settings/backgrounds?open=1");
+
+      expect(screen.queryByRole("navigation", { name: "Asset types" })).not.toBeInTheDocument();
+      expect(document.querySelector(".app-shell")).toHaveAttribute("data-mobile-tab-bar", "hidden");
+      expect(screen.getByRole("button", { name: "Backgrounds" })).toHaveClass("m3-top-app-bar__back");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("on a phone, opens an item at its top and returns to the same place in the list", async () => {
+    function BackgroundsPage() {
+      const navigate = useNavigate();
+      return (
+        <button onClick={() => navigate("/settings/backgrounds?open=1")} type="button">
+          Open item
+        </button>
+      );
+    }
+    try {
+      renderOnPhone("/settings/backgrounds", <BackgroundsPage />);
+      const outlet = screen.getByRole("main");
+      outlet.scrollTop = 900;
+      fireEvent.scroll(outlet);
+
+      fireEvent.click(screen.getByRole("button", { name: "Open item" }));
+      const back = await screen.findByRole("button", { name: "Backgrounds" });
+      expect(outlet.scrollTop).toBe(0);
+      outlet.scrollTop = 300;
+      fireEvent.scroll(outlet);
+
+      fireEvent.click(back);
+      await screen.findByRole("navigation", { name: "Asset types" });
+      expect(outlet.scrollTop).toBe(900);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

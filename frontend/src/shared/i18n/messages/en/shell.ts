@@ -332,5 +332,13 @@ export const shellEnMessages: Record<ShellMessageKey, string> = {
   "common.batchOpenFolder": 'Open {folder} folder for "{name}"',
   "common.batchFolderOpened": "Folder opened",
   "common.batchFolderOpenFailed": "Could not open folder",
+  "common.batchStop": "Stop",
+  "common.batchStopping": "Stopping",
+  "common.batchDeleting": "Deleting {done} / {total}",
+  "common.batchExporting": "Exporting {done} / {total}",
+  "common.batchItemFailed": "Not done",
+  "common.batchFailedItems": "Not done: {names}.",
+  "common.batchMoreNames": "{names} and {count} more",
+  "common.batchExportFolder": "Saved on the computer in {folder}",
   ...settingsHubEnMessages,
 };

@@ -332,5 +332,13 @@ export const shellJaMessages: Record<ShellMessageKey, string> = {
   "common.batchOpenFolder": "「{name}」の{folder}フォルダを開く",
   "common.batchFolderOpened": "フォルダを開きました",
   "common.batchFolderOpenFailed": "フォルダを開けませんでした",
+  "common.batchStop": "停止",
+  "common.batchStopping": "停止しています",
+  "common.batchDeleting": "削除中 {done} / {total}",
+  "common.batchExporting": "エクスポート中 {done} / {total}",
+  "common.batchItemFailed": "未完了",
+  "common.batchFailedItems": "未完了：{names}。",
+  "common.batchMoreNames": "{names}、ほか {count} 件",
+  "common.batchExportFolder": "パソコンの {folder} に保存しました",
   ...settingsHubJaMessages,
 };

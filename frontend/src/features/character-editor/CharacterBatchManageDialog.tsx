@@ -5,23 +5,26 @@ import { characterDeletionGuard, listCharacterDeletionLocks } from "../../entiti
 import type { Character } from "../../entities/config/types";
 import { useOpenAssetFolder } from "../../entities/files/useOpenAssetFolder";
 import { useI18n } from "../../shared/i18n";
+import { isDesktopOnlyFeaturesHidden } from "../../shared/platform/runtimeTarget";
 import { getCharacterDisplayName } from "../../shared/playerCharacterOptions";
 import {
   BatchManageCountButton,
   BatchManageDialog,
   IconButton,
+  listBatchNames,
   resolveSafeSwatchColor,
   type BatchManageColumn,
+  type BatchRunner,
 } from "../../shared/ui";
 import { isSelfPersonaCharacter } from "./characterEditorUtils";
 import { notifyCharacterLockChanged, subscribeCharacterLockChanged } from "./characterLockSync";
-import "./CharacterBatchManageDialog.css";
+import "./CharacterDeletionActions.css";
 
 interface CharacterBatchManageDialogProps {
   characters: Character[];
   deletePending?: boolean;
-  onBatchDelete: (targets: Character[]) => Promise<string[]>;
-  onBatchExport: (targets: Character[]) => Promise<void>;
+  onBatchDelete: BatchRunner<Character>;
+  onBatchExport: BatchRunner<Character>;
   onClose: () => void;
   open: boolean;
 }
@@ -35,7 +38,7 @@ export function CharacterBatchManageDialog({
   open,
 }: CharacterBatchManageDialogProps) {
   const { t } = useI18n();
-  const { isOpening, openFolder } = useOpenAssetFolder();
+  const { folderProps } = useOpenAssetFolder();
   const [lockStates, setLockStates] = useState<Record<string, boolean>>({});
   const [locksLoadFailed, setLocksLoadFailed] = useState(false);
   const [retryToken, setRetryToken] = useState(0);
@@ -157,6 +160,12 @@ export function CharacterBatchManageDialog({
     [lockStates],
   );
 
+  // Deleting everything at once must not take the user's own persona along; a locked one is safe anyway.
+  const isUnlockedPersona = useCallback(
+    (character: Character) => isSelfPersonaCharacter(character) && !isRowDeleteDisabled(character),
+    [isRowDeleteDisabled],
+  );
+
   const columns = useMemo<BatchManageColumn<Character>[]>(
     () => [
       {
@@ -203,13 +212,12 @@ export function CharacterBatchManageDialog({
           };
           return (
             <BatchManageCountButton
-              busy={isOpening(request)}
+              {...folderProps(request)}
               count={character.sprites?.length ?? 0}
               label={t("common.batchOpenFolder", {
                 folder: t("character.batch.colSprites"),
                 name: getCharacterDisplayName(character),
               })}
-              onClick={() => void openFolder(request)}
             />
           );
         },
@@ -228,13 +236,12 @@ export function CharacterBatchManageDialog({
           };
           return (
             <BatchManageCountButton
-              busy={isOpening(request)}
+              {...folderProps(request)}
               count={character.voice_references?.length ?? 0}
               label={t("common.batchOpenFolder", {
                 folder: t("character.batch.colVoiceRefs"),
                 name: getCharacterDisplayName(character),
               })}
-              onClick={() => void openFolder(request)}
             />
           );
         },
@@ -242,7 +249,6 @@ export function CharacterBatchManageDialog({
       },
       {
         align: "center",
-        className: "character-batch-lock-cell",
         header: t("character.batch.colLock"),
         key: "lock",
         render: (character) => {
@@ -263,12 +269,7 @@ export function CharacterBatchManageDialog({
               : locked
                 ? t("character.batch.unlockAction", { name: displayName })
                 : t("character.batch.lockAction", { name: displayName });
-          const buttonClass = [
-            "character-lock-toggle",
-            "character-batch-lock-btn",
-            locked ? "is-locked" : "",
-            isFailed ? "is-failed" : "",
-          ]
+          const buttonClass = ["character-lock-toggle", locked ? "is-locked" : "", isFailed ? "is-failed" : ""]
             .filter(Boolean)
             .join(" ");
           return (
@@ -286,12 +287,21 @@ export function CharacterBatchManageDialog({
         width: "14%",
       },
     ],
-    [deletePending, failedIds, handleToggleLock, isOpening, lockStates, locksLoadFailed, openFolder, savingIds, t],
+    [deletePending, failedIds, folderProps, handleToggleLock, lockStates, locksLoadFailed, savingIds, t],
   );
 
   return (
     <BatchManageDialog
       cancelLabel={t("common.cancel")}
+      card={(character) => ({
+        color: resolveSafeSwatchColor(character.color),
+        lockedLabel: character.id && lockStates[character.id] ? t("character.mobile.locked") : undefined,
+        name: getCharacterDisplayName(character),
+        summary: t("character.batch.cardSummary", {
+          sprites: character.sprites?.length ?? 0,
+          voices: character.voice_references?.length ?? 0,
+        }),
+      })}
       clearSearchLabel={t("common.clearSearch")}
       clearSelectionLabel={t("common.clearSelection")}
       closeLabel={t("common.close")}
@@ -299,7 +309,7 @@ export function CharacterBatchManageDialog({
       deleteConfirmBody={(rows) =>
         t("character.batch.deleteConfirmBody", {
           count: rows.length,
-          names: rows.map((item) => getCharacterDisplayName(item)).join(", "),
+          names: listBatchNames(rows.map(getCharacterDisplayName), t),
         })
       }
       deleteConfirmLabel={t("common.delete")}
@@ -317,7 +327,7 @@ export function CharacterBatchManageDialog({
       isRowDeleteDisabled={isRowDeleteDisabled}
       noResultsTitle={t("common.batchNoResults")}
       onBatchDelete={onBatchDelete}
-      onBatchExport={onBatchExport}
+      onBatchExport={isDesktopOnlyFeaturesHidden() ? undefined : onBatchExport}
       onClose={onClose}
       open={open}
       protectedNote={(count) =>
@@ -332,6 +342,7 @@ export function CharacterBatchManageDialog({
       searchPlaceholder={t("character.batch.searchPlaceholder")}
       selectAllLabel={t("common.selectAll")}
       selectedCountLabel={(count, total) => t("common.batchSelectedCount", { count, total })}
+      skipInSelectAll={isUnlockedPersona}
       title={t("character.batch.title")}
     />
   );

@@ -67,7 +67,7 @@ export function createBackgroundsHttpPlatform(transport: HttpTransport): Backgro
         body: JSON.stringify({ index, name }),
         method: "POST",
       }),
-    export: (name) => exportPackage("backgrounds", name),
+    export: (name, options) => exportPackage("backgrounds", name, options),
     import: (items) => {
       if (isFileList(items)) {
         return uploadFiles<Background[]>("/api/backgrounds/import-upload", items);
@@ -137,7 +137,7 @@ export function createEffectsHttpPlatform(transport: HttpTransport): EffectsPlat
         body: JSON.stringify({ index, name }),
         method: "POST",
       }),
-    export: (name) => exportPackage("effects", name),
+    export: (name, options) => exportPackage("effects", name, options),
     import: (items) => {
       if (isFileList(items)) {
         return uploadFiles<Effect[]>("/api/effects/import-upload", items);

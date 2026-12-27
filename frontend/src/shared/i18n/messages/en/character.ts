@@ -1,4 +1,5 @@
 import type { CharacterMessageKey } from "../zh_CN/character";
+import { characterMobileEnMessages } from "./characterMobile";
 
 export const characterEnMessages: Record<CharacterMessageKey, string> = {
   "character.lock.lock": "Lock against deletion",
@@ -385,6 +386,7 @@ export const characterEnMessages: Record<CharacterMessageKey, string> = {
   "character.cardImport.openSpriteWorkshop": "Expand expressions in AI Sprite Workshop",
   "character.cardImport.dismiss": "Dismiss",
   "character.batch.title": "Batch manage characters",
+  "character.batch.cardSummary": "{sprites} sprites · {voices} voice refs",
   "character.batch.description":
     "Select characters to export or delete, or toggle each row's lock against deletion. Locked characters can still be exported and are skipped when deleting.",
   "character.batch.searchPlaceholder": "Search by name or folder prefix…",
@@ -404,4 +406,5 @@ export const characterEnMessages: Record<CharacterMessageKey, string> = {
     "Could not load lock status, so batch deletion is paused to avoid accidental removal. Click a lock icon to retry.",
   "character.batch.deleteConfirmTitle": "Delete {count} character(s)",
   "character.batch.deleteConfirmBody": "Delete these {count} character(s)? This cannot be undone: {names}",
+  ...characterMobileEnMessages,
 };

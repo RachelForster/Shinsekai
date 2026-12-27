@@ -1,3 +1,4 @@
+import { MOBILE_DETAIL_PARAM } from "../../shared/hooks/useMobileDetailRoute";
 import type { MessageKey } from "../../shared/i18n";
 import type { MobileAddKind } from "../../shared/ui/MobileAddButton";
 
@@ -92,21 +93,31 @@ export function resolveMobileRouteChrome(pathname: string, params: URLSearchPara
   }
 
   if (pathname.startsWith("/settings/backgrounds")) {
-    return {
-      actionKind: "save",
-      conciseLabel: t("common.save"),
-      primarySelector: ".background-page__header .button--primary",
-      title: t("nav.mobile.assets"),
-    };
+    if (params.has(MOBILE_DETAIL_PARAM)) {
+      // One group: its "create" button while it is new, then "upload" as the everyday action.
+      return {
+        actionKind: "add",
+        backLabel: t("nav.subnav.backgrounds"),
+        backTo: "/settings/backgrounds",
+        primarySelector:
+          ".background-page__package-actions > .button--primary, .background-images-section .section__header .button--primary",
+        title: t("nav.subnav.backgrounds"),
+      };
+    }
+    return { actionKind: "add", title: t("nav.mobile.assets") };
   }
 
   if (pathname.startsWith("/settings/effects")) {
-    return {
-      actionKind: "save",
-      conciseLabel: t("common.save"),
-      primarySelector: ".effect-page__header .button--primary",
-      title: t("nav.mobile.assets"),
-    };
+    if (params.has(MOBILE_DETAIL_PARAM)) {
+      return {
+        actionKind: "add",
+        backLabel: t("nav.subnav.effects"),
+        backTo: "/settings/effects",
+        primarySelector: ".effect-page__package-actions > .button--primary",
+        title: t("nav.subnav.effects"),
+      };
+    }
+    return { actionKind: "add", title: t("nav.mobile.assets") };
   }
 
   if (pathname.startsWith("/settings/system/chat-themes/customize")) {

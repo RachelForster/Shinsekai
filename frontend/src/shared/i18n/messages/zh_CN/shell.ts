@@ -322,6 +322,14 @@ export const shellZhCNMessages = {
   "common.batchOpenFolder": "打开「{name}」的{folder}目录",
   "common.batchFolderOpened": "已打开目录",
   "common.batchFolderOpenFailed": "打开目录失败",
+  "common.batchStop": "停止",
+  "common.batchStopping": "正在停止",
+  "common.batchDeleting": "正在删除 {done} / {total}",
+  "common.batchExporting": "正在导出 {done} / {total}",
+  "common.batchItemFailed": "未完成",
+  "common.batchFailedItems": "未完成的是：{names}。",
+  "common.batchMoreNames": "{names}，还有 {count} 个",
+  "common.batchExportFolder": "文件保存在电脑的 {folder}",
   ...settingsHubZhCNMessages,
 } satisfies Record<string, string>;
 

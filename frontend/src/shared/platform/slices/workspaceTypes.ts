@@ -1,5 +1,5 @@
 import type { Sprite } from "./characterTypes";
-import type { ImageAutoLabelResult, TaskProgressOptions } from "./taskTypes";
+import type { ImageAutoLabelResult, PackageExportOptions, TaskProgressOptions } from "./taskTypes";
 
 export interface Background {
   id?: string;
@@ -185,7 +185,7 @@ export interface BackgroundsPlatform {
   deleteAllImages: (name: string) => Promise<Background>;
   deleteBgm: (name: string, index: number) => Promise<Background>;
   deleteImage: (name: string, index: number) => Promise<Background>;
-  export: (name: string) => Promise<string>;
+  export: (name: string, options?: PackageExportOptions) => Promise<string>;
   import: (items: File[] | string[]) => Promise<Background[]>;
   list: () => Promise<Background[]>;
   save: (background: Background, originalName?: string) => Promise<Background>;
@@ -201,7 +201,7 @@ export interface EffectsPlatform {
   deleteAllAudio: (name: string) => Promise<Effect>;
   deleteAudio: (name: string, index: number) => Promise<Effect>;
   deleteImage: (name: string, index: number) => Promise<Effect>;
-  export: (name: string) => Promise<string>;
+  export: (name: string, options?: PackageExportOptions) => Promise<string>;
   import: (items: File[] | string[]) => Promise<Effect[]>;
   list: () => Promise<Effect[]>;
   save: (effect: Effect, originalName?: string) => Promise<Effect>;

@@ -265,6 +265,11 @@ export function isStandaloneRuntimeActive(): boolean {
   return false;
 }
 
+/** Whether a folder on the computer can be opened from here; a phone cannot, connected to the computer or not. */
+export function canOpenComputerFolders(): boolean {
+  return getRuntimeTarget() !== "mobile" && !isDesktopOnlyFeaturesHidden();
+}
+
 /**
  * Return true when running locally without a desktop/PC backend
  * (TS standalone OR mobile embedded local Python, excluding Remote PC).
