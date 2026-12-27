@@ -24,6 +24,12 @@ def build_manager(backgrounds):
     return manager
 
 
+def new_files(folder, *names):
+    for name in names:
+        (folder / name).write_bytes(b"new")
+    return [SimpleNamespace(name=str(folder / name)) for name in names]
+
+
 def test_upload_mixed_image_and_mp4_backgrounds_preserves_bytes_and_tag_order(tmp_path, monkeypatch):
     from pathlib import Path
 
@@ -179,5 +185,44 @@ def test_deleting_a_track_keeps_the_whole_tag_of_the_others(tags, expected):
     _message, tracks, returned = manager.delete_single_bgm("School", 0)
 
     assert tracks == ["b.mp3"]
+    assert returned == expected
+    assert background.bgm_tags == expected
+
+
+@pytest.mark.parametrize("tags", ["室内、夜晚", "场景 1：室内、夜晚", "场景 1：室内、夜晚\n"])
+def test_adding_images_keeps_a_tag_that_does_not_end_with_a_line_break(tags, tmp_path, monkeypatch):
+    monkeypatch.setattr("config.background_ops.manager.BACKGROUND_UPLOAD_DIR", str(tmp_path / "uploaded"))
+    background = Background(name="School", sprite_prefix="school", sprites=[{"path": "a.png"}], bg_tags=tags)
+    manager = build_manager([background])
+
+    _message, paths, returned = manager.upload_sprites("School", new_files(tmp_path, "b.png", "c.png"), "")
+
+    assert len(paths) == 3
+    assert returned == "场景 1：室内、夜晚\n场景 2：\n场景 3：\n"
+    assert background.bg_tags == returned
+
+
+@pytest.mark.parametrize(
+    ("stored", "sent", "expected"),
+    [
+        ("安静", None, "音乐 1：安静\n音乐 2：\n"),
+        ("音乐 1：安静\n", "音乐 1：风格：爵士", "音乐 1：风格：爵士\n音乐 2：\n"),
+    ],
+)
+def test_adding_a_track_keeps_a_tag_that_does_not_end_with_a_line_break(stored, sent, expected, tmp_path):
+    from config.background_ops import ConfigManagerBackgroundTarget, upload_background_bgms
+
+    background = Background(name="School", sprite_prefix="school", bgm_list=["a.mp3"], bgm_tags=stored)
+    manager = build_manager([background])
+
+    _message, tracks, returned = upload_background_bgms(
+        ConfigManagerBackgroundTarget(manager._config_manager),
+        "School",
+        new_files(tmp_path, "b.mp3"),
+        bgm_dir=tmp_path / "bgm",
+        bgm_tags=sent,
+    )
+
+    assert len(tracks) == 2
     assert returned == expected
     assert background.bgm_tags == expected

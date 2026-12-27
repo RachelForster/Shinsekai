@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_TTS_SERVER_URL, HTTPS_DEFAULT_TTS_SERVER_URL } from "../../../features/api-settings/apiSettingsUtils";
@@ -437,6 +437,39 @@ describe("ApiSetupPanel", () => {
     expect(screen.getByLabelText("基础地址")).toHaveValue("https://open.bigmodel.cn/api/paas/v4");
     expect(screen.getByLabelText("模型 ID")).toHaveValue("glm-4-flash");
   });
+
+  it.each(["phone", "wide screen"])(
+    "tests the connection with the first press after typing on a %s",
+    async (screenSize) => {
+      stubViewport(screenSize === "phone");
+      mocks.getAppConfig.mockResolvedValue(
+        appConfigForOnboarding({ llm_api_key: {}, llm_model: { Deepseek: "deepseek-chat" } }),
+      );
+      mocks.fetchLlmModels.mockReturnValue(new Promise(() => undefined));
+      renderPanel();
+      const apiKeyInput = await screen.findByLabelText("API Key");
+      act(() => apiKeyInput.focus());
+      fireEvent.change(apiKeyInput, { target: { value: "sk-live-123" } });
+
+      // As a browser does it: a press takes the focus along, unless the button declines.
+      const button = screen.getByRole("button", { name: "连通检测" });
+      if (fireEvent.mouseDown(button)) {
+        act(() => button.focus());
+      }
+      // A line that comes in now would move the button away under the finger.
+      expect(screen.queryByText("正在自动获取模型列表...")).not.toBeInTheDocument();
+      fireEvent.mouseUp(button);
+      fireEvent.click(button);
+
+      await waitFor(() =>
+        expect(mocks.testLlmConnection).toHaveBeenCalledWith(
+          expect.objectContaining({ apiKey: "sk-live-123", model: "deepseek-chat" }),
+        ),
+      );
+      expect(mocks.fetchLlmModels).toHaveBeenCalledOnce();
+      expect(screen.getByText("正在自动获取模型列表...")).toBeInTheDocument();
+    },
+  );
 
   it("hides the desktop local VoiceBundleCard on pure mobile runtime", async () => {
     vi.stubEnv("VITE_SHINSEKAI_TARGET", "mobile");

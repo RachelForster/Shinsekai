@@ -1,7 +1,4 @@
-import { PlugZap } from "lucide-react";
-
 import { useI18n } from "../../../shared/i18n";
-import { AsyncButton } from "../../../shared/ui";
 import { LlmQuickPresets } from "../../api-settings/LlmQuickPresets";
 import {
   LlmApiKeyField,
@@ -9,13 +6,14 @@ import {
   LlmConnectionStatus,
   LlmModelField,
   LlmProviderField,
+  LlmTestButton,
   type LlmConnectionProps,
 } from "./LlmConnectionFields";
 
 /** The connection on the phone: every field in one card. The wide screen has `LlmServicePicker`. */
 export function LlmConnectionCard(props: LlmConnectionProps) {
   const { t } = useI18n();
-  const { baseUrl, canSave, model, onApplyQuickPreset, onTestConnection, provider, requiresApiKey, testing } = props;
+  const { baseUrl, canSave, model, onApplyQuickPreset, provider, requiresApiKey, testing } = props;
 
   return (
     <section className="onboarding-section-card">
@@ -52,15 +50,7 @@ export function LlmConnectionCard(props: LlmConnectionProps) {
           <span />
         )}
         <div className="onboarding-panel-inline-actions">
-          <AsyncButton
-            disabled={!canSave || testing}
-            icon={<PlugZap aria-hidden size={16} />}
-            loading={testing}
-            onClick={onTestConnection}
-            variant="primary"
-          >
-            {t("onboarding.actions.testConnection")}
-          </AsyncButton>
+          <LlmTestButton {...props} variant="primary" />
         </div>
       </div>
     </section>

@@ -286,3 +286,51 @@
     max-width: 170px;
   }
 }
+/* A phone on its side, or half a screen: short rows and a flat message box, so the answer keeps most of the height. */
+@media (max-height: 420px), (max-height: 500px) and (orientation: landscape) {
+  .agent-drawer__header {
+    min-height: 44px;
+  }
+  .agent-panel__toolbar {
+    justify-content: flex-end;
+    padding-block: 4px;
+  }
+  .agent-panel__toolbar p {
+    display: none;
+  }
+  .agent-panel > .agent-notice {
+    padding-block: 4px;
+  }
+  .agent-tab {
+    padding: 0;
+  }
+  .agent-history {
+    padding-block: 12px;
+  }
+  .agent-empty {
+    min-height: 0;
+    padding-block: 0;
+  }
+  .agent-composer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 12px;
+    margin-bottom: 8px;
+    padding-block: 6px;
+  }
+  .agent-composer > * {
+    grid-column: 1 / -1;
+  }
+  .agent-composer > textarea {
+    grid-column: 1;
+    height: 46px;
+    max-height: 92px;
+  }
+  .agent-composer > .agent-composer__footer {
+    grid-column: 2;
+  }
+  .agent-composer__footer small {
+    display: none;
+  }
+}

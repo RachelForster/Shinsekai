@@ -106,7 +106,7 @@ export function startBackgroundServer(repository: BackgroundRepositoryMocks, gro
     upload: serve(repository.uploadBackgroundImages, ({ name, paths }: { name: string; paths: string[] }) => {
       const { bg_tags, sprites } = find(name);
       return change(name, {
-        bg_tags: bg_tags + paths.map((_, index) => `场景 ${sprites.length + index + 1}：\n`).join(""),
+        bg_tags: numberedTags("场景", [...tagContents(bg_tags, sprites.length), ...paths.map(() => "")]),
         sprites: [...sprites, ...paths.map((path) => ({ path }))],
       });
     }),
@@ -114,9 +114,10 @@ export function startBackgroundServer(repository: BackgroundRepositoryMocks, gro
       repository.uploadBackgroundBgm,
       ({ bgmTags, name, paths }: { bgmTags: string; name: string; paths: string[] }) => {
         const { bgm_list, bgm_tags } = find(name);
+        const rows = tagContents(bgmTags || bgm_tags, bgm_list.length);
         return change(name, {
           bgm_list: [...bgm_list, ...paths],
-          bgm_tags: (bgmTags || bgm_tags) + paths.map((_, index) => `音乐 ${bgm_list.length + index + 1}：\n`).join(""),
+          bgm_tags: numberedTags("音乐", [...rows, ...paths.map(() => "")]),
         });
       },
     ),

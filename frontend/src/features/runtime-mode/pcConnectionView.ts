@@ -1,4 +1,4 @@
-import type { MessageKey } from "../../shared/i18n";
+import type { MessageKey, TranslateFn } from "../../shared/i18n";
 import type { P2pConnectionSnapshot, P2pConnectionState } from "../../shared/platform/p2pConnectionManager";
 
 /** How the picture at the top is drawn: the line between the phone and the computer, and the mark on it. */
@@ -32,6 +32,12 @@ export function describeP2pConnection(state: P2pConnectionState): PcConnectionVi
 export function connectionPathKey(pathType: P2pConnectionSnapshot["pathType"]): MessageKey | null {
   if (pathType === "direct" || pathType === "lan") return "remoteP2p.mobile.path.direct";
   return pathType === "relay" ? "remoteP2p.mobile.path.relay" : null;
+}
+
+/** Why asking a computer by its address failed. When nobody answers there are only the browser's own English words. */
+export function lanErrorText(error: unknown, t: TranslateFn): string {
+  if (error instanceof TypeError) return t("remoteP2p.error.peerOffline");
+  return error instanceof Error ? error.message : String(error);
 }
 
 /** An endpoint id is far too long to read; its two ends are enough to tell computers apart. */

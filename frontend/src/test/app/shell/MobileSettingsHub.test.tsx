@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MobileSettingsHub } from "../../../app/shell/MobileSettingsHub";
@@ -15,8 +15,10 @@ const p2p = vi.hoisted(() => ({
   state: "idle",
 }));
 
+const viewport = vi.hoisted(() => ({ isPhone: true }));
+
 vi.mock("../../../app/shell/useAppUpdateInfo", () => ({ useAppUpdateInfo: () => ({}) }));
-vi.mock("../../../shared/hooks/useIsPhoneViewport", () => ({ useIsPhoneViewport: () => true }));
+vi.mock("../../../shared/hooks/useIsPhoneViewport", () => ({ useIsPhoneViewport: () => viewport.isPhone }));
 vi.mock("../../../features/runtime-mode/RuntimeModeDialog", () => ({ RuntimeModeDialog: () => null }));
 vi.mock("../../../entities/config/repository", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../entities/config/repository")>()),
@@ -49,15 +51,23 @@ function pairWithPc(transportType: "iroh" | "lan") {
   } as ReturnType<typeof runtimeTarget.getRemoteBridgeConfig>);
 }
 
+function ApiPage() {
+  return <p>AI services {JSON.stringify(useLocation().state)}</p>;
+}
+
 function renderHub(openAssistant = vi.fn()) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <I18nProvider language="en">
-        <MemoryRouter future={{ v7_relativeSplatPath: true, v7_startTransition: true }}>
+        <MemoryRouter
+          future={{ v7_relativeSplatPath: true, v7_startTransition: true }}
+          initialEntries={[{ pathname: "/", state: { assistantOpen: true } }]}
+        >
           <Routes>
             <Route element={<Outlet context={{ openAssistant }} />}>
               <Route element={<MobileSettingsHub />} index />
+              <Route element={<ApiPage />} path="settings/api" />
             </Route>
           </Routes>
         </MemoryRouter>
@@ -70,6 +80,7 @@ function renderHub(openAssistant = vi.fn()) {
 describe("MobileSettingsHub", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    viewport.isPhone = true;
     p2p.state = "idle";
     p2p.listeners.clear();
     vi.mocked(getAppConfig).mockReturnValue(new Promise(() => undefined));
@@ -112,6 +123,13 @@ describe("MobileSettingsHub", () => {
     fireEvent.click(screen.getByRole("button", { name: "AI Assistant" }));
 
     expect(openAssistant).toHaveBeenCalledOnce();
+  });
+
+  it("hands over to the AI services page on a wide screen, with an open assistant still open", async () => {
+    viewport.isPhone = false;
+    renderHub();
+
+    expect(await screen.findByText('AI services {"assistantOpen":true}')).toBeInTheDocument();
   });
 
   it("marks the language in use in the language sheet", () => {

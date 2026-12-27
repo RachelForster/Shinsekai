@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronRight, Laptop } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 
 import { configQueryKey, getAppConfig, saveSystemConfig } from "../../entities/config/repository";
 import { ApiUsageDialog } from "../../features/api-usage/ApiUsageDialog";
@@ -87,6 +87,7 @@ function HubGroup({ children, title }: { children: ReactNode; title: string }) {
 export function MobileSettingsHub() {
   const { language, t } = useI18n();
   const isPhone = useIsPhoneViewport();
+  const location = useLocation();
   const shell = useAppShellOutletContext();
   const appState = useOptionalAppState();
   const queryClient = useQueryClient();
@@ -134,8 +135,8 @@ export function MobileSettingsHub() {
   });
 
   if (!isPhone) {
-    // A wide screen has the sidebar for all of this.
-    return <Navigate replace to="/settings/api" />;
+    // A wide screen has the sidebar for all of this. The state keeps an open assistant open when the phone is turned.
+    return <Navigate replace state={location.state} to="/settings/api" />;
   }
 
   const paired = remotePcStatus !== "unpaired";

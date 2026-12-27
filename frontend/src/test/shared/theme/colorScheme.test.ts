@@ -1,3 +1,6 @@
+// @ts-ignore -- Vitest runs in Node; Node types may or may not be visible to the app tsconfig.
+import { readFileSync } from "node:fs";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { applyThemeColor, DEFAULT_THEME_COLOR, DUSK_THEME_COLOR } from "../../../shared/theme/appTheme";
@@ -101,6 +104,27 @@ describe("colour scheme", () => {
     applyColorScheme("clock");
     expect(readColorSchemeChoice()).toBe("clock");
     expect(readColorScheme()).toBe(scheme);
+  });
+
+  // The page has a small script of its own, because the app's starts only after the first frame.
+  it.each([
+    [null, 12],
+    ["sepia", 12],
+    ["light", 12],
+    ["dusk", 12],
+    ["dark", 12],
+    ...Array.from({ length: 24 }, (_, hour) => ["clock", hour] as const),
+  ] as const)("shows a saved %s at %i o'clock the same way in the first frame", (choice, hour) => {
+    const page = new DOMParser().parseFromString(readFileSync("index.html", "utf8"), "text/html");
+    const [script] = page.head.querySelectorAll("script");
+    const marks = () => [root.getAttribute("data-color-scheme"), root.getAttribute("data-color-palette")];
+    vi.useFakeTimers({ now: new Date(2026, 11, 25, hour) });
+    if (choice) localStorage.setItem(STORAGE_KEY, choice);
+
+    new Function(script.text)();
+    const first = marks();
+    restoreColorScheme();
+    expect(first).toEqual(marks());
   });
 
   it("changes by itself through the day and into the next, and stops when a scheme is picked", () => {

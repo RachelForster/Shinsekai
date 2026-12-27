@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
+import { HashRouter, MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppShell } from "../../../app/shell/AppShell";
@@ -115,6 +115,56 @@ describe("AppShell", () => {
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Assistant drawer mock" })).not.toBeInTheDocument(),
     );
+  });
+
+  it("closes the assistant with the browser's back button and stays on the page", async () => {
+    window.history.replaceState(null, "", "/#/start");
+    function StartPage() {
+      const navigate = useNavigate();
+      return (
+        <button onClick={() => navigate("/hub")} type="button">
+          Open hub
+        </button>
+      );
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <I18nProvider language="en">
+          <HashRouter future={{ v7_relativeSplatPath: true, v7_startTransition: true }}>
+            <Routes>
+              <Route element={<AppShell />}>
+                <Route element={<StartPage />} path="start" />
+                <Route element={<PhoneRow />} path="hub" />
+              </Route>
+            </Routes>
+          </HashRouter>
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+    const assistant = () => screen.queryByRole("dialog", { name: "Assistant drawer mock" });
+    const openAssistant = async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "Open assistant" }));
+      expect(await screen.findByRole("dialog", { name: "Assistant drawer mock" })).toBeInTheDocument();
+    };
+    fireEvent.click(screen.getByRole("button", { name: "Open hub" }));
+
+    await openAssistant();
+    act(() => window.history.back());
+    await waitFor(() => expect(assistant()).not.toBeInTheDocument());
+    expect(window.location.hash).toBe("#/hub");
+
+    // Its own close button takes that step back too, and only that one when a second tap lands before it is gone.
+    await openAssistant();
+    const go = vi.spyOn(window.history, "go");
+    const close = screen.getByRole("button", { name: "Close drawer" });
+    window.addEventListener("popstate", () => close.click(), { once: true });
+    fireEvent.click(close);
+    await waitFor(() => expect(assistant()).not.toBeInTheDocument());
+    expect(go).toHaveBeenCalledOnce();
+    expect(window.location.hash).toBe("#/hub");
+    act(() => window.history.back());
+    expect(await screen.findByRole("button", { name: "Open hub" })).toBeInTheDocument();
+    expect(assistant()).not.toBeInTheDocument();
   });
 
   it("applies full-bleed outlet class only on standalone plugin page routes", async () => {

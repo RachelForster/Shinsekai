@@ -26,6 +26,7 @@ import type {
 } from "../../shared/platform/types";
 import { Button, IconButton } from "../../shared/ui";
 import type { ChatInitializationService } from "../chat-startup/useChatInitialization";
+import { useChatLaunchGuard } from "../chat-startup/useChatLaunchGuard";
 import { useMobileAccessPreference } from "../mobile-access/useMobileAccessPreference";
 import { CastMappingTable, candidatesToCastRows, rowsToCastBindings, type CastMappingRow } from "./CastMappingTable";
 import { NovelNameModeField, hasDuplicateCastTargets } from "./NovelNameModeField";
@@ -51,6 +52,7 @@ export function NovelTheaterWizardPage({
 }) {
   const { language, t } = useI18n();
   const queryClient = useQueryClient();
+  const { updateRuntimeStatusFromSnapshot } = useChatLaunchGuard();
   const [mobileAccessEnabled] = useMobileAccessPreference();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -174,6 +176,7 @@ export function NovelTheaterWizardPage({
         ? await initializationService.runChatInitialization((options) => launchChat(finalPayload, options))
         : await launchChat(finalPayload);
       queryClient.setQueryData(chatQueryKey, snapshot);
+      await updateRuntimeStatusFromSnapshot(snapshot);
       void queryClient.invalidateQueries({ queryKey: conversationsQueryKey });
       if (onLaunched) {
         await onLaunched(snapshot);

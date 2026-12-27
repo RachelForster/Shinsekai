@@ -250,8 +250,9 @@ export function createBackgroundsPreviewPlatform(ctx: BrowserPreviewContext): Ba
       if (!background) {
         throw new Error(tr("plat.preview.bg.notFound"));
       }
+      const tags = tagContents(input.bgmTags || background.bgm_tags, background.bgm_list.length);
       background.bgm_list = [...background.bgm_list, ...input.paths];
-      background.bgm_tags = `${input.bgmTags || ""}${input.paths.map((_, index) => `${TAG_PREFIX_MUSIC} ${background.bgm_list.length - input.paths.length + index + 1}：`).join("\n")}\n`;
+      background.bgm_tags = numberedTags(TAG_PREFIX_MUSIC, [...tags, ...input.paths.map(() => "")]);
       return delay(background);
     },
     async uploadImages(input) {
@@ -259,8 +260,9 @@ export function createBackgroundsPreviewPlatform(ctx: BrowserPreviewContext): Ba
       if (!background) {
         throw new Error(tr("plat.preview.bg.notFound"));
       }
+      const tags = tagContents(input.bgTags || background.bg_tags, background.sprites.length);
       background.sprites = [...background.sprites, ...input.paths.map((path) => ({ path }))];
-      background.bg_tags = `${input.bgTags || ""}${input.paths.map((_, index) => `${TAG_PREFIX_SCENE} ${background.sprites.length - input.paths.length + index + 1}：`).join("\n")}\n`;
+      background.bg_tags = numberedTags(TAG_PREFIX_SCENE, [...tags, ...input.paths.map(() => "")]);
       return delay(background);
     },
   });

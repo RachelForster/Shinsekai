@@ -123,6 +123,7 @@ export function useTemplateEditorController(props: TemplateEditorPageProps): Tem
       if (!nextId) {
         return;
       }
+      generation.keepTemplatePrompt();
       state.setSessionDraftActive(false);
       state.setIsCreating(false);
       state.setSelectedId(nextId);
@@ -140,6 +141,7 @@ export function useTemplateEditorController(props: TemplateEditorPageProps): Tem
     initSpritePath: state.initSpritePath,
     isCreating: state.isCreating,
     isLoading: state.isLoading,
+    optionsRestored: state.optionsRestored,
     launchPending: launch.launchMutation.isPending,
     maxDialogItems: state.maxDialogItems,
     maxSpeechChars: state.maxSpeechChars,

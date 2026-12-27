@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { isTauriP2pAvailable } from "../../shared/desktop/p2pApi";
 import { useOptionalI18n, type MessageKey } from "../../shared/i18n";
@@ -11,6 +11,7 @@ import {
 } from "../../shared/platform/runtimeTarget";
 import { testRemotePcBridge } from "../../shared/platform/standalone";
 import { useToast } from "../../shared/ui";
+import { lanErrorText } from "./pcConnectionView";
 
 export type PcConnectionBusy = "connect" | "disconnect" | "pair" | "scan" | "unbind";
 export type LanReachability = "checking" | "offline" | "ok";
@@ -56,7 +57,7 @@ function useStoredConnection() {
 /** A computer reached by its address has no live link to watch, so it is asked once whether it answers. */
 function useLanReachability(active: boolean, url: string, token: string) {
   const [reachability, setReachability] = useState<LanReachability>("checking");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     if (!active) return;
@@ -68,7 +69,7 @@ function useLanReachability(active: boolean, url: string, token: string) {
       (reason: unknown) => {
         if (!current) return;
         setReachability("offline");
-        setError(reason instanceof Error ? reason.message : String(reason));
+        setError(reason);
       },
     );
     return () => {
@@ -91,19 +92,22 @@ export function usePcConnection() {
   const lanActive = config.mode === "remote-pc" && config.transportType !== "iroh" && Boolean(config.url);
   const lan = useLanReachability(lanActive, config.url, config.token);
 
+  const latestRun = useRef(0);
   const run = async (kind: PcConnectionBusy, action: () => Promise<P2pConnectionSnapshot>) => {
+    const thisRun = ++latestRun.current;
     setBusy(kind);
     setErrorKey(null);
     try {
       const result = await action();
       if (result.state === "connected" || kind === "disconnect" || kind === "unbind") {
-        await queryClient.invalidateQueries();
+        // Not awaited: a computer that has gone quiet would keep every button disabled.
+        void queryClient.invalidateQueries();
       }
       return result;
     } finally {
       refresh();
-      // Cancelling a try starts before that try has ended; only the latest action clears the mark.
-      setBusy((current) => (current === kind ? null : current));
+      // A try can be cancelled, and the next one started, before it has ended; only the latest action clears the mark.
+      if (latestRun.current === thisRun) setBusy(null);
     }
   };
 
@@ -160,7 +164,7 @@ export function usePcConnection() {
     error:
       (errorKey ? t(errorKey) : null) ?? (snapshot.errorI18nKey ? t(snapshot.errorI18nKey) : snapshot.errorMessage),
     lanActive,
-    lanError: lan.error,
+    lanError: lan.reachability === "offline" ? lanErrorText(lan.error, t) : null,
     lanReachability: lan.reachability,
     pairWithLink,
     recheckLan: () => {

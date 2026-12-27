@@ -250,7 +250,7 @@ export function useEffectPageController(): EffectPageContext {
     isBusy: ({ name }, key) =>
       hasRunningWork(key, name) || isSchemeChanging(key, name) || deletedEffectKeysRef.current.has(key),
     items: data,
-    open: isDraftSynced ? { draft, isBusy: isOpenSchemeBusy, key: selectedEffectKey } : null,
+    open: isDraftSynced ? { change: setDraft, draft, isBusy: isOpenSchemeBusy, key: selectedEffectKey } : null,
     save: (effect, key) =>
       autoSave.saveClosed({
         currentKey: serializeEffectNonIdentity(effect),

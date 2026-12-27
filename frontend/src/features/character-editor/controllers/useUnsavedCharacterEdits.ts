@@ -8,6 +8,7 @@ import {
   buildCommittedCharacterPayload,
   pronunciationTextToMap,
   serializeCharacterNonIdentity,
+  unsavedVoiceLines,
 } from "../characterEditorUtils";
 import { characterKey, characterNameKey } from "../characterSelection";
 import { characterWorkOf, type UnsavedCharacterEdits } from "../characterWork";
@@ -39,9 +40,14 @@ function committedCharacter({ draft, pronunciationText }: UnsavedCharacterEdits,
   return buildCommittedCharacterPayload(draft, pronunciationTextToMap(pronunciationText), row);
 }
 
-function isSaved({ base, draft, pronunciationText, sent }: UnsavedCharacterEdits): boolean {
+/** Whether the server has everything that is saved with the character. */
+function areFieldsSaved({ base, draft, pronunciationText, sent }: UnsavedCharacterEdits): boolean {
   const typed = serializeCharacterNonIdentity(draft, pronunciationTextToMap(pronunciationText));
   return !sent && typed === serializeCharacterNonIdentity(base);
+}
+
+function isSaved(edits: UnsavedCharacterEdits): boolean {
+  return areFieldsSaved(edits) && !unsavedVoiceLines(edits.draft, edits.base).length;
 }
 
 function editsOnRow(edits: UnsavedCharacterEdits, row: Character): UnsavedCharacterEdits {
@@ -50,7 +56,8 @@ function editsOnRow(edits: UnsavedCharacterEdits, row: Character): UnsavedCharac
     draft: mergeSavedCharacter(edits.draft, edits.base, row, edits.sent),
     pronunciationText: mergePronunciationText(edits.pronunciationText, edits.base, row, edits.sent),
   };
-  return { ...merged, base: row, draft: { ...structuredClone(row), ...committedCharacter(merged, row) } };
+  const { sprites } = merged.draft;
+  return { ...merged, base: row, draft: { ...structuredClone(row), ...committedCharacter(merged, row), sprites } };
 }
 
 /** Keeps what was typed in characters that are not open any more, until the server has it. */
@@ -61,14 +68,17 @@ export function useUnsavedCharacterEdits({
 }: UseUnsavedCharacterEditsOptions): UnsavedCharacterEditsStore {
   return useMemo(() => {
     const work = characterWorkOf(queryClient);
-    const { edits } = work;
+    const { edits, voiceRows } = work;
 
     const isWorkedOn = (key: string, { base }: UnsavedCharacterEdits) =>
       work.getJobs().some((job) => job.key === key || job.key === characterNameKey(base));
 
     /** Decides only then whether the text is saved: a save that still waits may send another one. */
     const saveWhenJobsEnd = async (key: string, kept: UnsavedCharacterEdits) => {
-      await whenJobsEnd([key, characterNameKey(kept.base)]);
+      do {
+        await whenJobsEnd([key, characterNameKey(kept.base)]);
+        // The sections close right after the page, and may still send a voice line then.
+      } while (isWorkedOn(key, kept));
       if (edits.get(key) !== kept) {
         return;
       }
@@ -79,7 +89,9 @@ export function useUnsavedCharacterEdits({
         return;
       }
       edits.set(key, current);
-      saveClosedCharacterRef.current(key, { character: committedCharacter(current, row), originalName: row.name });
+      if (!areFieldsSaved(current)) {
+        saveClosedCharacterRef.current(key, { character: committedCharacter(current, row), originalName: row.name });
+      }
     };
 
     return {
@@ -90,17 +102,18 @@ export function useUnsavedCharacterEdits({
         }
       },
       forget(character) {
-        edits.delete(characterKey(character));
-        edits.delete(characterNameKey(character));
+        for (const key of [characterKey(character), characterNameKey(character)]) {
+          edits.delete(key);
+          voiceRows.delete(key);
+        }
       },
       keep(key, kept, paused) {
-        const saved = isSaved(kept);
         // A character that is not listed any more has been deleted, and its text with it.
-        if ((saved && !isWorkedOn(key, kept)) || !findCatalogCharacter(queryClient, key)) {
+        if ((isSaved(kept) && !isWorkedOn(key, kept)) || !findCatalogCharacter(queryClient, key)) {
           return;
         }
         edits.set(key, kept);
-        if (paused || saved) {
+        if (paused || areFieldsSaved(kept)) {
           void saveWhenJobsEnd(key, kept);
         }
       },
@@ -112,7 +125,8 @@ export function useUnsavedCharacterEdits({
         }
         kept.base = { ...kept.base, ...taken };
         kept.sent = undefined;
-        if (isSaved(kept)) {
+        // Also for what was typed after that save began: the save of a voice line drops one that waited for its turn.
+        if (Object.keys(taken).length || areFieldsSaved(kept)) {
           void saveWhenJobsEnd(key, kept);
         }
       },
@@ -130,7 +144,9 @@ export function useUnsavedCharacterEdits({
           return undefined;
         }
         edits.delete(key);
-        return editsOnRow(kept, row);
+        const current = editsOnRow(kept, row);
+        // Kept only for a job: the character is opened as it is stored.
+        return isSaved(current) ? undefined : current;
       },
     };
   }, [queryClient, saveClosedCharacterRef, whenJobsEnd]);

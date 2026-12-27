@@ -1,4 +1,4 @@
-import { useCallback, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -10,10 +10,22 @@ import {
 import type { Character, Sprite } from "../../../entities/config/types";
 import { useI18n } from "../../../shared/i18n";
 import type { SpriteVoiceType } from "../../../shared/platform/types";
-import { useToast, withSectionBusy } from "../../../shared/ui";
-import { requestCharacterRow } from "../characterCatalogCache";
+import { useToast, withSectionBusy, type SectionBusyLease } from "../../../shared/ui";
+import { findCatalogCharacter, requestCharacterRow } from "../characterCatalogCache";
 import type { CharacterPageContext } from "../characterContext";
+import { unsavedVoiceLines } from "../characterEditorUtils";
 import { characterNameKey } from "../characterSelection";
+
+const VOICE_LINE_KEY = ["character-sprite-voice-text"];
+/** One after the other, because the next change can be made before the one before it is saved. */
+const VOICE_CHANGES = { id: "character-sprite-voice" };
+
+/** The voice line of one sprite, as it is sent to be saved. */
+interface VoiceLine {
+  index: number;
+  name: string;
+  text: string;
+}
 
 function characterHasGptSovitsModel(character: Character) {
   return Boolean(character.gpt_model_path?.trim() && character.sovits_model_path?.trim());
@@ -92,31 +104,36 @@ export function useCharacterSpriteVoiceMutations({
     }),
   );
 
-  const voiceTextMutation = useMutation(
-    withSectionBusy(ctx.beginSectionBusy, "character-sprites", {
-      // One after the other, because the next line can be typed before the one before it is saved.
-      scope: { id: "character-sprite-voice-text" },
-      mutationFn: ({ index, name, text }: { index: number; name: string; text: string }) =>
-        changeRow(name, () => saveSpriteVoiceText(name, index, text)),
-      onError(error) {
-        showToast({
-          kind: "error",
-          message: error instanceof Error ? error.message : t("character.sprite.voiceError"),
-          title: t("character.sprite.saveVoiceText"),
-        });
-      },
-      onSuccess(character) {
-        ctx.replaceCharacterInCache(character);
-        ctx.invalidateCharacters();
-        showToast({ kind: "success", title: t("character.sprite.saveVoiceText") });
-      },
-    }),
-  );
+  const voiceTextMutation = useMutation({
+    mutationKey: VOICE_LINE_KEY,
+    scope: VOICE_CHANGES,
+    mutationFn: async ({ index, lease, name, text }: VoiceLine & { lease: SectionBusyLease }) => {
+      await lease.settled;
+      return changeRow(name, () => saveSpriteVoiceText(name, index, text));
+    },
+    onError(error) {
+      showToast({
+        kind: "error",
+        message: error instanceof Error ? error.message : t("character.sprite.voiceError"),
+        title: t("character.sprite.saveVoiceText"),
+      });
+    },
+    onSettled: (_character, _error, { lease }) => lease.release(),
+    onSuccess(character) {
+      ctx.replaceCharacterInCache(character);
+      ctx.invalidateCharacters();
+      showToast({ kind: "success", title: t("character.sprite.saveVoiceText") });
+    },
+  });
+  /** Counted at once, for the character the line belongs to: a moment later another one may be open. */
+  const saveLine = (line: VoiceLine) =>
+    voiceTextMutation.mutate({ ...line, lease: ctx.beginSectionBusy("character-sprites", ctx.selectedCharacterKey) });
 
   const voiceTypeMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "character-sprites", {
+      scope: VOICE_CHANGES,
       mutationFn: ({ index, name, voiceType }: { index: number; name: string; voiceType: SpriteVoiceType }) =>
-        saveSpriteVoiceType(name, index, voiceType),
+        changeRow(name, () => saveSpriteVoiceType(name, index, voiceType)),
       onError(error) {
         showToast({
           kind: "error",
@@ -124,6 +141,7 @@ export function useCharacterSpriteVoiceMutations({
           title: t("character.sprite.voiceType"),
         });
       },
+      onSuccess: (character) => ctx.replaceCharacterInCache(character),
     }),
   );
 
@@ -158,18 +176,46 @@ export function useCharacterSpriteVoiceMutations({
     [ctx.patchDraft],
   );
 
+  /** Whether the server has a line, or will have it once everything that is on its way has arrived. */
+  const isLineSent = useCallback(
+    ({ index, name, text }: VoiceLine, savedText = "") => {
+      const sent = queryClient
+        .getMutationCache()
+        .findAll({ mutationKey: VOICE_LINE_KEY, status: "pending" })
+        .map((mutation) => mutation.state.variables as VoiceLine)
+        .filter((line) => line.name === name && line.index === index);
+      return text.trim() === (sent.at(-1)?.text ?? savedText).trim();
+    },
+    [queryClient],
+  );
+
   const saveSelectedSpriteVoiceText = useCallback(
     (text: string) => {
-      const savedText = ctx.selected?.sprites[selectedSpriteIndex]?.voice_text ?? "";
       const line = { index: selectedSpriteIndex, name: ctx.currentCharacterName, text };
-      const isSending =
-        voiceTextMutation.isPending && JSON.stringify(voiceTextMutation.variables) === JSON.stringify(line);
-      if (line.name && text !== savedText && !isSending) {
-        voiceTextMutation.mutate(line);
+      if (line.name && !isLineSent(line, ctx.selected?.sprites[selectedSpriteIndex]?.voice_text)) {
+        saveLine(line);
       }
     },
-    [ctx.currentCharacterName, ctx.selected, selectedSpriteIndex, voiceTextMutation],
+    [ctx.currentCharacterName, ctx.selected, isLineSent, saveLine, selectedSpriteIndex],
   );
+
+  // A line is saved when its field loses the focus. Going back in the history takes the field away without that.
+  const saveLeftLinesRef = useRef(() => {});
+  useEffect(() => {
+    saveLeftLinesRef.current = () => {
+      const row = findCatalogCharacter(queryClient, ctx.selectedCharacterKey);
+      if (!row) {
+        return;
+      }
+      for (const typed of unsavedVoiceLines(ctx.draft, row)) {
+        const line = { ...typed, name: row.name };
+        if (!isLineSent(line, row.sprites[line.index].voice_text)) {
+          saveLine(line);
+        }
+      }
+    };
+  });
+  useEffect(() => () => saveLeftLinesRef.current(), [ctx.selectedCharacterKey]);
 
   const handleSpriteVoiceTypeChange = useCallback(
     (value: SpriteVoiceType) => {

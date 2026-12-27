@@ -232,14 +232,20 @@ describe("the character list on the phone", () => {
 });
 
 describe("a sprite that is edited on the phone", () => {
-  it("saves its voice line when the Android back button closes it", async () => {
+  it.each([
+    [
+      "the Android back button closes it",
+      () => native.onBackButtonPress.mock.calls.at(-1)?.[0]({ canGoBack: true }) as void,
+    ],
+    ["the browser goes back to the list", (navigate: NavigateFunction) => navigate(LIST)],
+  ])("saves its voice line when %s", async (_what, goBack) => {
     vi.stubGlobal("ShinsekaiAndroid", { isAvailable: () => true, setPageClosesOnBack: vi.fn() });
     const [first, second] = characterRow("Mika").sprites;
     server.change("Mika", { sprites: [{ ...first, voice_path: "1.wav", voice_type: "reference" }, second] });
     repository.saveSpriteVoiceText.mockImplementation(async (name: string, _index: number, voice_text: string) =>
       server.change(name, { sprites: [{ ...server.row(name).sprites[0], voice_text }, second] }),
     );
-    renderPage(`${LIST}?character=id-mika&tab=sprites`);
+    const route = renderPage(`${LIST}?character=id-mika&tab=sprites`);
     fireEvent.click(await screen.findByRole("button", { name: /mika happy/ }));
     const sprite = within(screen.getByRole("dialog"));
     // The dialog takes the focus for itself a moment after it has opened.
@@ -250,7 +256,7 @@ describe("a sprite that is edited on the phone", () => {
     await waitFor(() => expect(native.onBackButtonPress).toHaveBeenCalled());
     expect(repository.saveSpriteVoiceText).not.toHaveBeenCalled();
 
-    act(() => native.onBackButtonPress.mock.calls.at(-1)?.[0]({ canGoBack: true }));
+    act(() => goBack(route.navigate));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await waitFor(() => expect(server.row("Mika").sprites[0].voice_text).toBe("Good morning."));
   });

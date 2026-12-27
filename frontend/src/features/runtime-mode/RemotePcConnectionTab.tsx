@@ -75,7 +75,8 @@ function PairedHero({ connection, onPair }: HeroProps) {
     cancel: [disconnectAction(t("common.cancel"), "tonal")],
     connect: [
       {
-        disabled: busy !== null,
+        // The phone hangs up only after the try that was called off has ended; the next one waits for that by itself.
+        disabled: busy !== null && busy !== "disconnect",
         kind: "primary",
         label: t("remoteP2p.mobile.connectButton"),
         onClick: () => void connect(),

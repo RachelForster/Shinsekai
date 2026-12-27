@@ -1,16 +1,17 @@
 import { useId, useState } from "react";
-import { ChevronDown, ExternalLink, PlugZap } from "lucide-react";
+import { ChevronDown, ExternalLink } from "lucide-react";
 
 import { getOrderedLlmQuickPresetGroups, matchesLlmQuickPreset } from "../../../entities/config/llmQuickPresets";
 import { openExternal } from "../../../entities/files/repository";
 import { useI18n } from "../../../shared/i18n";
-import { AsyncButton, Button } from "../../../shared/ui";
+import { Button } from "../../../shared/ui";
 import {
   LlmApiKeyField,
   LlmBaseUrlField,
   LlmConnectionStatus,
   LlmModelField,
   LlmProviderField,
+  LlmTestButton,
   type LlmConnectionProps,
 } from "./LlmConnectionFields";
 import "./LlmServicePicker.css";
@@ -27,23 +28,25 @@ export function LlmServicePicker(props: LlmConnectionProps) {
     apiKey,
     baseUrl,
     canSave,
+    isDirty,
     model,
     modelFieldHelp,
     onApplyQuickPreset,
     onBaseUrlChange,
     onModelChange,
     onProviderChange,
-    onTestConnection,
     provider,
     requiresApiKey,
     testing,
   } = props;
-  /** Someone's own service, first without a provider and then with one. */
-  const [own, setOwn] = useState<"unnamed" | "named" | null>(null);
-  const [detailsOpen, setDetailsOpen] = useState(false);
 
   const presets = getOrderedLlmQuickPresetGroups(language).flatMap((group) => group.presets);
   const matched = presets.find((preset) => matchesLlmQuickPreset(preset, { baseUrl, model, provider }));
+  /** Unsaved from the start: someone's own service was left half-filled for another step. */
+  const resumesOwn = isDirty && !matched;
+  /** Someone's own service, first without a provider and then with one. */
+  const [own, setOwn] = useState<"unnamed" | "named" | null>(resumesOwn ? "named" : null);
+  const [detailsOpen, setDetailsOpen] = useState(resumesOwn);
   const current = own ? undefined : matched;
   const usesOwnService = Boolean(own) || (!matched && Boolean(apiKey.trim() || model.trim()));
   const picked = own !== "unnamed" && (Boolean(current) || usesOwnService);
@@ -172,14 +175,7 @@ export function LlmServicePicker(props: LlmConnectionProps) {
                     : "onboarding.api.missingFieldsHintNoKey",
               )}
         </p>
-        <AsyncButton
-          disabled={!picked || !canSave || testing}
-          icon={<PlugZap aria-hidden size={16} />}
-          loading={testing}
-          onClick={onTestConnection}
-        >
-          {t("onboarding.actions.testConnection")}
-        </AsyncButton>
+        <LlmTestButton {...props} canSave={picked && canSave} />
       </div>
     </section>
   );

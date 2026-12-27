@@ -8,6 +8,7 @@ export type ColorScheme = (typeof COLOR_SCHEMES)[number];
 /** What can be picked: one of them for good, or the device's setting or the time of day choosing for the user. */
 export type ColorSchemeChoice = ColorScheme | "system" | "clock";
 
+/** index.html reads this key and the hours below too, for the first frame. */
 const COLOR_SCHEME_STORAGE_KEY = "shinsekai-color-scheme";
 
 /** By the clock: from this hour on, that scheme. Before the first of them it is still the last one's night. */

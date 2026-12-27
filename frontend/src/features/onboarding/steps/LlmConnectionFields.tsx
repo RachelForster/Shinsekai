@@ -1,10 +1,10 @@
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, PlugZap } from "lucide-react";
 
 import type { LlmQuickPreset } from "../../../entities/config/llmQuickPresets";
 import type { AutoSavePhase } from "../../../shared/hooks/useDebouncedAutoSave";
 import { formatLlmProviderLabel, useI18n } from "../../../shared/i18n";
 import type { LlmModelOption } from "../../../shared/platform/types";
-import { AutoSaveStatus, Select, TextInput } from "../../../shared/ui";
+import { AsyncButton, AutoSaveStatus, Select, TextInput } from "../../../shared/ui";
 import { llmDefaultBaseUrls } from "../../api-settings/apiSettingsUtils";
 import { EditableModelSelect } from "../../api-settings/EditableModelSelect";
 import { FieldBlock } from "../OnboardingPanelLayout";
@@ -133,6 +133,34 @@ export function LlmModelField({
         value={model}
       />
     </FieldBlock>
+  );
+}
+
+/**
+ * Leaving a field can put new lines above this button. So it takes the focus when it is let go, not when it is
+ * pressed: otherwise it would move away under the finger and miss the press.
+ */
+export function LlmTestButton({
+  canSave,
+  onTestConnection,
+  testing,
+  variant,
+}: Pick<LlmConnectionProps, "canSave" | "onTestConnection" | "testing"> & { variant?: "primary" }) {
+  const { t } = useI18n();
+  return (
+    <AsyncButton
+      disabled={!canSave || testing}
+      icon={<PlugZap aria-hidden size={16} />}
+      loading={testing}
+      onClick={(event) => {
+        event.currentTarget.focus();
+        onTestConnection();
+      }}
+      onMouseDown={(event) => event.preventDefault()}
+      variant={variant}
+    >
+      {t("onboarding.actions.testConnection")}
+    </AsyncButton>
   );
 }
 

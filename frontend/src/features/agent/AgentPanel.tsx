@@ -18,7 +18,7 @@ import { useAgentComposer } from "./AgentComposer";
 import "../../entities/agent/ui/agent-ui.css";
 import "./agent.css";
 
-export function AgentPanel({ enabled = true, onNavigate }: { enabled?: boolean; onNavigate?: () => void }) {
+export function AgentPanel({ enabled = true }: { enabled?: boolean }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const [selectedId, setSelected] = useState("");
@@ -97,10 +97,11 @@ export function AgentPanel({ enabled = true, onNavigate }: { enabled?: boolean; 
       <div className="agent-panel__toolbar">
         <p>{t("agent.subtitle")}</p>
         <div className="agent-actions">
-          <Link onClick={onNavigate} to="/settings/api">
+          {/* The page takes the assistant's place in the history, so going back skips the assistant. */}
+          <Link replace to="/settings/api">
             {t("nav.api")}
           </Link>
-          <Link onClick={onNavigate} to="/settings/tools">
+          <Link replace to="/settings/tools">
             {t("nav.tools")}
           </Link>
           <Button

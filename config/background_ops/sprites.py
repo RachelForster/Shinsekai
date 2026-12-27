@@ -44,19 +44,18 @@ def upload_background_sprites(
     Path(bg_dir).mkdir(parents=True, exist_ok=True)
 
     sprites = list(background.sprites or [])
-    num_existing = len(sprites)
-    tags_to_add = ""
+    tags = tag_contents(background.bg_tags, len(sprites))
     copied_paths: list[Path] = []
     try:
-        for i, file in enumerate(sprite_files):
+        for file in sprite_files:
             filename = os.path.basename(file.name)
             dest_path = os.path.join(bg_dir, filename)
             shutil.copyfile(file.name, dest_path)
             copied_paths.append(Path(dest_path))
             sprites.append(Sprite(path=dest_path))
-            tags_to_add += f"场景 {num_existing + i + 1}：\n"
+            tags.append("")
 
-        next_tags = (background.bg_tags or "") + tags_to_add
+        next_tags = numbered_tags("场景", tags)
         updated = background.model_copy(update={"sprites": sprites, "bg_tags": next_tags})
         target.save_background(updated)
     except Exception as exc:

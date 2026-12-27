@@ -47,6 +47,7 @@ describe("P2pConnectionManager", () => {
       apiBase: "http://127.0.0.1:50001",
       token: "proxy-tok",
       pathType: "relay",
+      pcEndpointId: "pc-endpoint-001",
     });
     expect(harness.resetPlatform).toHaveBeenCalledTimes(1);
     mgr.dispose();
@@ -90,6 +91,7 @@ describe("P2pConnectionManager", () => {
       autoConnect: true,
       userDisconnected: false,
     });
+    expect(harness.getActiveEndpoint()?.pcEndpointId).toBe("pc-eid-999");
     mgr.dispose();
   });
 
@@ -408,22 +410,31 @@ describe("P2pConnectionManager", () => {
   it("dials again when asked while a try that was called off is still ending", async () => {
     const harness = makeFakeDeps({ lanHint: "" });
     let endFirstDial: (error: Error) => void = () => undefined;
+    let endSecondDial: (status: P2pMobileConnectionStatus) => void = () => undefined;
+    let hangUp: (status: P2pMobileConnectionStatus) => void = () => undefined;
     harness.connectMobile
       .mockReturnValueOnce(new Promise((_, reject) => (endFirstDial = reject)))
-      .mockResolvedValue(connectedStatus);
+      .mockReturnValueOnce(new Promise((resolve) => (endSecondDial = resolve)));
+    harness.disconnectMobile.mockReturnValueOnce(new Promise((resolve) => (hangUp = resolve)));
     const mgr = new P2pConnectionManager(harness.deps);
 
     const first = mgr.connectNow();
-    await mgr.disconnectManual();
+    const cancelled = mgr.disconnectManual();
     expect(mgr.getSnapshot().state).toBe("idle");
 
     const second = mgr.connectNow();
     expect(mgr.getSnapshot().state).toBe("connecting");
     expect(harness.connectMobile).toHaveBeenCalledTimes(1);
     endFirstDial(new Error("closed"));
-    await Promise.all([first, second]);
+    await first;
+    await vi.waitFor(() => expect(harness.connectMobile).toHaveBeenCalledTimes(2));
 
-    expect(harness.connectMobile).toHaveBeenCalledTimes(2);
+    // The phone hangs up late: that belongs to the first try and must not end the second.
+    hangUp({ ...connectedStatus, localBaseUrl: null, localToken: null, state: "idle" });
+    await cancelled;
+    expect(mgr.getSnapshot().state).toBe("connecting");
+    endSecondDial(connectedStatus);
+    await second;
     expect(mgr.getSnapshot().state).toBe("connected");
     mgr.dispose();
   });

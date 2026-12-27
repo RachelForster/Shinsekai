@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { chatRuntimeStatusQueryKey } from "../../../entities/chat/repository";
 import { NovelTheaterWizardPage } from "../../../features/novel-theater/NovelTheaterWizardPage";
 import { I18nProvider } from "../../../shared/i18n";
 
@@ -38,9 +39,9 @@ vi.mock("../../../entities/background/repository", () => ({
   listBackgrounds: mocks.listBackgrounds,
 }));
 
-vi.mock("../../../entities/chat/repository", () => ({
-  chatQueryKey: ["chat"],
-  conversationsQueryKey: ["chat", "conversations"],
+vi.mock("../../../entities/chat/repository", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getChatRuntimeStatus: async () => ({ state: "idle" }),
   launchChat: mocks.launchChat,
 }));
 
@@ -73,13 +74,14 @@ function renderWizard(props: WizardProps = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(
+  render(
     <QueryClientProvider client={client}>
       <I18nProvider language="en">
         <WizardWithHeader {...props} />
       </I18nProvider>
     </QueryClientProvider>,
   );
+  return client;
 }
 
 const sampleDoc = {
@@ -114,7 +116,7 @@ describe("NovelTheaterWizardPage", () => {
       { id: "xml_v1", label: "XML / HTML Tags", builtin: true },
       { id: "renpy_v1", label: "Ren'Py Script DSL", builtin: true },
     ]);
-    mocks.launchChat.mockResolvedValue({ sessionId: "sess-1" });
+    mocks.launchChat.mockResolvedValue({ chatProcessRunning: true, sessionId: "sess-1" });
     mocks.prepareNovelLaunchPayload.mockResolvedValue({
       behaviorId: "novel_theater",
       novelDocId: "doc-abc",
@@ -199,7 +201,7 @@ describe("NovelTheaterWizardPage", () => {
 
   it("supports one-click skip-casting pure dialogue launch", async () => {
     const onLaunched = vi.fn();
-    renderWizard({ onLaunched });
+    const client = renderWizard({ onLaunched });
 
     expect(await screen.findByText("Mist Harbor")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
@@ -216,6 +218,8 @@ describe("NovelTheaterWizardPage", () => {
     );
     await waitFor(() => expect(mocks.launchChat).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(onLaunched).toHaveBeenCalledTimes(1));
+    // The list of chats reads this to offer the chat that runs.
+    expect(client.getQueryData(chatRuntimeStatusQueryKey)).toMatchObject({ state: "running" });
   });
 
   it("lets step 3 choose outputFormat and forwards it in prepareNovelLaunchPayload", async () => {

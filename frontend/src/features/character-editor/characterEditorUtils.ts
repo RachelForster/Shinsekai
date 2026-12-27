@@ -185,6 +185,16 @@ export function buildCommittedCharacterPayload(
   };
 }
 
+/** The sprites whose voice line differs from the saved one. A line is saved on its own, not with the character. */
+export function unsavedVoiceLines(draft: Character, saved: Character): { index: number; text: string }[] {
+  return saved.sprites.flatMap((sprite, index) => {
+    const typed = draft.sprites[index];
+    const text = typed?.voice_text ?? "";
+    const isTyped = typed?.path === sprite.path && text.trim() !== (sprite.voice_text ?? "").trim();
+    return isTyped ? [{ index, text }] : [];
+  });
+}
+
 export function serializeCharacterNonIdentity(character: Character, pronunciationMap?: Record<string, string>): string {
   const mapSource = pronunciationMap ?? character.pronunciation_map ?? {};
   const sortedMap = Object.keys(mapSource)

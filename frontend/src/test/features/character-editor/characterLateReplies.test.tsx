@@ -238,6 +238,19 @@ describe("replies that arrive after another character was opened", () => {
     expect(repository.saveCharacter).not.toHaveBeenCalled();
   });
 
+  it("opens a character as it is stored when a job for it still runs and nothing was typed", async () => {
+    const rendered = renderCharacterPage();
+    await rendered.open("Mika");
+    const reply = pendingReply<Character>();
+    repository.uploadCharacterSprites.mockImplementationOnce(() => reply.promise);
+    act(() => rendered.page.sprites.uploadSprites(["D:/new/3.png"]));
+    await rendered.open("Rin");
+    await rendered.open("Mika");
+
+    expect(rendered.page.ctx.draft).toEqual(server.row("Mika"));
+    await act(async () => reply.resolve(server.row("Mika")));
+  });
+
   it("keeps a portrait crop that was saved while an earlier request had no reply yet", async () => {
     const rendered = renderCharacterPage();
     await rendered.open("Mika");

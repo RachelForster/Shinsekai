@@ -136,6 +136,7 @@ export function useEffectCatalogMutations({
         }
       }
     },
+    onMutate: () => ({ openCount: openCountRef.current }),
     onError(error) {
       showToast({
         kind: "error",
@@ -143,7 +144,7 @@ export function useEffectCatalogMutations({
         title: t("common.saveFailed"),
       });
     },
-    onSuccess(effect, variables) {
+    onSuccess(effect, variables, startedAt) {
       if (
         deletedEffectKeysRef.current.has(variables.sourceKey) ||
         deletedEffectKeysRef.current.has(`name:${variables.originalName}`)
@@ -157,16 +158,25 @@ export function useEffectCatalogMutations({
         upsertCatalogEffect(current, effect, variables.originalName),
       );
       queryClient.invalidateQueries({ queryKey: effectsQueryKey });
+      // A scheme that was opened again since then shows the former name, although nobody typed it.
+      const isReopened = openCountRef.current !== startedAt.openCount;
+      const adoptRename = (current: Effect): Effect => {
+        const isUntouched =
+          current.name.trim() === variables.effect.name || (isReopened && current.name === variables.originalName);
+        return {
+          ...adoptEffectFiles(current, effect),
+          ...(effect.id ? { id: effect.id } : {}),
+          name: isUntouched ? effect.name : current.name,
+        };
+      };
       if (!isCreatingRef.current && activeEffectKeyRef.current === variables.sourceKey) {
         activeEffectKeyRef.current = nextKey;
         setSyncedEffectKey(nextKey);
         setNameError("");
         setSelectedName(effect.name);
-        setDraft((current) => ({
-          ...adoptEffectFiles(current, effect),
-          ...(effect.id ? { id: effect.id } : {}),
-          name: current.name.trim() === variables.effect.name ? effect.name : current.name,
-        }));
+        setDraft(adoptRename);
+      } else {
+        closedDrafts.amend(effect, adoptRename);
       }
       showToast({ kind: "success", title: t("effect.toast.saved") });
     },
@@ -226,7 +236,7 @@ export function useEffectCatalogMutations({
           deletedEffectKeysRef.current.delete(item.id);
         }
         deletedEffectKeysRef.current.delete(`name:${item.name}`);
-        closedDrafts.take(item);
+        closedDrafts.forget(item);
       }
       queryClient.setQueryData<Effect[]>(effectsQueryKey, (current = []) => [...current, ...imported]);
       queryClient.invalidateQueries({ queryKey: effectsQueryKey });

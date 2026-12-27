@@ -21,8 +21,6 @@ import { useBackgroundCatalogMutations } from "./useBackgroundCatalogMutations";
 import { useBackgroundJobs } from "./useBackgroundJobs";
 import { useBackgroundSectionBusy } from "./useBackgroundSectionBusy";
 
-export type { BackgroundPageContext } from "../backgroundContext";
-
 export function useBackgroundPageController(): BackgroundPageContext {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
@@ -314,7 +312,9 @@ export function useBackgroundPageController(): BackgroundPageContext {
     isBusy: ({ name }, key) =>
       hasRunningWork(key, name) || isGroupChanging(key, name) || deletedBackgroundKeysRef.current.has(key),
     items: data,
-    open: isDraftSynced ? { draft: currentDraft, isBusy: isOpenGroupBusy, key: selectedBackgroundKey } : null,
+    open: isDraftSynced
+      ? { change: setDraft, draft: currentDraft, isBusy: isOpenGroupBusy, key: selectedBackgroundKey }
+      : null,
     save: (background, key) =>
       autoSave.saveClosed({
         currentKey: serializeBackgroundNonIdentity(background),

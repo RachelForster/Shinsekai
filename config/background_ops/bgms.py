@@ -41,20 +41,19 @@ def upload_background_bgms(
     Path(dest_dir).mkdir(parents=True, exist_ok=True)
 
     bgm_list = list(getattr(background, "bgm_list", None) or [])
-    num_existing = len(bgm_list)
-    tags_to_add = ""
+    base_tags = bgm_tags if bgm_tags is not None else background.bgm_tags
+    tags = tag_contents(base_tags, len(bgm_list))
     copied_paths: list[Path] = []
     try:
-        for i, file in enumerate(bgm_files):
+        for file in bgm_files:
             filename = os.path.basename(file.name)
             dest_path = os.path.join(dest_dir, filename)
             shutil.copyfile(file.name, dest_path)
             copied_paths.append(Path(dest_path))
             bgm_list.append(dest_path)
-            tags_to_add += f"音乐 {num_existing + i + 1}：\n"
+            tags.append("")
 
-        base_tags = bgm_tags if bgm_tags is not None else (getattr(background, "bgm_tags", "") or "")
-        next_tags = base_tags + tags_to_add
+        next_tags = numbered_tags("音乐", tags)
         updated = background.model_copy(update={"bgm_list": bgm_list, "bgm_tags": next_tags})
         target.save_background(updated)
     except Exception as exc:

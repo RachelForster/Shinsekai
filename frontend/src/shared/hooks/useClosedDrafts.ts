@@ -10,14 +10,21 @@ interface ClosedDraft<T> {
 }
 
 interface OpenDraft<T> {
+  /** Changes the draft on the page. */
+  change: (change: (draft: T) => T) => void;
   draft: T;
   isBusy: boolean;
   key: string;
 }
 
 export interface ClosedDrafts<T> {
-  /** Changes the text of a closed item along with what a job has written into it. */
+  /**
+   * Changes the draft of an item along with what a job has written into it, for a page that does not have the item open
+   * any more: it is closed, or the page was left and opened again before the job ended.
+   */
   amend: (item: T, change: (draft: T) => T) => void;
+  /** Drops the text that was typed in an item, because another one has come in its place. */
+  forget: (item: T) => void;
   /** The item with the text that was typed in it last. */
   latest: (item: T) => T;
   /**
@@ -25,7 +32,10 @@ export interface ClosedDrafts<T> {
    * now. What another reply has changed in the row meanwhile stays.
    */
   rowAfterSave: (saved: T, before: T | undefined, listed: T | undefined) => T;
-  /** The item with the text that was typed in it last, for the page that looks after it from now on. */
+  /**
+   * The item with the text that was typed in it last, for the page that looks after it from now on. The text is dropped
+   * only once the page shows it, because React may run the effect that takes it twice.
+   */
   take: (item: T) => T;
   /** Runs a save of an item. Text that is the same as in the list does not count as saved before it has ended. */
   trackSave: <R>(key: string, save: () => Promise<R>) => Promise<R>;
@@ -36,6 +46,8 @@ interface ClosedDraftStore<T> extends ClosedDrafts<T> {
   drafts: Map<string, ClosedDraft<T>>;
   hasSameText: (left: T, right: T) => boolean;
   keyOf: (item: T) => string;
+  /** The item on the page that is shown now. */
+  openRef: { current: OpenDraft<T> | null };
   savingKeys: string[];
   /** Waits for the saves that are running. */
   whenSaved: () => Promise<void>;
@@ -56,6 +68,7 @@ function createClosedDraftStore<T extends object>(
   textOf: (item: T) => Partial<T>,
 ): ClosedDraftStore<T> {
   const drafts = new Map<string, ClosedDraft<T>>();
+  const openRef: ClosedDraftStore<T>["openRef"] = { current: null };
   const savingKeys: string[] = [];
   const saves = new Set<Promise<unknown>>();
   const latest = (item: T) => {
@@ -66,16 +79,21 @@ function createClosedDraftStore<T extends object>(
   onPlatformModeChange(() => drafts.clear());
   return {
     amend(item, change) {
-      const closed = drafts.get(keyOf(item));
+      const key = keyOf(item);
+      const closed = drafts.get(key);
       if (closed) {
         closed.draft = change(closed.draft);
+      } else if (openRef.current?.key === key) {
+        openRef.current.change(change);
       }
     },
     close: ({ draft, isBusy, key }) => void drafts.set(key, { draft, isWaiting: isBusy }),
     drafts,
+    forget: (item) => void drafts.delete(keyOf(item)),
     hasSameText: (left, right) => JSON.stringify(textOf(left)) === JSON.stringify(textOf(right)),
     keyOf,
     latest,
+    openRef,
     rowAfterSave(saved, before, listed) {
       if (!before || !listed || listed === before) {
         return saved;
@@ -92,9 +110,11 @@ function createClosedDraftStore<T extends object>(
     },
     savingKeys,
     take(item) {
-      const taken = latest(item);
-      drafts.delete(keyOf(item));
-      return taken;
+      const closed = drafts.get(keyOf(item));
+      if (closed) {
+        closed.isWaiting = false;
+      }
+      return latest(item);
     },
     async trackSave(key, save) {
       savingKeys.push(key);
@@ -161,8 +181,7 @@ export function useClosedDraftSaving<T extends object>(
   { getItems, isBusy, items, open, save }: ClosedDraftSavingOptions<T>,
 ) {
   const queryClient = useQueryClient();
-  const { close, drafts, hasSameText, keyOf, latest, savingKeys, whenSaved } = closedDrafts;
-  const openRef = useRef<OpenDraft<T> | null>(null);
+  const { close, drafts, hasSameText, keyOf, latest, openRef, savingKeys, whenSaved } = closedDrafts;
   const openKey = open?.key;
 
   // Runs before the effect below puts the next item into the ref.
@@ -170,9 +189,10 @@ export function useClosedDraftSaving<T extends object>(
     () => () => {
       if (openRef.current && openRef.current.key === openKey) {
         close(openRef.current);
+        openRef.current = null;
       }
     },
-    [close, openKey],
+    [close, openKey, openRef],
   );
 
   // The page itself is gone after this: text that still waits is saved once the work it waits for has ended.

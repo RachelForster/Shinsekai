@@ -141,7 +141,8 @@ export interface CharacterPageContext {
   selectedCharacterKey: string;
   selectedName: string;
   selectExistingCharacter: (name: string) => void;
-  beginSectionBusy: (sectionId: string) => SectionBusyLease;
+  /** Counts a job of a section on the open character, or on the one with `characterKey`, which may just have closed. */
+  beginSectionBusy: (sectionId: string, characterKey?: string) => SectionBusyLease;
   setNameError: Dispatch<SetStateAction<string>>;
   setPronunciationText: Dispatch<SetStateAction<string>>;
   setSectionBusy: (sectionId: string, busy: boolean) => void;

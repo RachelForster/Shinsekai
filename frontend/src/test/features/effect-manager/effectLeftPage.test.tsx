@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { act, cleanup, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -48,6 +49,80 @@ it("saves a prompt that was typed during an upload once that has ended, although
   expect(repository.saveEffect).not.toHaveBeenCalled();
   await act(async () => upload.answer());
   await waitFor(() => expect(effectRows(server.find("Rain"), "image")).toEqual(["typed", "puddle", ""]));
+});
+
+it("shows a new sound when the page is opened again before its upload ends, next to a prompt that was typed meanwhile", async () => {
+  const upload = server.hold.uploadAudio();
+  const { client, leave, result } = await openEffects("Rain");
+  act(() => result.current.audio.uploadAudio(["D:/new"]));
+  await settle();
+  leave();
+  const again = await openEffects("Rain", client);
+  act(() => again.result.current.audio.updateAudioRowTag(1, "typed"));
+  await act(async () => upload.answer());
+  await waitFor(() => expect(again.result.current.audio.audioRowTags).toEqual(["drops", "typed", "gutter", ""]));
+  await waitForAutosave();
+  expect(again.result.current.page.draft.audio_list).toEqual(server.find("Rain").audio_list);
+  expect(effectRows(server.find("Rain"), "audio")).toEqual(["drops", "typed", "gutter", ""]);
+});
+
+it("shows a prompt that is still being saved when the page is opened again, also when React runs effects twice", async () => {
+  const save = server.hold.save();
+  const { client, leave, result } = await openEffects("Rain");
+  act(() => result.current.images.updateImageRowTag(0, "typed"));
+  leave();
+  const again = await openEffects("Rain", client, StrictMode);
+  expect(effectRows(again.result.current.page.draft, "image")).toEqual(["typed", "puddle"]);
+  await act(async () => save.answer());
+  await waitForAutosave();
+  expect(effectRows(again.result.current.page.draft, "image")).toEqual(["typed", "puddle"]);
+  expect(effectRows(server.find("Rain"), "image")).toEqual(["typed", "puddle"]);
+});
+
+it("shows the new name when another scheme was opened in between, before the rename is saved", async () => {
+  const rename = server.hold.save();
+  const { open, result } = await openEffects("Rain");
+  act(() => result.current.page.updateField("name", "Storm"));
+  act(() => result.current.page.confirmIdentityName());
+  await open("Snow");
+  await open("Rain");
+  await act(async () => rename.answer());
+  await waitFor(() => expect(result.current.page.currentEffectName).toBe("Storm"));
+  expect(result.current.page.draft.name).toBe("Storm");
+  expect(result.current.page.nameDirty).toBe(false);
+});
+
+describe("the page is opened again before a rename is saved", () => {
+  async function renameAndReturn() {
+    const rename = server.hold.save();
+    const { client, leave, result } = await openEffects("Rain");
+    act(() => result.current.page.updateField("name", "Storm"));
+    act(() => result.current.page.confirmIdentityName());
+    await settle();
+    leave();
+    const { result: again } = await openEffects("Rain", client);
+    return { again, answer: () => act(async () => rename.answer()) };
+  }
+
+  it("shows the new name and the files from its folder, next to a prompt that was typed meanwhile", async () => {
+    const { again, answer } = await renameAndReturn();
+    act(() => again.current.images.updateImageRowTag(0, "typed"));
+    await answer();
+    await waitFor(() => expect(again.current.page.currentEffectName).toBe("Storm"));
+    expect(again.current.page.draft.name).toBe("Storm");
+    expect(again.current.page.nameDirty).toBe(false);
+    expect(again.current.page.draft.image_list).toEqual(server.find("Storm").image_list);
+    expect(effectRows(again.current.page.draft, "image")).toEqual(["typed", "puddle"]);
+  });
+
+  it("keeps another name that was typed meanwhile", async () => {
+    const { again, answer } = await renameAndReturn();
+    act(() => again.current.page.updateField("name", "Fog"));
+    await answer();
+    await waitFor(() => expect(again.current.page.currentEffectName).toBe("Storm"));
+    expect(again.current.page.draft.name).toBe("Fog");
+    expect(again.current.page.nameDirty).toBe(true);
+  });
 });
 
 describe("work on the files of a scheme", () => {

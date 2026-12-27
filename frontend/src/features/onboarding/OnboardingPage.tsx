@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Globe, MessageCircle, PlugZap, UserRound } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -12,6 +12,7 @@ import { UI_LANGUAGE_OPTIONS } from "../../shared/constants";
 import { formatCharacterDisplayName, useI18n } from "../../shared/i18n";
 import { useDismissOnBack } from "../../shared/hooks/useDismissOnBack";
 import { useIsPhoneViewport } from "../../shared/hooks/useIsPhoneViewport";
+import { getPlatformDevice, onPlatformModeChange } from "../../shared/platform/platform";
 import {
   AlertDialog,
   Button,
@@ -39,6 +40,7 @@ import { CharacterSetupPanel } from "./steps/CharacterSetupPanel";
 import { CompletionSetupPanel } from "./steps/CompletionSetupPanel";
 import { FirstChatPanel } from "./steps/FirstChatPanel";
 import { PluginSetupPanel } from "./steps/PluginSetupPanel";
+import { createLlmDraftStore, type LlmDraftStore } from "./useLlmConnectionDraft";
 import { isOnboardingStepId, useOnboardingSteps, type StepLocationState } from "./useOnboardingSteps";
 import "./OnboardingPage.css";
 import "./OnboardingMobile.css";
@@ -65,6 +67,11 @@ export function OnboardingPage() {
   const [confirmBody, setConfirmBody] = useState("");
   const confirmResolver = useRef<((ok: boolean) => void) | null>(null);
   const flushLlmSaveRef = useRef<(() => Promise<boolean>) | null>(null);
+  /** Every device has a connection of its own, and so a draft of its own. It is there again when a lost link is back. */
+  const device = useSyncExternalStore(onPlatformModeChange, getPlatformDevice);
+  const [llmDraftStores] = useState(() => new Map<string, LlmDraftStore>());
+  const llmDraftStore = llmDraftStores.get(device) ?? createLlmDraftStore(device);
+  llmDraftStores.set(device, llmDraftStore);
 
   const configQuery = useQuery({ queryFn: getAppConfig, queryKey: configQueryKey });
   const pluginsQuery = useQuery({ queryFn: listPlugins, queryKey: pluginsQueryKey });
@@ -220,7 +227,15 @@ export function OnboardingPage() {
   const pluginStep = <PluginSetupPanel firstChat={{ picked, sentence }} onBusyChange={setPluginsBusy} />;
   const backgroundStep = <BackgroundSetupPanel />;
   const apiStep: GuidedFlowStep = {
-    content: <ApiSetupPanel flushSaveRef={flushLlmSaveRef} onBusyChange={setApiBusy} onDirtyChange={setApiDirty} />,
+    content: (
+      <ApiSetupPanel
+        draftStore={llmDraftStore}
+        flushSaveRef={flushLlmSaveRef}
+        key={device}
+        onBusyChange={setApiBusy}
+        onDirtyChange={setApiDirty}
+      />
+    ),
     id: "api",
     status: llmReady && !apiDirty ? "complete" : "pending",
     title: t("onboarding.quick.api.step"),

@@ -19,11 +19,12 @@ import type {
   VoiceReferenceSmartPickResult,
   VoiceReferenceUpdateItem,
 } from "../../../shared/platform/types";
-import { useToast, withSectionBusy } from "../../../shared/ui";
+import { useToast, withSectionBusy, type SectionBusyLease } from "../../../shared/ui";
 import { requestCharacterRow } from "../characterCatalogCache";
 import type { CharacterPageContext } from "../characterContext";
 import { characterNameKey } from "../characterSelection";
-import type { VoiceRefRowDraft } from "./voiceReferenceValidation";
+import { characterWorkOf } from "../characterWork";
+import { unsavedVoiceRows, type VoiceRefRowDraft } from "./voiceReferenceValidation";
 
 export interface ScopedVoiceMutationTarget {
   sourceKey: string;
@@ -40,6 +41,7 @@ export interface UploadVoiceRefsVars extends ScopedVoiceMutationTarget {
 export interface UpdateVoiceRefsVars extends ScopedVoiceMutationTarget {
   characterName: string;
   items: VoiceReferenceUpdateItem[];
+  lease: SectionBusyLease;
 }
 
 export interface DeleteVoiceRefsVars extends ScopedVoiceMutationTarget {
@@ -153,25 +155,33 @@ export function useCharacterVoiceReferenceMutations(
     }),
   );
 
-  const updateMutation = useMutation(
-    withSectionBusy(ctx.beginSectionBusy, "character-voice-references", {
-      mutationFn: ({ characterName, items }: UpdateVoiceRefsVars) =>
-        changeRow(characterName, () => updateCharacterVoiceReferences({ name: characterName, items })),
-      onError: notifyError,
-      onSuccess(saved, variables) {
-        if (ctx.isSelectionActive(variables.sourceKey, variables.wasCreating)) {
-          const updatedIds = new Set(variables.items.map((item) => item.id));
-          setDraftEdits((current) => {
-            const next = { ...current };
-            for (const id of updatedIds) delete next[id];
-            return next;
-          });
-        }
-        syncVoiceReferences(saved, variables.sourceKey, variables.wasCreating);
-        showToast({ kind: "success", title: t("character.voiceRefs.toastSaved") });
-      },
-    }),
-  );
+  const updateMutation = useMutation({
+    // One after the other: rows can be left again while a save from before that is still running.
+    scope: { id: "character-voice-reference-rows" },
+    mutationFn: async ({ characterName, items, lease }: UpdateVoiceRefsVars) => {
+      await lease.settled;
+      return changeRow(characterName, () => updateCharacterVoiceReferences({ name: characterName, items }));
+    },
+    onError: notifyError,
+    onSettled: (_saved, _error, { lease }) => lease.release(),
+    onSuccess(saved, variables) {
+      const { voiceRows } = characterWorkOf(queryClient);
+      const leftRows = voiceRows.get(variables.sourceKey);
+      if (leftRows) {
+        voiceRows.set(variables.sourceKey, unsavedVoiceRows(saved.voice_references ?? [], leftRows));
+      }
+      if (ctx.isSelectionActive(variables.sourceKey, variables.wasCreating)) {
+        const updatedIds = new Set(variables.items.map((item) => item.id));
+        setDraftEdits((current) => {
+          const next = { ...current };
+          for (const id of updatedIds) delete next[id];
+          return next;
+        });
+      }
+      syncVoiceReferences(saved, variables.sourceKey, variables.wasCreating);
+      showToast({ kind: "success", title: t("character.voiceRefs.toastSaved") });
+    },
+  });
 
   const deleteMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "character-voice-references", {

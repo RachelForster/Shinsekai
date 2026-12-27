@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { NavLink, Outlet, useLocation, useMatch, useSearchParams } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useMatch, useNavigate, useSearchParams } from "react-router-dom";
 
 import { FeatureHighlightsPrompt } from "../../features/release-highlights/FeatureHighlightsPrompt";
 import { CHAT_SETUP_STEP_PARAM } from "../../features/chat-workspace/useChatSetupSteps";
@@ -37,6 +37,11 @@ interface MobileSubnavSchema {
   }>;
 }
 
+interface AssistantLocationState {
+  /** The assistant is a step of its own in the history: going back closes it and stays on the page below. */
+  assistantOpen?: boolean;
+}
+
 /** The three kinds of asset behind the phone's Assets tab. */
 const ASSETS_SUBNAV: MobileSubnavSchema = {
   ariaLabelKey: "nav.subnav.assetsAria",
@@ -62,6 +67,7 @@ function DrawerFallback() {
 export function AppShell() {
   const { t } = useI18n();
   const location = useLocation();
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const isPluginStandaloneRoute = Boolean(useMatch("/settings/plugins/:pluginId/:pageId"));
   const isSettingsHub = Boolean(useMatch("/settings/more"));
@@ -74,7 +80,8 @@ export function AppShell() {
   const [standalone, setStandalone] = useState(() => isDesktopOnlyFeaturesHidden());
   /** Without a host nobody is there to answer in the small window. */
   const [hasHost, setHasHost] = useState(() => !isStandaloneRuntimeActive());
-  const [assistantOpen, setAssistantOpen] = useState(false);
+  const assistantOpen = Boolean((location.state as AssistantLocationState | null)?.assistantOpen);
+  /** Once opened it stays, out of sight, with its drafts. */
   const [assistantMounted, setAssistantMounted] = useState(false);
   const [startupUpdateState, setStartupUpdateState] = useState<StartupUpdatePromptState>({
     checkComplete: false,
@@ -108,10 +115,27 @@ export function AppShell() {
   );
   useSectionParamScroll(outletRef, params.get(PAGE_SECTION_PARAM), `${location.pathname}${location.search}`);
 
+  /** Set until the step to or from the assistant is on the screen: a double tap takes one step, not two. */
+  const assistantStepRef = useRef(false);
+  useEffect(() => {
+    assistantStepRef.current = false;
+    if (assistantOpen) {
+      setAssistantMounted(true);
+    }
+  }, [assistantOpen, location]);
+  const { pathname, search } = location;
   const openAssistant = useCallback(() => {
-    setAssistantMounted(true);
-    setAssistantOpen(true);
-  }, []);
+    if (!assistantStepRef.current) {
+      assistantStepRef.current = true;
+      navigate({ pathname, search }, { state: { assistantOpen: true } satisfies AssistantLocationState });
+    }
+  }, [navigate, pathname, search]);
+  const closeAssistant = useCallback(() => {
+    if (!assistantStepRef.current) {
+      assistantStepRef.current = true;
+      navigate(-1);
+    }
+  }, [navigate]);
   const outletContext = useMemo<AppShellOutletContext>(() => ({ openAssistant }), [openAssistant]);
 
   return (
@@ -147,7 +171,7 @@ export function AppShell() {
       <MobileBottomNav />
       {assistantMounted ? (
         <Suspense fallback={<DrawerFallback />}>
-          <AgentDrawer onClose={() => setAssistantOpen(false)} open={assistantOpen} />
+          <AgentDrawer onClose={closeAssistant} open={assistantOpen} />
         </Suspense>
       ) : null}
       <StartupUpdatePrompt onStateChange={setStartupUpdateState} />

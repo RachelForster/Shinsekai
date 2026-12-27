@@ -306,13 +306,9 @@ export function useTemplateLaunchController({
     ) {
       state.deferredLaunchRef.current = resetHistory;
       const nextBase = state.scenarioForSelectedCharacters();
+      if (nextBase !== state.baseScenario) state.updateDraft({ baseScenario: nextBase });
       generation.generateMutation.mutate({
         input: generation.generationInput(nextBase),
-        meta: {
-          appliedPresets: state.appliedPresetsSnapshot,
-          baseScenario: nextBase,
-          selectedPresetIds: state.effectiveSelectedPresetIds,
-        },
         silent: true,
       });
       return;

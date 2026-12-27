@@ -119,6 +119,32 @@ describe("the character page after it was left and opened again", () => {
     expect(page.ctx.draft.character_setting).toBe("About Mika.");
   });
 
+  it.each([
+    { dirty: "nameDirty", field: "name", renamed: "Miko" },
+    { dirty: "spritePrefixDirty", field: "sprite_prefix", renamed: "miko" },
+  ] as const)(
+    "shows the new $field once that is saved, and keeps what was typed meanwhile",
+    async ({ dirty, field, renamed }) => {
+      const former = await renderCharacterPage();
+      const save = slowSave();
+      act(() => former.ctx.updateField(field, renamed));
+      act(() => former.ctx.confirmIdentityField(field));
+      if (field === "name") {
+        // The setting has the former name in it.
+        act(() => former.ctx.confirmRenameKeepText());
+      }
+      await waitFor(() => expect(repository.saveCharacter).toHaveBeenCalledOnce());
+      const page = await former.openAgain();
+      page.type("Typed after coming back.");
+      await save.finish();
+      await waitFor(() => expect(page.ctx.selected?.[field]).toBe(renamed));
+      expect(page.ctx.draft[field]).toBe(renamed);
+      expect(page.ctx[dirty]).toBe(false);
+      await waitForAutosave();
+      expect(server.list()[0]).toMatchObject({ character_setting: "Typed after coming back.", [field]: renamed });
+    },
+  );
+
   it("does not bring text for the characters of one computer to those of another", async () => {
     const former = await renderCharacterPage();
     repository.saveCharacter.mockRejectedValueOnce(new Error("offline"));

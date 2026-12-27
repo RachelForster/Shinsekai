@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { expect } from "vitest";
@@ -30,14 +30,19 @@ export const trackTags = (group: Background) => tagContents(group.bgm_tags, grou
 const createClient = () =>
   new QueryClient({ defaultOptions: { mutations: { retry: false }, queries: { retry: false } } });
 
-/** Everything the page and its sections can do, without the screen: phone and desktop use the same controllers. */
-export async function openBackgrounds(first?: string, client = createClient()) {
+/**
+ * Everything the page and its sections can do, without the screen: phone and desktop use the same controllers.
+ * `Mode` can be `StrictMode`, as on the development server.
+ */
+export async function openBackgrounds(first?: string, client = createClient(), Mode = Fragment) {
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>
-      <ToastProvider>
-        <I18nProvider language="en">{children}</I18nProvider>
-      </ToastProvider>
-    </QueryClientProvider>
+    <Mode>
+      <QueryClientProvider client={client}>
+        <ToastProvider>
+          <I18nProvider language="en">{children}</I18nProvider>
+        </ToastProvider>
+      </QueryClientProvider>
+    </Mode>
   );
   const { result, unmount } = renderHook(
     () => {

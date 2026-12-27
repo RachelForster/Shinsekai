@@ -239,7 +239,8 @@ export class P2pConnectionManager {
     if (await this.dropLink()) {
       this.deps.resetPlatform();
     }
-    return this.emitSnapshot(IDLE_RESET_SNAPSHOT_PATCH);
+    // The screen was told before the native side hung up; by now the next try may be under way.
+    return this.getSnapshot();
   }
 
   async unbind(): Promise<P2pConnectionSnapshot> {
@@ -336,11 +337,8 @@ export class P2pConnectionManager {
     const tok = status.localToken ?? "";
     const prev = this.deps.getActiveEndpoint();
     if (base && tok) {
-      this.deps.setActiveEndpoint({
-        apiBase: base,
-        token: tok,
-        pathType: status.pathType,
-      });
+      const { pathType, pcEndpointId } = status;
+      this.deps.setActiveEndpoint({ apiBase: base, token: tok, pathType, pcEndpointId });
       if (!prev || prev.apiBase !== base || prev.token !== tok) {
         this.deps.resetPlatform();
       }

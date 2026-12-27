@@ -30,6 +30,7 @@ interface UseBackgroundAutoSaveControllerOptions {
         background: Background;
         field: "name" | "sprite_prefix";
         originalName: string;
+        originalPrefix: string;
         sourceKey: string;
       },
       options?: { onSettled?: () => void },
@@ -233,6 +234,7 @@ export function useBackgroundAutoSaveController({
           },
           field,
           originalName: latestSelected.name,
+          originalPrefix: latestSelected.sprite_prefix,
           sourceKey: selectedBackgroundKey,
         },
         {

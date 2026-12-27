@@ -9,6 +9,17 @@
   padding: 12px 0 132px;
 }
 
+.chat-setup__part {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.chat-setup__part:empty {
+  display: none;
+}
+
 .chat-setup__title {
   margin: 0 4px;
   color: var(--color-text-primary);

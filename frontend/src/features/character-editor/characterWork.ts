@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import type { Character } from "../../entities/config/types";
 import { onPlatformModeChange } from "../../shared/platform/platform";
+import type { VoiceRefRowDraft } from "./controllers/voiceReferenceValidation";
 
 /** What has been typed in a character and is not known to be saved. */
 export interface UnsavedCharacterEdits {
@@ -45,12 +46,15 @@ export interface CharacterWork {
   startSave: CharacterSaveListener["onStarted"];
   subscribeJobs: (listener: () => void) => () => void;
   subscribeSaves: (listener: CharacterSaveListener) => () => void;
+  /** Voice reference rows that were left before the server had them, by character key and by the id of the row. */
+  voiceRows: Map<string, Record<string, VoiceRefRowDraft>>;
 }
 
 function createCharacterWork(): CharacterWork {
   const edits = new Map<string, UnsavedCharacterEdits>();
   const jobListeners = new Set<() => void>();
   const saveListeners = new Set<CharacterSaveListener>();
+  const voiceRows: CharacterWork["voiceRows"] = new Map();
   let jobs: readonly CharacterJob[] = [];
   const setJobs = (next: readonly CharacterJob[]) => {
     jobs = next;
@@ -60,6 +64,7 @@ function createCharacterWork(): CharacterWork {
   // The other computer has characters of its own, partly under the same ids.
   onPlatformModeChange(() => {
     edits.clear();
+    voiceRows.clear();
     setJobs([]);
   });
 
@@ -92,6 +97,7 @@ function createCharacterWork(): CharacterWork {
       saveListeners.add(listener);
       return () => void saveListeners.delete(listener);
     },
+    voiceRows,
   };
 }
 

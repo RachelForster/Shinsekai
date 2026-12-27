@@ -24,6 +24,7 @@ import type {
   NovelNameMode,
 } from "../../shared/platform/types";
 import type { ChatInitializationService } from "../chat-startup/useChatInitialization";
+import { useChatLaunchGuard } from "../chat-startup/useChatLaunchGuard";
 import { useMobileAccessPreference } from "../mobile-access/useMobileAccessPreference";
 import { candidatesToCastRows, rowsToCastBindings, type CastMappingRow } from "../novel-theater/CastMappingTable";
 import { hasDuplicateCastTargets } from "../novel-theater/NovelNameModeField";
@@ -47,6 +48,7 @@ export function useNovelChatDraft({
 }: NovelChatDraftOptions) {
   const { language, t } = useI18n();
   const queryClient = useQueryClient();
+  const { updateRuntimeStatusFromSnapshot } = useChatLaunchGuard();
   const [mobileAccessEnabled] = useMobileAccessPreference();
   const [selectedDocId, setSelectedDocId] = useState("");
   const [castRows, setCastRows] = useState<CastMappingRow[]>([]);
@@ -141,6 +143,7 @@ export function useNovelChatDraft({
         ? await initializationService.runChatInitialization((options) => launchChat(finalPayload, options))
         : await launchChat(finalPayload);
       queryClient.setQueryData(chatQueryKey, snapshot);
+      await updateRuntimeStatusFromSnapshot(snapshot);
       void queryClient.invalidateQueries({ queryKey: conversationsQueryKey });
       if (onLaunched) await onLaunched(snapshot);
       else onLaunchStarted?.();

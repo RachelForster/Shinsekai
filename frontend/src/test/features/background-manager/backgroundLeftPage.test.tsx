@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { act, cleanup, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -101,6 +102,35 @@ describe("the page is left while an upload runs", () => {
     expect(trackTags(server.find("Rain"))).toEqual(["typed", "low"]);
   });
 
+  it("shows the new picture when the page is opened again before that, next to a tag that was typed meanwhile", async () => {
+    const upload = server.hold.upload();
+    const { client, leave, result } = await openBackgrounds("Rain");
+    act(() => result.current.images.uploadImages(["D:/new.png"]));
+    await settle();
+    leave();
+    const again = await openBackgrounds("Rain", client);
+    act(() => again.result.current.images.updateImageRowTag(1, "typed"));
+    await act(async () => upload.answer());
+    await waitFor(() => expect(again.result.current.images.imageRowTags).toEqual(["street", "typed", ""]));
+    await waitForAutosave();
+    expect(again.result.current.page.currentDraft.sprites).toEqual(server.find("Rain").sprites);
+    expect(imageTags(server.find("Rain"))).toEqual(["street", "typed", ""]);
+  });
+
+  it("leaves another group alone that is open in the page that was opened again", async () => {
+    const upload = server.hold.upload();
+    const { client, leave, result } = await openBackgrounds("Rain");
+    act(() => result.current.images.uploadImages(["D:/new.png"]));
+    await settle();
+    leave();
+    const again = await openBackgrounds("Snow", client);
+    await act(async () => upload.answer());
+    await waitFor(() => expect(again.result.current.page.data[0].sprites).toHaveLength(3));
+    expect(again.result.current.page.currentDraft.sprites).toHaveLength(1);
+    await again.open("Rain");
+    expect(again.result.current.page.currentDraft.sprites).toHaveLength(3);
+  });
+
   it("saves the typed tag of a group that was renamed at the same time under its new name", async () => {
     const rename = server.hold.save();
     const { leave, result } = await openBackgrounds("Rain");
@@ -112,6 +142,56 @@ describe("the page is left while an upload runs", () => {
     await act(async () => rename.answer());
     await waitFor(() => expect(trackTags(server.find("Storm"))).toEqual(["typed", "low"]));
     expect(server.names()).toEqual(["Storm", "Snow"]);
+  });
+
+  it.each([
+    { dirty: "nameDirty", field: "name", renamed: "Storm" },
+    { dirty: "spritePrefixDirty", field: "sprite_prefix", renamed: "storm" },
+  ] as const)(
+    "shows the new $field when the page is opened again before it is saved, next to a typed tag",
+    async ({ dirty, field, renamed }) => {
+      const rename = server.hold.save();
+      const { client, leave, result } = await openBackgrounds("Rain");
+      act(() => result.current.page.updateField(field, renamed));
+      act(() => result.current.page.confirmIdentityField(field));
+      await settle();
+      leave();
+      const again = await openBackgrounds("Rain", client);
+      act(() => again.result.current.bgm.updateBgmRowTag(0, "typed"));
+      await act(async () => rename.answer());
+      await waitFor(() => expect(again.result.current.page.data[0][field]).toBe(renamed));
+      expect(again.result.current.page.currentDraft[field]).toBe(renamed);
+      expect(again.result.current.page[dirty]).toBe(false);
+      expect(again.result.current.bgm.bgmRowTags).toEqual(["typed", "low"]);
+    },
+  );
+
+  it("keeps another name that is typed when the page is opened again before a rename is saved", async () => {
+    const rename = server.hold.save();
+    const { client, leave, result } = await openBackgrounds("Rain");
+    act(() => result.current.page.updateField("name", "Storm"));
+    act(() => result.current.page.confirmIdentityField("name"));
+    await settle();
+    leave();
+    const again = await openBackgrounds("Rain", client);
+    act(() => again.result.current.page.updateField("name", "Fog"));
+    await act(async () => rename.answer());
+    await waitFor(() => expect(again.result.current.page.currentBackgroundName).toBe("Storm"));
+    expect(again.result.current.page.currentDraft.name).toBe("Fog");
+    expect(again.result.current.page.nameDirty).toBe(true);
+  });
+
+  it("shows a tag that is still being saved when the page is opened again, also when React runs effects twice", async () => {
+    const save = server.hold.save();
+    const { client, leave, result } = await openBackgrounds("Rain");
+    act(() => result.current.bgm.updateBgmRowTag(0, "typed"));
+    leave();
+    const again = await openBackgrounds("Rain", client, StrictMode);
+    expect(again.result.current.bgm.bgmRowTags).toEqual(["typed", "low"]);
+    await act(async () => save.answer());
+    await waitForAutosave();
+    expect(again.result.current.bgm.bgmRowTags).toEqual(["typed", "low"]);
+    expect(trackTags(server.find("Rain"))).toEqual(["typed", "low"]);
   });
 
   it("does not keep a tag that is saved: another device may have changed it since", async () => {
@@ -169,6 +249,19 @@ describe("work on the files of a group", () => {
     await waitForAutosave();
     expect(trackTags(server.find("Rain"))).toEqual(["typed", "b", "d"]);
   });
+});
+
+it("shows the new name when another group was opened in between, before the rename is saved", async () => {
+  const rename = server.hold.save();
+  const { open, result } = await openBackgrounds("Rain");
+  act(() => result.current.page.updateField("name", "Storm"));
+  act(() => result.current.page.confirmIdentityField("name"));
+  await open("Snow");
+  await open("Rain");
+  await act(async () => rename.answer());
+  await waitFor(() => expect(result.current.page.currentBackgroundName).toBe("Storm"));
+  expect(result.current.page.currentDraft.name).toBe("Storm");
+  expect(result.current.page.nameDirty).toBe(false);
 });
 
 it("keeps the new name when batch tags are confirmed while a rename runs", async () => {

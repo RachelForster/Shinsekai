@@ -171,6 +171,21 @@ describe("the phone's normal chat setup", () => {
     expect(onNext).toHaveBeenCalledTimes(1);
   });
 
+  it("takes no choice until the last options are back, but lets the user go back", async () => {
+    let answer: (session: null) => void = () => undefined;
+    mocks.getTemplateSession.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    renderStep(2);
+    const add = await screen.findByRole("button", { name: "Add character" });
+    expect(add.closest("[inert]")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Back" }).closest("[inert]")).toBeNull();
+    // It would complain about a cast that is only not there yet.
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+
+    await act(async () => answer(null));
+    await waitFor(() => expect(add.closest("[inert]")).toBeNull());
+    expect(screen.getByRole("button", { name: "Next" })).toBeEnabled();
+  });
+
   it("does not start with only the player's own character when the last step is opened directly", async () => {
     mocks.getTemplateSession.mockResolvedValue(
       lastSetup({ playerCharacter: "Nanami", selectedCharacters: ["Nanami"] }),

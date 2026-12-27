@@ -65,8 +65,13 @@ export function useCharacterBusyLeases(
   );
 
   const beginSectionBusy = useCallback(
-    (sectionId: string): SectionBusyLease => {
-      const key = openKeyRef.current;
+    (sectionId: string, key = openKeyRef.current): SectionBusyLease => {
+      // A save from before the page was opened again holds what the character was like before this job, too.
+      const whenSaved = () => whenEnded((job) => job.key === key && job.kind === "save");
+      if (key !== openKeyRef.current) {
+        // That character has just been closed. As the work of a former page, the job holds back that one only.
+        return { release: work.beginJob({ key, kind: "job", page: {} }), settled: Promise.resolve().then(whenSaved) };
+      }
       const lease = beginRegistryBusy(sectionId);
       const endJob = beginCharacterJob(key, sectionId === MODEL_SECTION_ID ? "model" : "job");
       let released = false;
@@ -84,11 +89,10 @@ export function useCharacterBusyLeases(
           lease.release();
           endJob();
         },
-        // A save from before the page was opened again holds what the character was like before this job, too.
-        settled: lease.settled.then(() => whenEnded((job) => job.key === key && job.kind === "save")),
+        settled: lease.settled.then(whenSaved),
       };
     },
-    [beginCharacterJob, beginRegistryBusy, whenEnded],
+    [beginCharacterJob, beginRegistryBusy, whenEnded, work],
   );
 
   const busyElsewhere = leaseKeys.filter((key) => key !== openKey && key !== openNameKey).length;

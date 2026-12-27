@@ -133,6 +133,14 @@ export function useSystemSettingsController() {
     applyThemeColor(draft?.theme_color);
   }, [draft?.theme_color]);
 
+  // The colour being tried out shows at once, but leaves with the page unless it was saved.
+  useEffect(
+    () => () => {
+      if (lastSyncedServerConfigRef.current) applyThemeColor(lastSyncedServerConfigRef.current.theme_color);
+    },
+    [],
+  );
+
   useEffect(() => {
     if (!draft || themeOptions.length === 0 || draft.chat_ui_theme_id === selectedThemeId) {
       return;

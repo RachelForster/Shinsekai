@@ -116,6 +116,7 @@ function buildMockCtx(overrides: Partial<TemplateEditorContext> = {}): TemplateE
     selectedEffectNames: new Set(),
     sessionBehaviors: [],
     sessionDraftActive: false,
+    optionsRestored: true,
     sessionRestored: true,
     setAutoOutfitSwitch: vi.fn(),
     setBehaviorConfig: vi.fn(),

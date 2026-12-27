@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useOptionalI18n } from "../../shared/i18n";
 import { testRemotePcBridge } from "../../shared/platform/standalone";
 import { Button, TextInput } from "../../shared/ui";
+import { lanErrorText } from "./pcConnectionView";
 import type { PcConnection } from "./usePcConnection";
 
 /** Connects to a computer by its address on the same network. */
@@ -19,7 +20,7 @@ export function LanAddressForm({ connection }: { connection: PcConnection }) {
     try {
       setResult({ message: (await testRemotePcBridge({ bridgeUrl: url, token })).message, ok: true });
     } catch (error) {
-      setResult({ message: error instanceof Error ? error.message : String(error), ok: false });
+      setResult({ message: lanErrorText(error, t), ok: false });
     } finally {
       setTesting(false);
     }

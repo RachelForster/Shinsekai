@@ -190,8 +190,10 @@ export function MobileNormalChatSetup({
     ...(player && player !== selfPersona?.name ? [{ label: nameOf(player), value: player }] : []),
   ];
 
+  // Nothing can be chosen until the last options are back, as on the wide page.
+  const partProps = { className: "chat-setup__part", ...(ctx.optionsRestored ? undefined : { inert: "" }) };
   const castPart = (
-    <>
+    <div {...partProps}>
       {blockIds.has("characters") ? (
         <MobileSetupCard>
           {cast.map((name) => {
@@ -289,7 +291,7 @@ export function MobileNormalChatSetup({
           </MobileSetupCard>
         </>
       ) : null}
-    </>
+    </div>
   );
 
   const promptRows = [
@@ -324,7 +326,7 @@ export function MobileNormalChatSetup({
   ].filter(Boolean);
 
   const promptPart = (
-    <>
+    <div {...partProps}>
       {kindSections.length ? (
         <div className="chat-setup-more">
           <PageSectionHost ctx={ctx} sections={kindSections} slot="main" />
@@ -366,7 +368,7 @@ export function MobileNormalChatSetup({
           </div>
         </>
       ) : null}
-    </>
+    </div>
   );
 
   const startButton = ctx.setup.showLaunchFooter ? (
@@ -402,7 +404,7 @@ export function MobileNormalChatSetup({
           <h2 className="chat-setup__title">{t("conversation.mobile.castTitle")}</h2>
           {castPart}
           <MobileSetupFooter error={stepError} onBack={onBack}>
-            <AsyncButton onClick={goNext} variant="primary">
+            <AsyncButton disabled={!ctx.optionsRestored} onClick={goNext} variant="primary">
               {t("conversation.next")}
             </AsyncButton>
           </MobileSetupFooter>

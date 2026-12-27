@@ -64,6 +64,8 @@ export async function renderCharacterPage(name = "Mika", client = createClient()
     get personality() {
       return result.current.personality;
     },
+    /** Loads the character list anew, also while the page is closed. */
+    reloadList: () => act(() => client.refetchQueries({ queryKey: ["characters"] })),
     /** Saves a crop of the first sprite from the open crop dialog. */
     saveCrop: () =>
       act(() => {

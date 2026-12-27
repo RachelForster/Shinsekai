@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { PropsWithChildren } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { chatRuntimeStatusQueryKey } from "../../../entities/chat/repository";
 import { useNovelChatDraft } from "../../../features/chat-workspace/useNovelChatDraft";
 import { I18nProvider } from "../../../shared/i18n";
 
@@ -31,7 +32,8 @@ vi.mock("../../../entities/template/repository", async (importOriginal) => ({
 }));
 vi.mock("../../../entities/chat/repository", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  launchChat: async () => ({ sessionId: "session-1" }),
+  getChatRuntimeStatus: async () => ({ state: "idle" }),
+  launchChat: async () => ({ chatProcessRunning: true, sessionId: "session-1" }),
 }));
 
 function novel(docId: string) {
@@ -57,7 +59,7 @@ async function openDraft() {
   );
   const hook = renderHook(() => useNovelChatDraft({ onTitleSuggest: vi.fn(), title: "" }), { wrapper });
   await waitFor(() => expect(hook.result.current.activeDocId).toBe("doc-mist"));
-  return { ...hook, parts: () => hook.result.current.castRows.map((row) => row.sourceName) };
+  return { ...hook, client, parts: () => hook.result.current.castRows.map((row) => row.sourceName) };
 }
 
 describe("the parts of a novel chat", () => {
@@ -99,4 +101,14 @@ describe("the parts of a novel chat", () => {
     await act(async () => void (await result.current.deleteDocument.mutateAsync("doc-mist")));
     expect(parts()).toEqual([]);
   });
+});
+
+it("a novel chat that was started counts as running at once", async () => {
+  mocks.prepareNovel.mockResolvedValue({ characters: [], historyPath: "h" });
+  const { client, result } = await openDraft();
+  // The list of chats asked before the start, and keeps that answer.
+  client.setQueryData(chatRuntimeStatusQueryKey, { state: "idle" });
+
+  await act(async () => result.current.launch());
+  expect(client.getQueryData(chatRuntimeStatusQueryKey)).toMatchObject({ state: "running" });
 });

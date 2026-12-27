@@ -165,6 +165,7 @@ export function useBackgroundCatalogMutations({
       background: Background;
       field: "name" | "sprite_prefix";
       originalName: string;
+      originalPrefix: string;
       sourceKey: string;
     }) => {
       if (batchDeleteInFlightRef.current) {
@@ -193,6 +194,7 @@ export function useBackgroundCatalogMutations({
         }
       }
     },
+    onMutate: () => ({ openCount: openCountRef.current }),
     onError(error) {
       showToast({
         kind: "error",
@@ -200,7 +202,7 @@ export function useBackgroundCatalogMutations({
         title: t("common.saveFailed"),
       });
     },
-    onSuccess(background, variables) {
+    onSuccess(background, variables, startedAt) {
       if (
         deletedBackgroundKeysRef.current.has(variables.sourceKey) ||
         deletedBackgroundKeysRef.current.has(`name:${variables.originalName}`)
@@ -214,28 +216,33 @@ export function useBackgroundCatalogMutations({
         upsertCatalogBackground(current, background, variables.originalName),
       );
       restartRunningList(queryClient);
+      // A group that was opened again since then shows the former name and folder, although nobody typed them.
+      const isReopened = openCountRef.current !== startedAt.openCount;
+      const isUntouched = (shown: string, sent: string, former: string) =>
+        shown.trim() === sent || (isReopened && shown === former);
+      const adoptRename = (current: Background): Background => ({
+        ...adoptFiles(current, background),
+        ...(background.id ? { id: background.id } : {}),
+        name: isUntouched(current.name, variables.background.name, variables.originalName)
+          ? background.name
+          : current.name,
+        sprite_prefix: isUntouched(current.sprite_prefix, variables.background.sprite_prefix, variables.originalPrefix)
+          ? background.sprite_prefix
+          : current.sprite_prefix,
+      });
       if (!isCreatingRef.current && activeBackgroundKeyRef.current === variables.sourceKey) {
         activeBackgroundKeyRef.current = nextKey;
         setSyncedBackgroundKey(nextKey);
         setSelectedName(background.name);
         setDraftSourceName(background.name);
-        setDraft((current) => ({
-          ...adoptFiles(current, background),
-          ...(background.id ? { id: background.id } : {}),
-          name:
-            variables.field === "name" && current.name.trim() === variables.background.name
-              ? background.name
-              : current.name,
-          sprite_prefix:
-            variables.field === "sprite_prefix" && current.sprite_prefix.trim() === variables.background.sprite_prefix
-              ? background.sprite_prefix
-              : current.sprite_prefix,
-        }));
+        setDraft(adoptRename);
         if (variables.field === "name") {
           setNameError("");
         } else {
           setSpritePrefixError("");
         }
+      } else {
+        closedDrafts.amend(background, adoptRename);
       }
       showToast({ kind: "success", title: t("background.toast.saved") });
     },
@@ -296,7 +303,7 @@ export function useBackgroundCatalogMutations({
           deletedBackgroundKeysRef.current.delete(item.id);
         }
         deletedBackgroundKeysRef.current.delete(`name:${item.name}`);
-        closedDrafts.take(item);
+        closedDrafts.forget(item);
       }
       queryClient.invalidateQueries({ queryKey: backgroundsQueryKey });
       const lastImported = imported[imported.length - 1];

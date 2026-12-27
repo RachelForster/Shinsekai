@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Bot, X } from "lucide-react";
+import { useDismissOnBack } from "../../shared/hooks/useDismissOnBack";
 import { useI18n } from "../../shared/i18n";
 import { AgentPanel } from "./AgentPanel";
 
@@ -9,6 +10,7 @@ export function AgentDrawer({ open, onClose }: { open: boolean; onClose: () => v
   const close = useRef<HTMLButtonElement>(null);
   const closeHandler = useRef(onClose);
   closeHandler.current = onClose;
+  useDismissOnBack(open, onClose);
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -66,7 +68,7 @@ export function AgentDrawer({ open, onClose }: { open: boolean; onClose: () => v
             <X aria-hidden />
           </button>
         </header>
-        <AgentPanel enabled={open} onNavigate={onClose} />
+        <AgentPanel enabled={open} />
       </aside>
     </div>
   );
