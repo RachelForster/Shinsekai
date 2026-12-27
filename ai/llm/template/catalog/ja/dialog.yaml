@@ -250,6 +250,7 @@ xml_r_bgm_vibe: 'BGM 切替（{bgm_t}）：<bgm vibe="曲調・テンポ・雰�
 xml_r_sequence: 'タグ列：すべての台詞と舞台イベントを時系列で連続した XML/HTML タグとして出力し、1ターンに最低 2 タグ以上含めてください。'
 xml_r_dialog_max_items: 'ターン長：1回の返答に出力する舞台タグ総数は {n} 個以下にしてください。'
 xml_r_narration: '{narr}タグ：<narr>...</narr> で情景変化・動作・雰囲気を描写します（立ち絵属性は付けない）。'
+xml_r_narration_directed: '{narr}タグ：<narr>...</narr> で場面や時間の変化と周囲の様子を描写します（立ち絵属性は付けない）。話しているキャラクター自身の動作や表情はその台詞の act にだけ書き、<narr> では描写しないでください。毎回の返信を <narr> で始めないでください。'
 xml_r_choice_pos: '選択肢位置：ターンの最後の舞台タグは必ず <choice>...</choice>（{choice}）にしてください。'
 xml_r_choice_format: '選択肢形式（{choice}）：<choice>選択肢1 / 選択肢2 / 選択肢3</choice>（または <option>...</option> 子タグ）で簡潔な選択肢のみを記述してください。'
 xml_r_stats: 'ステータス（{stat}）：物語冒頭寄りに <stat>icon|label|value|max</stat>（max は省略可）形式で出力します（icon: heart, shield, zap, star, sparkles, target, coins, clock, gauge）。'

@@ -20,7 +20,7 @@ assets/agent/
 
 | 技能 | 使用时机 | 当前可交付内容 |
 | --- | --- | --- |
-| `shinsekai-guide` | 功能介绍、入口和使用方法 | 根据已有功能提供页面路径和操作步骤 |
+| `shinsekai-guide` | 功能介绍、入口、使用方法和常见问题 | 新世界使用说明；快速对话小窗里的角色读的也是这一份 |
 | `shinsekai-diagnostics` | 报错、启动失败或 debug | 分析用户提供的证据，提出并区分修复与验证步骤 |
 | `shinsekai-character-creation` | 创建或修改人物、收集人物素材 | 按需择一查询资料、保存人物，通过 HTTP 默认生成并导入 10 张 H3 静态立绘，准备所需语音 |
 | `shinsekai-plugin-development` | 创建、扩展或修复插件 | 根据现有 SDK 起草代码，提供脚手架和检查流程 |

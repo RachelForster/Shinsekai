@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppShell } from "../../../app/shell/AppShell";
 import { useAppShellOutletContext } from "../../../shared/hooks/useAppShellOutletContext";
@@ -56,6 +56,11 @@ function PhoneRow() {
 }
 
 describe("AppShell", () => {
+  // The window's code is read on first use; a busy machine needs longer for that than one lookup waits.
+  beforeAll(async () => {
+    await import("../../../features/character-talk/CharacterTalkWindow");
+  }, 30_000);
+
   beforeEach(() => {
     vi.stubGlobal(
       "fetch",
@@ -100,7 +105,10 @@ describe("AppShell", () => {
     expect(screen.getByTestId("feature-highlights-prompt")).toHaveAttribute("data-enabled", "true");
     fireEvent.click(screen.getByRole("button", { name: "Show update" }));
     expect(screen.getByTestId("feature-highlights-prompt")).toHaveAttribute("data-enabled", "false");
-    fireEvent.click(screen.getByRole("button", { name: "AI Assistant" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Quick chat with / }));
+    expect(await screen.findByRole("dialog", { name: "Quick chat" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "AI Assistant" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open assistant" }));
 
     expect(await screen.findByRole("dialog", { name: "Assistant drawer mock" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close drawer" }));

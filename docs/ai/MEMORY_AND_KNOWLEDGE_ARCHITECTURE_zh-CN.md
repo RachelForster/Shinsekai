@@ -87,7 +87,7 @@ flowchart TD
 
 **三种存档模式（`sdk/adapters/session.py`）**：
 1. **`shared`（普通聊天默认）**：读取 `self_public` + 当前出场角色的 `(char_canon, char_cross_save)` + 当前 `save_isolated`；写入落入全局（但当玩家扮演非自设角色即 `is_roleplay_player_persona` 为真时，所有非 canon 运行时写入自动重定向至 `save_isolated`，保护玩家真实自设）。
-2. **`inherit_readonly`**：读取全局 + 当前存档，但**全部写入与召回强化仅作用于 `save_isolated`**，不改动全局库。
+2. **`inherit_readonly`**：读取全局 + 当前存档，但**全部写入与召回强化仅作用于 `save_isolated`**，不改动全局库。没有存档的调用方（快速对话小窗）也可以用它召回，这时只读全局库；写入仍然需要存档。
 3. **`isolated`（Story Mode 与 Novel Theater 自动默认）**：仅读取 `save_isolated` + 出场角色 `char_canon`，彻底屏蔽 `self_public` 与 `char_cross_save`。
 
 > **零跨角色读心（Zero Telepathy）**：所有主检索与 1-hop 实体扩展均严格按当前会话 `active_character_names` 过滤 `owner_id`，未出场角色的记忆不会泄露。运行中切换模式（`set-memory-mode`）会记录 `_META_MEMORY_MODE_START_SEQ` 并递增 `_rollback_epoch`，防止旧回合被补抽入新作用域。

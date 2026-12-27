@@ -1,17 +1,11 @@
 import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { ImagePlus, Send, X } from "lucide-react";
+import { ImagePlus, Send } from "lucide-react";
 import { agentApi } from "../../entities/agent/repository";
 import { useI18n, type MessageKey } from "../../shared/i18n";
 import { Button } from "../../shared/ui";
-import { createStandaloneTemplateTranslator } from "../../shared/platform/standalone/ai/standaloneTemplateLocales";
-import "./agentImage.css";
-
-class ImageSendError extends Error {
-  constructor(readonly key: Extract<MessageKey, `agent.image.${string}`>) {
-    super(key);
-  }
-}
+import { AttachedPicture } from "./AttachedPicture";
+import { describePicture, PICTURE_ACCEPT, PictureError, readPicture } from "./pictureMessage";
 
 interface Draft {
   text: string;
@@ -25,21 +19,6 @@ interface Request {
   draft: Draft;
   message?: string;
 }
-// Keep a small in-memory preview only. The original never enters task history.
-function makeThumbnail(image: HTMLImageElement) {
-  try {
-    const canvas = document.createElement("canvas");
-    const scale = Math.min(1, 240 / Math.max(image.naturalWidth, image.naturalHeight));
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/webp", 0.8);
-  } catch {
-    return undefined;
-  }
-}
 const empty: Draft = { text: "" };
 
 export function useAgentComposer(selected: string, refresh: () => Promise<void>) {
@@ -49,16 +28,15 @@ export function useAgentComposer(selected: string, refresh: () => Promise<void>)
   const picker = useRef<HTMLInputElement>(null);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const requests = useRef(new Map<string, Request>());
-  const readers = useRef(new Map<string, FileReader>());
+  /** The picture each session is waiting for; a newer one or a closed session replaces it. */
+  const awaited = useRef(new Map<string, Promise<string>>());
   const [reading, setReading] = useState<Record<string, boolean>>({});
   const draft = drafts[selected] ?? empty;
   function update(session: string, patch: Partial<Draft>) {
     setDrafts((all) => ({ ...all, [session]: { ...(all[session] ?? empty), error: undefined, ...patch } }));
   }
   function forget(session: string) {
-    const reader = readers.current.get(session);
-    readers.current.delete(session);
-    reader?.abort();
+    awaited.current.delete(session);
     requests.current.delete(session);
     setReading((all) => ({ ...all, [session]: false }));
     setDrafts((all) => {
@@ -73,29 +51,12 @@ export function useAgentComposer(selected: string, refresh: () => Promise<void>)
       const { image, text } = request.draft;
       if (!image) return agentApi().submitTask(session, { requestId: request.id, text: text.trim() });
       if (!request.message) {
-        const describe = agentApi().describeImage;
-        if (!describe) throw new ImageSendError("agent.image.unavailable");
-        let description: string;
-        try {
-          description = (
-            await describe(image, createStandaloneTemplateTranslator(language)("agent_image_description"))
-          ).description.trim();
-          if (!description) throw new Error();
-        } catch {
-          throw new ImageSendError("agent.image.failed");
-        }
-        const message = [
-          text.trim() || t("agent.image.question"),
-          t("agent.image.context"),
-          JSON.stringify(description),
-        ].join("\n\n");
-        if (message.length > 64000) throw new ImageSendError("agent.image.long");
-        request.message = message;
+        request.message = await describePicture({ image, language, text }, t);
       }
       try {
         return await agentApi().submitTask(session, { requestId: request.id, text: request.message });
       } catch {
-        throw new ImageSendError("agent.image.retry");
+        throw new PictureError("agent.image.retry");
       }
     },
     onSuccess: async ({ taskId }, { session, request }) => {
@@ -110,34 +71,20 @@ export function useAgentComposer(selected: string, refresh: () => Promise<void>)
   const disabled = send.isPending || !!reading[selected];
   function attach(files: FileList) {
     if (disabled || !files.length) return;
-    const file = files[0];
     send.reset();
-    if (
-      files.length !== 1 ||
-      !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
-      !file.size ||
-      file.size > 16 * 1024 * 1024
-    ) {
-      update(selected, { error: "agent.image.invalid" });
-      return;
-    }
-    const reader = new FileReader();
-    readers.current.set(selected, reader);
+    const reading = readPicture(files);
+    awaited.current.set(selected, reading);
     setReading((all) => ({ ...all, [selected]: true }));
-    reader.onloadend = () => {
-      if (readers.current.get(selected) !== reader) return;
-      readers.current.delete(selected);
+    const settle = (patch: Partial<Draft>) => {
+      if (awaited.current.get(selected) !== reading) return;
+      awaited.current.delete(selected);
       setReading((all) => ({ ...all, [selected]: false }));
-      if (
-        typeof reader.result === "string" &&
-        /^(data:image\/png;base64,iVBORw0KGg|data:image\/jpeg;base64,\/9j\/|data:image\/webp;base64,UklGR.{6}XRUJQ)/.test(
-          reader.result,
-        )
-      ) {
-        if (reader.result !== draft.image) update(selected, { image: reader.result, thumbnail: undefined });
-      } else update(selected, { error: "agent.image.invalid" });
+      update(selected, patch);
     };
-    reader.readAsDataURL(file);
+    reading.then(
+      (image) => settle(image === draft.image ? {} : { image, thumbnail: undefined }),
+      () => settle({ error: "agent.image.invalid" }),
+    );
   }
   function form(available: boolean) {
     const canSend = available && !disabled && (draft.image ? draft.thumbnail !== undefined : !!draft.text.trim());
@@ -179,7 +126,7 @@ export function useAgentComposer(selected: string, refresh: () => Promise<void>)
           hidden
           ref={picker}
           type="file"
-          accept="image/png,image/jpeg,image/webp"
+          accept={PICTURE_ACCEPT}
           disabled={disabled}
           onChange={(e) => {
             if (e.target.files) attach(e.target.files);
@@ -187,29 +134,18 @@ export function useAgentComposer(selected: string, refresh: () => Promise<void>)
           }}
         />
         {draft.image && (
-          <div className="agent-image">
-            <img
-              alt={t("agent.image.attach")}
-              src={draft.image}
-              onLoad={({ currentTarget }) => {
-                if (draft.thumbnail === undefined && currentTarget.naturalWidth && currentTarget.naturalHeight)
-                  update(selected, { thumbnail: makeThumbnail(currentTarget) ?? null });
-              }}
-              onError={() => update(selected, { image: undefined, thumbnail: undefined, error: "agent.image.invalid" })}
-            />
-            <small>{t("agent.image.privacy")}</small>
-            <Button
-              type="button"
-              aria-label={t("agent.image.remove")}
-              disabled={disabled}
-              onClick={() => {
-                send.reset();
-                update(selected, { image: undefined, thumbnail: undefined });
-              }}
-            >
-              <X size={16} />
-            </Button>
-          </div>
+          <AttachedPicture
+            disabled={disabled}
+            image={draft.image}
+            onBroken={() => update(selected, { image: undefined, thumbnail: undefined, error: "agent.image.invalid" })}
+            onLoaded={(thumbnail) => {
+              if (draft.thumbnail === undefined) update(selected, { thumbnail });
+            }}
+            onRemove={() => {
+              send.reset();
+              update(selected, { image: undefined, thumbnail: undefined });
+            }}
+          />
         )}
         {draft.error && (
           <p role="alert" className="agent-error">
@@ -218,7 +154,7 @@ export function useAgentComposer(selected: string, refresh: () => Promise<void>)
         )}
         {send.error && send.variables.session === selected && (
           <p role="alert" className="agent-error">
-            {send.error instanceof ImageSendError ? t(send.error.key) : send.error.message}
+            {send.error instanceof PictureError ? t(send.error.key) : send.error.message}
           </p>
         )}
         <textarea

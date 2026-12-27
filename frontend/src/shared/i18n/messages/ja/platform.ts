@@ -19,6 +19,7 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "error.chat_already_running": "チャットプロセスは既に実行中です。",
   "error.chat_closing": "チャットセッションを終了中です。しばらくしてから再試行してください。",
   "error.chat_history_missing": "チャット履歴（*.json）が見つかりません。先に会話を行ってください。",
+  "error.character_talk_failed": "返事が届きませんでした：{reason}",
   "error.chat_message_empty": "メッセージ内容を空にすることはできません。",
   "error.chat_no_history_file": "関連付けられたチャット履歴ファイルがありません。",
   "error.chat_not_ready":
@@ -104,6 +105,9 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "plat.http.taskCancelled": "タスクがキャンセルされました。",
   "plat.http.taskEmptyResult": "タスクは完了しましたが結果が返されませんでした。",
   "plat.http.taskFailed": "タスクが失敗しました。",
+  "plat.preview.talk.reply": "プレビューなので、言葉をくり返すだけです：{text}",
+  "plat.preview.talk.handedOver": "見てみます。結果はここに出ます。",
+  "plat.preview.talk.result": "確認が終わりました。プレビューなので、実際には調べていません。",
   "plat.preview.agent.reply":
     "これはアシスタントチャットのブラウザプレビューです。Shinsekai アプリに接続すると設定済みモデルで会話できます。",
   "plat.preview.bg.defaultTag": "室内、柔らかな光、静かな雰囲気",

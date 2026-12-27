@@ -1,6 +1,8 @@
 import type { OnboardingMessageKey } from "../zh_CN/onboarding";
+import { quickStartEnMessages } from "./quickStart";
 
 export const onboardingEnMessages: Record<OnboardingMessageKey, string> = {
+  ...quickStartEnMessages,
   "onboarding.actions.add": "Add",
   "onboarding.actions.api": "Configure API",
   "onboarding.actions.backgrounds": "Backgrounds",

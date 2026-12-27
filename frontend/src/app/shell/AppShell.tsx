@@ -1,12 +1,16 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bot } from "lucide-react";
 import { NavLink, Outlet, useLocation, useMatch, useSearchParams } from "react-router-dom";
 
 import { FeatureHighlightsPrompt } from "../../features/release-highlights/FeatureHighlightsPrompt";
+import { CharacterTalkLauncher } from "../../features/character-talk/CharacterTalkLauncher";
 import { P2pConnectionBanner } from "../../features/runtime-mode/P2pConnectionBanner";
 import { useI18n, type MessageKey } from "../../shared/i18n";
 import { PluginStandaloneKeepAliveHost } from "../../features/plugin-manager/PluginStandaloneKeepAliveHost";
-import { isDesktopOnlyFeaturesHidden, RUNTIME_MODE_CHANGE_EVENT } from "../../shared/platform/runtimeTarget";
+import {
+  isDesktopOnlyFeaturesHidden,
+  isStandaloneRuntimeActive,
+  RUNTIME_MODE_CHANGE_EVENT,
+} from "../../shared/platform/runtimeTarget";
 import type { AppShellOutletContext } from "../../shared/hooks/useAppShellOutletContext";
 import { useIsPhoneViewport } from "../../shared/hooks/useIsPhoneViewport";
 import { MobileBottomNav } from "./MobileBottomNav";
@@ -67,6 +71,8 @@ export function AppShell() {
   );
   const mobileSubnav = resolveMobileSubnav(location.pathname, Boolean(mobileChrome.backTo));
   const [standalone, setStandalone] = useState(() => isDesktopOnlyFeaturesHidden());
+  /** Without a host nobody is there to answer in the small window. */
+  const [hasHost, setHasHost] = useState(() => !isStandaloneRuntimeActive());
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantMounted, setAssistantMounted] = useState(false);
   const [startupUpdateState, setStartupUpdateState] = useState<StartupUpdatePromptState>({
@@ -75,7 +81,10 @@ export function AppShell() {
   });
 
   useEffect(() => {
-    const updateStandalone = () => setStandalone(isDesktopOnlyFeaturesHidden());
+    const updateStandalone = () => {
+      setStandalone(isDesktopOnlyFeaturesHidden());
+      setHasHost(!isStandaloneRuntimeActive());
+    };
     window.addEventListener(RUNTIME_MODE_CHANGE_EVENT, updateStandalone);
     window.addEventListener("storage", updateStandalone);
     return () => {
@@ -108,18 +117,7 @@ export function AppShell() {
       data-mobile-tab-bar={hidesMobileTabBar(mobileChrome) ? "hidden" : "shown"}
       data-standalone={standalone ? "true" : "false"}
     >
-      <SidebarNav>
-        <button
-          aria-pressed={assistantOpen}
-          className="sidebar__link sidebar__link--button"
-          onClick={() => (assistantOpen ? setAssistantOpen(false) : openAssistant())}
-          title={t("nav.assistant")}
-          type="button"
-        >
-          <Bot aria-hidden className="sidebar__icon" />
-          <span className="sidebar__link-label">{t("nav.assistant")}</span>
-        </button>
-      </SidebarNav>
+      <SidebarNav>{hasHost ? <CharacterTalkLauncher /> : null}</SidebarNav>
       <MobileTopAppBar
         chrome={mobileChrome}
         outletRef={outletRef}

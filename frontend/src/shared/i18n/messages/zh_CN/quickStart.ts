@@ -1,0 +1,22 @@
+/** Talking to a character right away, and the wide screen's guide that leads there. */
+export const quickStartZhCNMessages = {
+  "quickChat.needAi.action": "去连上 AI",
+  "quickChat.needCharacter.title": "还没有角色",
+  "quickChat.needCharacter.body": "先请来一个角色，就可以开口了。",
+  "quickChat.needCharacter.action": "去选角色",
+  "quickTalk.title": "快速对话",
+  "quickTalk.with": "和{name}快速对话",
+  "quickTalk.unread": "有新消息",
+  "quickTalk.change": "换一个角色",
+  "quickTalk.charactersFailed": "读不到角色",
+  "quickTalk.fresh": "新对话",
+  "quickTalk.empty": "哪里不对劲？我来查。",
+  "quickTalk.idea.errors": "看看最近的报错，告诉我怎么修",
+  "quickTalk.idea.sound": "没有声音，帮我查原因",
+  "quickTalk.idea.silent": "角色不回话，帮我查原因",
+  "quickTalk.idea.setup": "检查一下我的设置有没有问题",
+  "quickTalk.messages": "对话内容",
+  "quickTalk.message": "说点什么",
+  "quickTalk.send": "发送",
+  "quickTalk.thinking": "{name}正在想",
+} as const satisfies Record<string, string>;

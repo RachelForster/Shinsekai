@@ -1,0 +1,22 @@
+/** Talking to a character right away, and the wide screen's guide that leads there. */
+export const quickStartEnMessages = {
+  "quickChat.needAi.action": "Connect an AI",
+  "quickChat.needCharacter.title": "No characters yet",
+  "quickChat.needCharacter.body": "Bring in a character first, then start talking.",
+  "quickChat.needCharacter.action": "Find a character",
+  "quickTalk.title": "Quick chat",
+  "quickTalk.with": "Quick chat with {name}",
+  "quickTalk.unread": "New message",
+  "quickTalk.change": "Choose another character",
+  "quickTalk.charactersFailed": "Could not read the characters",
+  "quickTalk.fresh": "New conversation",
+  "quickTalk.empty": "What is not working? I'll look into it.",
+  "quickTalk.idea.errors": "Look at the latest errors and tell me the fix",
+  "quickTalk.idea.sound": "There is no sound, find out why",
+  "quickTalk.idea.silent": "The character does not answer, find out why",
+  "quickTalk.idea.setup": "Check my settings for problems",
+  "quickTalk.messages": "Conversation",
+  "quickTalk.message": "Say something",
+  "quickTalk.send": "Send",
+  "quickTalk.thinking": "{name} is thinking",
+} as const satisfies Record<string, string>;

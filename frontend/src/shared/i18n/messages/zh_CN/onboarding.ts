@@ -1,4 +1,7 @@
+import { quickStartZhCNMessages } from "./quickStart";
+
 export const onboardingZhCNMessages = {
+  ...quickStartZhCNMessages,
   "onboarding.actions.add": "添加",
   "onboarding.actions.api": "配置 API",
   "onboarding.actions.backgrounds": "背景",

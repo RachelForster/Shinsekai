@@ -232,7 +232,7 @@ def render_xml_requirements(context: DialogFormatPromptContext) -> list[Requirem
             "r_narration",
             100,
             context.use_narration,
-            "xml_r_narration",
+            "xml_r_narration_directed" if context.directed_lines else "xml_r_narration",
             lambda: {
                 "narr": translate_dialog("narr_token", locale=locale, translate=tr)
             },

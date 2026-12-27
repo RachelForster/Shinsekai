@@ -1,0 +1,22 @@
+/** Talking to a character right away, and the wide screen's guide that leads there. */
+export const quickStartJaMessages = {
+  "quickChat.needAi.action": "AI につなぐ",
+  "quickChat.needCharacter.title": "まだキャラクターがいません",
+  "quickChat.needCharacter.body": "まず一人迎えると、話しかけられます。",
+  "quickChat.needCharacter.action": "キャラクターを選びに行く",
+  "quickTalk.title": "クイックチャット",
+  "quickTalk.with": "{name}とクイックチャット",
+  "quickTalk.unread": "新しいメッセージ",
+  "quickTalk.change": "キャラクターを変える",
+  "quickTalk.charactersFailed": "キャラクターを読み込めませんでした",
+  "quickTalk.fresh": "新しい会話",
+  "quickTalk.empty": "どこがおかしい？ 調べてみるよ。",
+  "quickTalk.idea.errors": "最近のエラーを見て、直し方を教えて",
+  "quickTalk.idea.sound": "音が出ない、原因を調べて",
+  "quickTalk.idea.silent": "キャラクターが返事をしない、原因を調べて",
+  "quickTalk.idea.setup": "設定に問題がないか調べて",
+  "quickTalk.messages": "会話の内容",
+  "quickTalk.message": "話しかける",
+  "quickTalk.send": "送信",
+  "quickTalk.thinking": "{name}が考えています",
+} as const satisfies Record<string, string>;

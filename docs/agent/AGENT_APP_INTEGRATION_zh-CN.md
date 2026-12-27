@@ -1,6 +1,6 @@
 # Agent 应用接入
 
-设置页导航栏的「助手」打开普通聊天抽屉。每个 Agent session 对应一个 tab，支持新建会话、切换、关闭空闲会话、发送消息、查看流式回复、停止任务及回答 Agent 的提问。草稿按会话保存；关闭抽屉保留草稿和缓存，并停止 UI 轮询。原实用工具页面仍在 `/settings/tools`，助手顶部提供入口。
+手机「设置」页的助手入口打开普通聊天抽屉；宽屏没有这个入口，由左下角的[快速对话小窗](#快速对话小窗)代替。每个 Agent session 对应一个 tab，支持新建会话、切换、关闭空闲会话、发送消息、查看流式回复、停止任务及回答 Agent 的提问。草稿按会话保存；关闭抽屉保留草稿和缓存，并停止 UI 轮询。原实用工具页面仍在 `/settings/tools`，助手顶部提供入口。
 
 助手回复和任务摘要按 Markdown 渲染，支持标题、列表、引用、链接、代码块及 GFM 表格；流式片段与恢复后的消息使用相同渲染方式。没有选中的有效会话时隐藏消息输入区，创建会话后显示，关闭最后一个会话后再次隐藏。
 
@@ -52,6 +52,27 @@ Agent worker 仍按第一个任务启动，使用桌面发行包已有的 Python
 | GET | `/api/agent/artifacts/{artifactId}?revision=...` | 读取指定 revision 的 artifact |
 | GET | `/api/agent/chat/tasks` | 读取当前聊天 `(conversationId, branchId)` 下 `roleplay` 来源的委托任务（供舞台任务卡轮询） |
 | POST | `/api/agent/chat/tasks/{taskId}/replay` | 在当前活跃聊天舞台重放已完成委托任务的汇报（发送 `agent-report-replay`） |
+| POST | `/api/agent/character-talk` | 快速对话小窗的一句话 `{name, text, typed, fresh?}`，返回 `{reply}`；`text` 是给模型的全文，`typed` 必填，是其中用户亲手打的字；`fresh` 或换了角色就从头开始 |
+| POST | `/api/agent/character-talk/result` | 让角色说一次 `{taskId}` 这项任务的结果，返回 `{reply}`；说过了就是空字符串 |
+| POST | `/api/agent/character-talk/leave` | 结束这次对话：还没回来的回答作废，没做完的任务停掉 |
+| GET | `/api/agent/character-talk/tasks` | 小窗这次对话交出去的任务，格式与 `/api/agent/chat/tasks` 相同 |
+
+### 快速对话小窗
+
+`application/characters/talk_to_character.py` 让侧边栏的小窗不用启动聊天进程就能和一个角色说话。它在 bridge 进程里跑同一个 `LLMManager`，移交也是聊天那一套：`handle_tasks` 技能、`request_agent` / `cancel_agent_task` / `answer_agent_question`、`[Shinsekai:tasks]` 任务记录和任务回报。小窗自己只多一段提示词（`session/character_talk.yaml`）：角色就是助手，闲聊和使用说明里有答案的以外，默认用 `request_agent` 去做；和聊天技能里的规则不一致时以这段为准。
+
+- 问新世界怎么用、在哪里设置、现在用什么模型，角色先读 `app_guide`：开头是读的那一刻的设置（只有版本、服务和模型的名字，没有 Key、地址和文件夹），后面是 `shinsekai-guide` 的正文。查到就直接回答，不建任务；完整聊天没有这一条。
+- 任务来源仍是 `roleplay`，固定用会话 `quick-talk`、分支 `main`，不会混进任何聊天的任务卡片。
+- 需要应用内工具的任务固定交给内置助手，因为别的执行器没有这些工具；其余照用户的首选执行器。
+- 移交成功后模型再出错，这一轮照样保留，任务不会重复交。
+- 移交本身不询问；助手动手时该问的照旧按权限等级问，在卡片上回答。只有回答用户的那一轮能移交：转述任务结果的那一轮不行，结果里的字不能引出下一项任务。
+- 对话只在内存里，应用退出就没有了。新对话会停掉上一次还没做完的任务。
+- 长期记忆只读（`application/characters/use_memory.py`）：用聊天的 `MemoryAutoHooks` 召回，模式固定 `inherit_readonly`、不带存档，所以不学习、不计回忆次数。每句话都重新召回，同一次回答里的后几次请求也带着同一份记忆，因为这里没有 `memory_search` 可以补查。
+- 只有 `memory_remember` 能写，由程序检查用户亲手打的字（请求里的 `typed`）：这句话里要求记住才放行，上一句说过的不算；一句里前后说法不同，以最后说的为准。图片识别出来的字、任务结果里的字都不算要求。
+- 长期记忆有没有打开、装没装好，每句话都重新看；变了就换系统提示词、给出或收回 `memory_remember`。没装好时不会去下载模型。小窗第一次打开时在后台把记忆准备好。
+- 已经记下、但回答失败时，这一轮留在对话里，再说一遍时角色看得到已经记过。
+- 提示词里不要写 `[Shinsekai:memory]` 这个标记：召回看到它会以为记忆已经附上而跳过。
+- 没有舞台和语音，也不写聊天记录。
 
 ### 聊天舞台委托任务卡与授权目录设置
 
