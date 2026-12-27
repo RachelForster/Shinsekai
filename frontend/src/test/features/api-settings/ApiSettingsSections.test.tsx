@@ -14,6 +14,7 @@ import { resourceLinks } from "../../../features/api-settings/apiSettingsUtils";
 import { I18nProvider } from "../../../shared/i18n";
 import { sampleConfig } from "../../../shared/platform/sampleData";
 import type { TaskSnapshot, TtsBundleDownloadResult } from "../../../shared/platform/types";
+import { applyColorScheme } from "../../../shared/theme/colorScheme";
 import { ToastProvider } from "../../../shared/ui";
 
 const filesMock = vi.hoisted(() => ({
@@ -162,8 +163,8 @@ describe("API settings sections", () => {
     expect(screen.getByText("该模型不支持思考模式。")).toBeInTheDocument();
   });
 
-  it("updates UI language and persists the self-drawn color scheme toggle", () => {
-    localStorage.setItem("shinsekai-color-scheme", "light");
+  it("updates UI language and persists the picked colour scheme", () => {
+    applyColorScheme("light");
     const onChange = vi.fn();
 
     renderZh(<ApiLanguageSection disabled={false} onChange={onChange} systemDraft={sampleConfig.system_config} />);
@@ -173,7 +174,8 @@ describe("API settings sections", () => {
     fireEvent.click(screen.getByRole("option", { name: "English" }));
     expect(onChange).toHaveBeenCalledWith("en");
 
-    fireEvent.click(screen.getByRole("checkbox"));
+    expect(screen.getByRole("radio", { name: "亮色" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "暗色" }));
     expect(localStorage.getItem("shinsekai-color-scheme")).toBe("dark");
     expect(document.documentElement).toHaveAttribute("data-color-scheme", "dark");
   });

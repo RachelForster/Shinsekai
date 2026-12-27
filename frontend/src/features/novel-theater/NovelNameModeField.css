@@ -54,3 +54,36 @@
   line-height: 1.45;
   color: var(--color-warning, var(--color-text-muted));
 }
+
+@media (max-width: 760px) {
+  .novel-name-mode .novel-name-mode__help-btn {
+    display: inline-grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+  }
+
+  .novel-name-mode__bar .segmented-radio--sm .segmented-radio__surface {
+    min-height: 44px;
+  }
+
+  /* From its button this help would run off the edge: it takes the width of the whole field instead. */
+  .novel-name-mode .novel-name-mode__bar {
+    position: relative;
+  }
+
+  .novel-name-mode .novel-name-mode__label-group .field-row__tooltip {
+    position: static;
+  }
+
+  .novel-name-mode .novel-name-mode__tooltip {
+    right: 0;
+    left: 0;
+    width: auto;
+    max-width: none;
+  }
+
+  .novel-name-mode .novel-name-mode__tooltip::after {
+    display: none;
+  }
+}

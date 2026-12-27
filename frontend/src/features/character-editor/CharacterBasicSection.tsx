@@ -27,6 +27,8 @@ interface CharacterBasicSectionProps {
   onResetPersona: () => void;
   resetPersonaDisabled?: boolean;
   pronunciationText: string;
+  /** The phone has the lock and the delete action in its title bar instead. */
+  showDeletionActions?: boolean;
   spritePrefixDirty?: boolean;
   spritePrefixError?: string;
 }
@@ -52,6 +54,7 @@ export function CharacterBasicSection({
   onResetPersona,
   resetPersonaDisabled = false,
   pronunciationText,
+  showDeletionActions = true,
   spritePrefixDirty = false,
   spritePrefixError = "",
 }: CharacterBasicSectionProps) {
@@ -67,14 +70,16 @@ export function CharacterBasicSection({
           <h2 className="section__title">{t("character.section.basic")}</h2>
           {isPersona ? <span className="character-builtin-badge">{t("character.selfPersona.badge")}</span> : null}
         </div>
-        <CharacterDeletionActions
-          key={savedId ?? "new"}
-          characterId={savedId}
-          persona={isPersona}
-          busy={identityConfirmDisabled || identitySavingField !== null || resetPersonaDisabled}
-          onDelete={onDelete}
-          onReset={onResetPersona}
-        />
+        {showDeletionActions ? (
+          <CharacterDeletionActions
+            key={savedId ?? "new"}
+            characterId={savedId}
+            persona={isPersona}
+            busy={identityConfirmDisabled || identitySavingField !== null || resetPersonaDisabled}
+            onDelete={onDelete}
+            onReset={onResetPersona}
+          />
+        ) : null}
       </div>
       {isPersona ? (
         <div className="character-self-persona-banner" role="note">

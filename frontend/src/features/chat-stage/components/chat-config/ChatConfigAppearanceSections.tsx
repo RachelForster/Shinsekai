@@ -26,6 +26,7 @@ export interface ChatConfigAppearanceSectionsProps {
   autoHideTopTools: boolean;
   configThemeColor: string;
   configUseMainThemeColor: boolean;
+  immersiveAvailable?: boolean;
   immersiveMode: boolean;
   mainThemeColor: string;
   miniInputShortcut: string;
@@ -54,6 +55,7 @@ export function ChatConfigAppearanceSections({
   autoHideTopTools,
   configThemeColor,
   configUseMainThemeColor,
+  immersiveAvailable = true,
   immersiveMode,
   mainThemeColor,
   miniInputShortcut,
@@ -169,44 +171,46 @@ export function ChatConfigAppearanceSections({
           />
         </div>
       </section>
-      <section className="chat-config-dialog__section">
-        <h3 className="chat-config-dialog__section-title">{t("chat.config.sectionImmersive")}</h3>
-        <div className="chat-config-dialog__row chat-config-dialog__checkbox-row">
-          <label className="chat-config-dialog__label" htmlFor="chat-config-immersive-mode">
-            {t("chat.config.immersiveMode")}
-          </label>
-          <Switch
-            checked={immersiveMode}
-            className="chat-config-dialog__switch"
-            id="chat-config-immersive-mode"
-            onChange={(event) => onImmersiveModeChange(event.target.checked)}
-          />
-        </div>
-        <div className="chat-config-dialog__row chat-config-dialog__checkbox-row">
-          <label className="chat-config-dialog__label" htmlFor="chat-config-auto-hide-top-tools">
-            {t("chat.config.autoHideTopTools")}
-          </label>
-          <Switch
-            checked={autoHideTopTools}
-            className="chat-config-dialog__switch"
-            disabled={!immersiveMode}
-            id="chat-config-auto-hide-top-tools"
-            onChange={(event) => onAutoHideTopToolsChange(event.target.checked)}
-          />
-        </div>
-        <div className="chat-config-dialog__row chat-config-dialog__checkbox-row">
-          <label className="chat-config-dialog__label" htmlFor="chat-config-auto-hide-input">
-            {t("chat.config.autoHideInput")}
-          </label>
-          <Switch
-            checked={autoHideInput}
-            className="chat-config-dialog__switch"
-            disabled={!immersiveMode}
-            id="chat-config-auto-hide-input"
-            onChange={(event) => onAutoHideInputChange(event.target.checked)}
-          />
-        </div>
-      </section>
+      {immersiveAvailable ? (
+        <section className="chat-config-dialog__section">
+          <h3 className="chat-config-dialog__section-title">{t("chat.config.sectionImmersive")}</h3>
+          <div className="chat-config-dialog__row chat-config-dialog__checkbox-row">
+            <label className="chat-config-dialog__label" htmlFor="chat-config-immersive-mode">
+              {t("chat.config.immersiveMode")}
+            </label>
+            <Switch
+              checked={immersiveMode}
+              className="chat-config-dialog__switch"
+              id="chat-config-immersive-mode"
+              onChange={(event) => onImmersiveModeChange(event.target.checked)}
+            />
+          </div>
+          <div className="chat-config-dialog__row chat-config-dialog__checkbox-row">
+            <label className="chat-config-dialog__label" htmlFor="chat-config-auto-hide-top-tools">
+              {t("chat.config.autoHideTopTools")}
+            </label>
+            <Switch
+              checked={autoHideTopTools}
+              className="chat-config-dialog__switch"
+              disabled={!immersiveMode}
+              id="chat-config-auto-hide-top-tools"
+              onChange={(event) => onAutoHideTopToolsChange(event.target.checked)}
+            />
+          </div>
+          <div className="chat-config-dialog__row chat-config-dialog__checkbox-row">
+            <label className="chat-config-dialog__label" htmlFor="chat-config-auto-hide-input">
+              {t("chat.config.autoHideInput")}
+            </label>
+            <Switch
+              checked={autoHideInput}
+              className="chat-config-dialog__switch"
+              disabled={!immersiveMode}
+              id="chat-config-auto-hide-input"
+              onChange={(event) => onAutoHideInputChange(event.target.checked)}
+            />
+          </div>
+        </section>
+      ) : null}
       <section className="chat-config-dialog__section">
         <h3 className="chat-config-dialog__section-title">{t("chat.config.sectionMiniAvatar")}</h3>
         <div className="chat-config-dialog__row">

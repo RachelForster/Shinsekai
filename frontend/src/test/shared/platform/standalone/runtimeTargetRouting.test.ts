@@ -228,4 +228,25 @@ describe("Standalone RuntimeTarget & Dual-Mode Platform Routing", () => {
       token: "lan-secret",
     });
   });
+
+  it("tells devices apart, and knows the same computer again after a lost link", async () => {
+    vi.stubEnv("VITE_SHINSEKAI_TARGET", "mobile");
+    const { getPlatformDevice, resetPlatformForModeSwitch } = await import("../../../../shared/platform/platform");
+    const target = await import("../../../../shared/platform/runtimeTarget");
+    const reach = (port: number, pcEndpointId?: string) => {
+      const apiBase = `http://127.0.0.1:${port}`;
+      target.setActiveRemoteEndpoint(port ? { apiBase, pathType: "direct", pcEndpointId, token: "tok" } : null);
+      resetPlatformForModeSwitch();
+      return getPlatformDevice();
+    };
+    expect(reach(0)).toBe("");
+    target.saveRemoteBridgeConfig({ mode: "remote-pc", pcEndpointId: "pc-a", transportType: "iroh" });
+    expect(reach(50001, "pc-a")).toBe("p2p:pc-a");
+    expect(reach(0)).toBe("");
+    expect(reach(50002)).toBe("p2p:pc-a");
+    // A second computer is reached before its id is saved.
+    expect(reach(50003, "pc-b")).toBe("p2p:pc-b");
+    target.saveRemoteBridgeConfig({ transportType: "lan", url: "http://192.168.1.42:8787" });
+    expect(reach(50003, "pc-b")).toBe("lan:http://192.168.1.42:8787");
+  });
 });

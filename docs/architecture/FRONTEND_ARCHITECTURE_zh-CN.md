@@ -6,7 +6,7 @@
 > - 跨端平台接口契约：`frontend/src/shared/platform/types.ts`（`ShinsekaiPlatform`，24 个领域端口）
 > - 运行时目标与连接模式解析：`frontend/src/shared/platform/runtimeTarget.ts` 与 `platform.ts`
 > - Provider 规格与配置默认值镜像：`frontend/src/shared/config/{providerSpecs.ts,configDefaults.ts,perceptionDefaults.ts}`（分别源自 `config/specs/` 与 `config/models/`）
-> - 三语 UI 字典：`frontend/src/shared/i18n/messages/{zh_CN,en,ja}/*.ts`（18 个顶层域切片）
+> - 三语 UI 字典：`frontend/src/shared/i18n/messages/{zh_CN,en,ja}/*.ts`（19 个顶层域切片）
 > - 聊天舞台皮肤 Schema 与校验器：`sdk/chat_ui_theme/schema.py` 与 `frontend/src/shared/theme/chatTheme.ts`
 > **关联架构守卫测试**：
 > - `frontend/src/test/architecture/characterVisualBoundaries.test.ts`
@@ -42,7 +42,7 @@
 flowchart TD
     Main["main.tsx\n全局错误诊断 + CSS 层序 + avatarFormats 注册"]
     App["app/\nroutes / providers / shell / avatarFormats.ts"]
-    Features["features/ (25 个业务域)\nchat-stage / api-settings / character-editor / ..."]
+    Features["features/ (28 个业务域)\nchat-stage / api-settings / character-editor / ..."]
     Entities["entities/ (19 个领域仓储)\nconfig / character / chat / agent / plugin / ..."]
     Modules["modules/character-visual/\n独立多形态形象渲染模块 (仅经 index.ts 暴露)"]
     Shared["shared/\nplatform / ui / theme / i18n / config / desktop / plugin"]
@@ -60,7 +60,7 @@ flowchart TD
 | 层级 | 源码路径 | 核心职责与典型内容 | 关键边界约束 |
 | --- | --- | --- | --- |
 | **App 装配层** | `frontend/src/app/` | `AppRootProviders`（QueryClient、AppState、I18n）、`AppRuntimeProviders`（目录同步、插件加载同步、语言与主题色联动、模式切换清缓存、P2P 自动重连）、路由拆分（`AppWindowRoutes` 将 `/reminders` 独立于主壳，`AppRoutes` 区分 `/settings/*` 与懒加载 `/chat` `/chat-stage`）、响应式外壳（`AppShell`、`TopBar`、`MobileTopAppBar`、`SidebarNav`、`BottomBar`）与唯一形象格式发现根 `avatarFormats.ts`。 | 仅此层可执行 `import.meta.glob` 发现 `modules/character-visual/adapters/*/format.ts`。 |
-| **Features 业务层** | `frontend/src/features/` | 25 个独立业务域（`chat-stage`、`api-settings`、`character-editor`、`character-relation`、`template-editor`、`chat-workspace`、`story-generator`、`novel-theater`、`knowledge-manager`、`plugin-manager`、`onboarding`、`mobile-access`、`runtime-mode`、`agent`、`reminders` 等），承载页面状态、表单提交、异步任务交互与控制器编排。 | 通过 `entities/` 与 `shared/` 工作；零硬编码 CJK 文案。 |
+| **Features 业务层** | `frontend/src/features/` | 28 个独立业务域（`chat-stage`、`api-settings`、`character-editor`、`character-relation`、`template-editor`、`chat-workspace`、`quick-chat`、`character-talk`、`api-usage`、`story-generator`、`novel-theater`、`knowledge-manager`、`plugin-manager`、`onboarding`、`mobile-access`、`runtime-mode`、`agent`、`reminders` 等），承载页面状态、表单提交、异步任务交互与控制器编排。 | 通过 `entities/` 与 `shared/` 工作；零硬编码 CJK 文案。 |
 | **Entities 领域层** | `frontend/src/entities/` | 19 个领域目录，封装 TanStack Query 仓储钩子、领域类型、序列化与表单 Schema（如 `entities/config/schema.ts`、`llmRoutingSchema.ts`、`llmTierSchema.ts`、`adapterExtraSchema.ts`、`character/useCharacterCatalogSync.ts`、`plugin/usePluginLoadSync.ts`）。 | 禁止导入 `modules/character-visual` 与 `features/`。 |
 | **Modules 渲染模块** | `frontend/src/modules/character-visual/` | 多形态形象渲染引擎（静态图片、MP4/WebM、Live2D、MMD、VRM）、口型同步路由（`voiceRoute.ts`、`SpriteMouthMedia`）、过渡视频校正（`TransitionMedia`、`transitionPresentation.ts`）。 | 仅通过 `index.ts` 对外暴露；各格式适配器互相隔离；不得依赖 `app`/`features`/`entities`/`shared/platform`/`shared/desktop`。 |
 | **Shared 共享层** | `frontend/src/shared/` | `platform/`（多端适配）、`ui/`（基础控件与 `SchemaDrivenForm`）、`theme/`（Token 与聊天皮肤引擎）、`i18n/`（三语切片与领域标签）、`config/`（SSOT 镜像）、`desktop/`（Tauri/Android 桥接封装）、`plugin/`（插件 Slot/iframe/SDK 桥接）。 | 禁止导入 `modules/character-visual` 与上层业务。 |
@@ -123,7 +123,7 @@ flowchart TD
 
 ### 用量统计的范围与余额
 
-- 桌面侧栏和手机「聊天管理」「API」「程序设置」顶部打开总用量。主机侧 `GET /api/usage/summary` 省略筛选时包含所有记录，`scope=chat` 由宿主解析当前出场组合，`cast` 只返回指定组合。排除主控，按稳定 ID 去重排序。每次请求写一行，历史未标注请求仅归总账。账号余额仅在总账展示。
+- 宽屏从「AI 服务」页右上角、手机从「设置」页打开总用量。主机侧 `GET /api/usage/summary` 省略筛选时包含所有记录，`scope=chat` 由宿主解析当前出场组合，`cast` 只返回指定组合。排除主控，按稳定 ID 去重排序。每次请求写一行，历史未标注请求仅归总账。账号余额仅在总账展示。
 - 手填余额是更新时点的可用金额。`spent` 是更新后的扣减额，`totalSpent` 是保留记录中的累计金额。价格缺失分别计数。改填余额不会清空历史或重复扣减。
 
 ### 3.3 统一错误处理（`shared/platform/errors.ts`）
@@ -132,11 +132,14 @@ flowchart TD
 
 ---
 
-### 3.4 人物编辑与主控选择
+### 3.4 人物编辑、主控与用量归属
 
 - 人物编辑页与开局主控各自记住本机上次选择，优先按人物 ID 匹配。开局可明确选择「无」，此时不附加自设资料或其显示名。续聊保留会话主控，明确加入出场名单的自设仍是出场角色。启动时移除旧模板中系统生成的背景自设块，不改写模板文件。
 - 桌面与手机桥接端通过 `POST /api/characters/deletion-guard` 按 ID 查询、加锁和解锁。锁只用来防误删，不设密码，点一下就能加上或解开；锁的状态独立于人物资料和导出包。确认删除时请求同时带上名字和 ID。删除或恢复默认前检查锁，解锁不触发删除。独立网页模式使用本机 IndexedDB 保存锁的状态。
 - 自设删除后，仍带着它的 ID 或旧名字的保存、上传和「恢复默认」一律按「找不到角色」拒绝，不会把它带回来。只有新建一个同名人物才会恢复为默认自设。独立网页模式删除人物时，同时把它从正在编辑的模板和每个已存对话（含对话内保存的开局设置）里移除。
+- 总用量在宽屏从「AI 服务」页右上角打开，在手机从设置页打开。主机侧 `GET /api/usage/summary` 省略筛选时包含所有记录，`scope=chat` 由宿主解析当前出场组合，`cast` 只返回指定组合。排除主控，按稳定 ID 去重排序。每次请求写一行，历史未标注请求仅归总账。账号余额仅在总账展示。
+- 手填余额是更新时点的可用金额。`spent` 是更新后的扣减额，`totalSpent` 是保留记录中的累计金额。价格缺失分别计数。改填余额不会清空历史或重复扣减。
+- 档位与订阅面板共用 Antigravity 检测路径，读取 CLI 用量和 ACP 返回的套餐。无法识别套餐时显示未确认，保留可用的额度信息。
 
 ## 4. Schema-Driven 表单与生成规格消费
 
@@ -146,6 +149,13 @@ flowchart TD
 2. **配置域表单与适配器动态扩展（`entities/config/`）**：
    - `apiConfigFormSchema` 与 `systemConfigFormSchema` 定义主设置表单，配套纯函数 `buildPayloadFromSchema()` 与 `validatePayloadFromSchema()` 实现「一份 Schema 派生默认值、校验与提交载荷」。
    - `adapterExtraSchema.ts` 将后端或插件适配器声明的 `get_config_schema()` 动态转换为 `FormGroupSchema`，使第三方插件无需编写额外 React 表单即可接入 API 设置页。
+
+### 4.1 编辑页的自动保存与未保存文字
+
+- **自动保存**：角色、背景、特效、模板与引导页共用 `shared/hooks/useDebouncedAutoSave.ts`，同一条目的保存依次进行，后一次等前一次结束。打开条目时会带回最近输入内容的页面传 `opensLatestDraft: true`。
+- **离开条目时的文字**：背景与特效用 `shared/hooks/useClosedDrafts.ts`，角色用 `features/character-editor/controllers/useUnsavedCharacterEdits.ts`，保存到服务端之前一直保留；重新打开时先取回这份文字，不直接用列表里的旧行。
+- **角色的进行中工作跟着角色走**：`features/character-editor/characterWork.ts` 按 `QueryClient` 记录未保存文字、正在运行的任务和保存。离开角色页再回来时，新页面等旧任务结束再保存；切换到另一台电脑时全部清空。
+- **整行保存**：任何会提交整个角色的请求（裁剪头像、改名、删除、还原自设）先 `await whenSavesEnd(key)`，再读最新的列表行，避免互相覆盖。立绘与语音类请求的回复经 `characterCatalogCache.ts` 的 `requestCharacterRow()` 写入列表：只采用该请求改过的字段，晚到的回复不会盖掉更新的内容。
 
 ---
 
@@ -162,11 +172,25 @@ flowchart TD
 - **7 套内置皮肤**：`builtinChatThemes.ts` 直接打包 `assets/chat_ui_themes/*/theme.json`（`windborne-adventure`、`neon-night-city`、`raging-loop-simple`、`gemini-hydrogen-starglass`、`spiritron-command`、`kachou-fuugetsu`、`werewolf-mystery`），默认皮肤为 `windborne-adventure`。
 - **分档自适应覆写**：皮肤通过 `tiers` 字段针对 5 个窗口档位（`roomy`、`standard`、`compact`、`tiny`、`phone`）微调布局、9-slice 边框图（`FrameVisualBlock`）、停靠定位（`ElementPlacement`）与打字机速率，由 `resolveChatTheme()` 编译为受控 CSS 变量与 `@font-face` 声明。
 
+### 5.3 手机布局（视口宽度 `<= 760px`）
+
+- **判断入口**：组件用 `useIsPhoneViewport()`，非 React 代码用 `isPhoneViewport()`；样式只写在 `app/shell/mobile-*.css` 或组件自己的 `@media (max-width: 760px)` 里。手机布局的改动不得影响桌面布局。
+- **四个底部标签**：聊天、角色、素材、设置（`MobileBottomNav`）。每个屏幕的标题、返回去向和底部主操作由 `app/shell/mobileRouteChrome.ts` 一处决定；带返回箭头的是详情屏，不显示底部标签。「设置」打开 `/settings/more`（`MobileSettingsHub`），各设置页都从那里进入并返回。
+- **列表与详情分成两屏**：选中项写进地址（`useMobileDetailRoute` 的 `?open=1`，角色页的 `mobileCharacterRoute.ts`），系统返回键因此能回到列表。页面通过 `MobileTopBarSlot` 往顶栏里放自己的标题或按钮。
+- **共用控件**：菜单用 `BottomSheet`，分组列表用 `MobileGroupList`，详情屏底部操作用 `MobileDetailBar`。可点的地方不小于 44px，文字不小于 12px，删除类操作放最后。
+- **分步流程**：新建聊天和新手引导共用 `MobileStepChrome`（顶栏右侧的步数、顶部进度条、底部「上一步 / 下一步」）。当前步骤写进地址的 `?step=`，系统返回键因此退回上一步；宽屏的新手引导仍把步骤留在组件状态里（`useOnboardingSteps`）。
+- **宽屏的新手引导只有三步**：连 AI、选角色、说第一句。插件和背景不占步骤，从最后一步打开，看完回到原处（`GuidedFlow` 的 `aside`）；最后一步自带主按钮（`ownsPrimaryAction`），底部只留「先不聊」。手机仍是五步。
+- **直接开聊（`features/quick-chat/`）**：`QuickChatPanel` 是「选一个角色、写第一句、开始」的面板，新手引导最后一步和宽屏聊天页共用。`quickChatSession.ts` 是纯函数，决定这次聊天用什么设置：沿用上次的选项，没有上次就用默认值；换了角色不带走上一组人物的情景和手写提示词；不接上旧记录。`useQuickChatLaunch` 先启动聊天，再送出第一句，最后打开聊天窗口；启动失败或第一句没送到时，文字留在页面里（由页面保存，面板收起再出现也还在）。语音语言以系统设置为准。这样开的聊天用 `templates.saveLaunch` 记录，只更新「上次聊天」，不动「新建聊天」页里没写完的内容。
+- **侧边栏快速对话（`features/character-talk/`）**：宽屏左下角的圆头像由 `AppShell` 放进 `SidebarNav`，点开是一个不挡页面的小窗，只和一个角色说话；手机没有侧边栏，不加载它。角色选择记在本机。它没有自己的移交办法：任务卡片就是聊天舞台的 `TaskCard`（`alone`）与 `useChatTaskCards`（`source: "listTalkTasks"`），确认、停止、看步骤和打开文件都在卡片上。对用户来说角色就是助手：小窗自己带图片输入和助手的准备状态，宽屏没有单独的助手面板入口；`AgentDrawer` 只从手机的设置页打开。后端见 [Agent 应用接入](../agent/AGENT_APP_INTEGRATION_zh-CN.md)。
+- **API 用量**：宽屏从「AI 服务」页右上角打开，手机从设置页打开，都是 `features/api-usage/ApiUsageDialog`。
+- **安卓返回键**：弹出的菜单、对话框和舞台子页用 `useDismissOnBack` 登记；`shared/desktop/androidBackButton.ts` 把「现在有东西要关」告诉原生的 `MainActivity.setPageClosesOnBack`，这时返回键先关掉最上面一层，再轮到悬浮窗询问和页面返回。
+- **手机聊天舞台**：见 [聊天舞台设计 2.2](../chat/CHAT_STAGE_AND_COMPANION_DESIGN_zh-CN.md)。
+
 ---
 
 ## 6. 全栈前端 i18n（`shared/i18n/`）
 
-- **18 个顶层域切片**：`messages/{zh_CN,en,ja}.ts` 各聚合 18 个域切片（`shell`、`settings`、`llmRouting`、`chat`、`perception`、`character`、`relation`、`sprites`、`novel`、`story`、`knowledge`、`agent`、`plugins`、`workspace`、`onboarding`、`operations`、`platform`、`remote`；其中 `chat` 与 `settings` 在磁盘上进一步拆分子切片文件，每语种共 24 个 `.ts` 文件），通过 TypeScript 类型 `NoDuplicateMessageSliceKeys` 在编译期杜绝跨切片重名键，并由 `i18n.test.ts` 在测试期强制三语键集与 `{param}` 占位符 100% 对齐。
+- **19 个顶层域切片**：`messages/{zh_CN,en,ja}.ts` 各聚合 19 个域切片（`shell`、`settings`、`llmRouting`、`chat`、`perception`、`character`、`relation`、`sprites`、`novel`、`story`、`knowledge`、`agent`、`subscription`、`plugins`、`workspace`、`onboarding`、`operations`、`platform`、`remote`；其中部分域在磁盘上进一步拆分子切片文件，手机专用文案在 `settingsHub`、`characterMobile`、`chatWorkspaceMobile`、`chatStageMobile`、`onboardingMobile`，每语种共 35 个 `.ts` 文件），通过 TypeScript 类型 `NoDuplicateMessageSliceKeys` 在编译期杜绝跨切片重名键，并由 `i18n.test.ts` 在测试期强制三语键集与 `{param}` 占位符 100% 对齐。
 - **零硬编码 CJK**：`i18nHardcodeBoundary.test.ts` 的遗留豁免清单 `LOCKED_FRONTEND_CJK_ALLOWLIST` 已清零（`[]`）。
 - **持久化枚举展示映射**：内部存储枚举键（如 `"硅基流动"`、`"透明场景"`、`"默认"`、自设默认名 `"自设"`）保持存储不变，展示层统一通过 `shared/i18n/domainLabels.ts` 转为当前语言标签。
 

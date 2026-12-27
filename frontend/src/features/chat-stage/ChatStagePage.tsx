@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from "react";
 
 import { useI18n } from "../../shared/i18n";
 import type { ChatWindowTopBarPolicy } from "../../shared/platform/types";
+import { P2pConnectionBanner } from "../runtime-mode/P2pConnectionBanner";
 import "./chat-stage.css";
 import { ChatSoundPlayer } from "./audio/ChatSoundPlayer";
 import { ChatStageRootOverlays } from "./components/ChatStageRootOverlays";
@@ -109,7 +110,9 @@ function ChatStagePageInner({ renderWindowTopBarSlot, windowTopBar }: Omit<ChatS
           data-stage-layered="true"
           data-stage-tier={stage.stageTier}
           data-standalone={stage.standalone ? "true" : "false"}
-          data-stat-visible={stage.statsVisible && !stage.miniAvatarActive ? "true" : "false"}
+          data-stat-visible={
+            stage.statsVisible && !stage.miniAvatarActive && !stage.phoneLayoutActive ? "true" : "false"
+          }
           data-token-visible={stage.tokenUsageVisible && !stage.miniAvatarActive ? "true" : "false"}
           data-viewport-vn={stage.vnDialogActive ? "true" : "false"}
           style={stage.stageStyle}
@@ -126,6 +129,8 @@ function ChatStagePageInner({ renderWindowTopBarSlot, windowTopBar }: Omit<ChatS
             voicePaused={Boolean(state.replay?.paused)}
           />
           <StageLayerHost onLayerError={layers.handleLayerError} resolvedLayers={resolvedStage.layers} />
+          {/* Inside the stage, so that it wears the chat theme; its dialog opens outside, where a long press may paste. */}
+          <P2pConnectionBanner onManage={() => controller.modals.setRuntimeModeOpen(true)} variant="stage" />
         </main>
       </div>
       <ChatStageRootOverlays controller={controller} />

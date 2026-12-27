@@ -6,6 +6,8 @@ export const stageLayer = defineBuiltinStageLayer(
   ({ controller: { commands, historyReplay, pluginOverlay, stage, state, viewModel } }) => ({
     builtinId: "history-dialog",
     id: "builtin:history-dialog",
+    // Behind a replay the history keeps its search and scroll position; the key starts each new visit afresh.
+    keepMountedWhenHidden: true,
     order: 80,
     pointerMode: "hitbox",
     render: () => (
@@ -13,6 +15,7 @@ export const stageLayer = defineBuiltinStageLayer(
         <HistoryDialog
           behaviorId={viewModel.behavior?.behaviorId}
           entries={state.historyEntries ?? []}
+          key={historyReplay.historyVisit}
           loading={commands.historyLoading}
           onClear={() => void commands.sendCommand({ type: "clear-history" })}
           onClose={historyReplay.closeHistoryDialog}

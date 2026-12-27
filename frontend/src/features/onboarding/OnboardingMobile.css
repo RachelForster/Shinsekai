@@ -1,0 +1,313 @@
+/* The guide on the phone: the same steps as on a wide screen, as separate cards with one main button at the bottom. */
+
+.onboarding-mobile-skip {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--m3-on-secondary-container);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 760px) {
+  .guided-flow-mobile {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 16px;
+    padding-bottom: 104px;
+  }
+
+  /* The bar at the bottom never covers the field being typed in. */
+  .app-shell .content-outlet:has(.guided-flow-mobile) {
+    scroll-padding-bottom: 112px;
+  }
+
+  .guided-flow-mobile__body {
+    min-width: 0;
+  }
+
+  .guided-flow-mobile :is(.onboarding-panel-layout, .onboarding-panel-layout__content, .onboarding-plugin-stack) {
+    gap: 16px;
+  }
+
+  .guided-flow-mobile :is(.onboarding-resource-steps, .onboarding-plugin-choice-grid) {
+    gap: 12px;
+  }
+
+  .guided-flow-mobile .onboarding-panel-layout__intro {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 0 4px;
+  }
+
+  .guided-flow-mobile .onboarding-panel-layout__intro h2 {
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  .guided-flow-mobile .onboarding-panel-layout__intro p {
+    margin-top: 4px;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .guided-flow-mobile .onboarding-status-chip {
+    margin-top: 3px;
+    border: 0;
+    font-weight: 600;
+  }
+
+  /* ── Cards ── */
+
+  .app-shell
+    .guided-flow-mobile
+    :is(
+      .onboarding-section-card,
+      .onboarding-task-panel,
+      .onboarding-resource-step,
+      .onboarding-resource-note--with-action,
+      .onboarding-plugin-choice
+    ) {
+    border: 1px solid var(--m3-card-border);
+    border-radius: 20px;
+    background: var(--m3-card-bg);
+    box-shadow: none;
+  }
+
+  .guided-flow-mobile :is(.onboarding-section-card, .onboarding-resource-step, .onboarding-resource-note--with-action) {
+    gap: 16px;
+    padding: 16px;
+  }
+
+  .guided-flow-mobile :is(.onboarding-section-card__header h3, .onboarding-resource-step__body h3) {
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .guided-flow-mobile
+    :is(.onboarding-section-card__header p, .onboarding-resource-step__body p, .onboarding-card-intro) {
+    font-size: 14px;
+    line-height: 1.55;
+  }
+
+  .guided-flow-mobile .llm-quick-presets-title-row {
+    justify-content: space-between;
+  }
+
+  .guided-flow-mobile .onboarding-section-card__footer {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  /* ── Fields ── */
+
+  .guided-flow-mobile .onboarding-form-grid {
+    gap: 16px;
+  }
+
+  .guided-flow-mobile :is(.onboarding-field, .onboarding-field__control) {
+    gap: 8px;
+  }
+
+  .guided-flow-mobile .onboarding-field__label {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .guided-flow-mobile
+    :is(
+      .onboarding-field__help,
+      .onboarding-field__muted-help,
+      .onboarding-field__error-help,
+      .onboarding-field-hint,
+      .onboarding-inline-status,
+      .onboarding-inline-warning,
+      .onboarding-inline-error
+    ) {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .app-shell .guided-flow-mobile .onboarding-field :is(.input, .select, .custom-select__button) {
+    min-height: 52px;
+    border-radius: 16px;
+    font-size: 16px;
+  }
+
+  /* ── Buttons inside a card: full width and tinted, so "Next" stays the one filled button ── */
+
+  .guided-flow-mobile .onboarding-panel-inline-actions {
+    width: 100%;
+  }
+
+  .app-shell
+    .guided-flow-mobile
+    :is(
+      .onboarding-panel-inline-actions,
+      .onboarding-resource-step,
+      .onboarding-resource-note--with-action,
+      .onboarding-plugin-choice,
+      .onboarding-plugin-install-bar
+    )
+    > .button:not(.button--danger),
+  .app-shell
+    .guided-flow-mobile
+    :is(
+      .onboarding-panel-inline-actions,
+      .onboarding-resource-step,
+      .onboarding-resource-note--with-action,
+      .onboarding-plugin-choice,
+      .onboarding-plugin-install-bar
+    )
+    > .button:not(.button--danger):hover:not(:disabled) {
+    width: auto;
+    min-height: 48px;
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    border: 0;
+    border-radius: var(--m3-shape-full);
+    background: var(--m3-secondary-container);
+    box-shadow: none;
+    color: var(--m3-on-secondary-container);
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  /* ── Voice ── */
+
+  .guided-flow-mobile .onboarding-task-panel__summary {
+    min-height: 72px;
+  }
+
+  .guided-flow-mobile .onboarding-task-panel__title {
+    font-size: 17px;
+    font-weight: 600;
+  }
+
+  .guided-flow-mobile .onboarding-task-panel__description {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .guided-flow-mobile .onboarding-voice-meta {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .guided-flow-mobile .onboarding-voice-meta__row {
+    font-size: 14px;
+  }
+
+  /* ── Plugins ── */
+
+  .guided-flow-mobile :is(.onboarding-plugin-choice__select, .onboarding-plugin-choice__static) {
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .guided-flow-mobile .onboarding-plugin-choice .onboarding-plugin-choice__mark {
+    width: 24px;
+    height: 24px;
+    border: 0;
+    background: transparent;
+  }
+
+  .guided-flow-mobile .onboarding-plugin-choice__mark > svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .guided-flow-mobile .onboarding-plugin-choice__title-row {
+    justify-content: flex-start;
+    gap: 4px 8px;
+  }
+
+  .guided-flow-mobile .onboarding-plugin-choice__body strong {
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .guided-flow-mobile .onboarding-plugin-choice__body :is(em, small, span:not(.onboarding-plugin-choice__badge)) {
+    font-size: 14px;
+  }
+
+  .guided-flow-mobile .onboarding-plugin-choice:not([data-installed="true"]) .onboarding-plugin-choice__body em {
+    color: var(--color-text-muted);
+  }
+
+  .guided-flow-mobile .onboarding-plugin-choice__badge {
+    border: 0;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .app-shell .guided-flow-mobile .onboarding-plugin-choice > .button {
+    margin: 0 16px 16px;
+  }
+
+  .guided-flow-mobile .onboarding-plugin-install-bar {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  /* The button says how many are chosen. */
+  .guided-flow-mobile .onboarding-plugin-install-bar > span {
+    display: none;
+  }
+
+  .guided-flow-mobile .onboarding-plugin-install-status {
+    padding: 0 4px;
+    border: 0;
+    background: transparent;
+    font-size: 14px;
+  }
+
+  .guided-flow-mobile .onboarding-plugin-install-status:is([data-state="idle"], [data-state="reloading"]) {
+    color: var(--color-text-muted);
+  }
+
+  .app-shell .guided-flow-mobile :is(.task-progress, .empty-state) {
+    border: 1px solid var(--m3-card-border);
+    border-radius: 20px;
+    background: var(--m3-card-bg);
+    box-shadow: none;
+  }
+
+  /* ── Notes and names ── */
+
+  .guided-flow-mobile .onboarding-resource-note > svg {
+    display: none;
+  }
+
+  .guided-flow-mobile .onboarding-resource-note {
+    grid-template-columns: minmax(0, 1fr);
+    color: var(--color-text-muted);
+    font-size: 14px;
+    line-height: 1.55;
+  }
+
+  .guided-flow-mobile .onboarding-resource-note--soft {
+    order: 1;
+    padding: 0 4px;
+    border: 0;
+    background: transparent;
+  }
+
+  .guided-flow-mobile :is(.onboarding-pill, .onboarding-list-empty) {
+    padding: 7px 12px;
+    border: 0;
+    background: var(--m3-surface-container-highest);
+    font-size: 13px;
+  }
+}

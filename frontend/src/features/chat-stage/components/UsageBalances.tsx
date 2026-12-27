@@ -1,55 +1,21 @@
 import { ChevronDown, ExternalLink, PenLine, Trash2, Wallet } from "lucide-react";
 import { useState } from "react";
 
-import { openExternal } from "../../../entities/files/repository";
 import { useI18n } from "../../../shared/i18n";
 import type { UsageBalance, UsagePrefilledBalance } from "../../../shared/platform/types";
-import { formatBalanceAmount, formatMoney, parsePriceInput } from "./usageCostFormat";
-import type { UsageTranslate } from "./usageLabels";
-
-type UsageBalancesProps = {
-  balances: UsageBalance[] | null;
-  /** Provider → its own balance or billing page. */
-  billingUrls: Record<string, string>;
-  prefilled: UsagePrefilledBalance[];
-  /** Providers seen in the usage rows; those without a reported balance can be filled in by hand. */
-  providers: string[];
-  /** Currencies an amount can be typed in. */
-  currencies: string[];
-  currency: string;
-  loading: boolean;
-  saving: boolean;
-  onSavePrefilled: (provider: string, amount: number | null, currency: string) => Promise<boolean>;
-};
-
-function balanceText(t: UsageTranslate, balance: UsageBalance): string {
-  if (balance.status === "unsupported") return t("chat.usage.balance.unsupported");
-  if (balance.status === "failed") return t("chat.usage.balance.failed");
-  if (balance.unlimited && balance.remaining == null) return t("chat.usage.balance.unlimited");
-  if (balance.remaining == null) return t("chat.usage.balance.unsupported");
-  const value = formatBalanceAmount(balance);
-  return balance.unit === "characters"
-    ? t("chat.usage.balance.characters", { value })
-    : t("chat.usage.balance.remaining", { value });
-}
+import { useBillingPage } from "../hooks/useBillingPage";
+import { balanceText, groupBalances, type UsageBalancesProps } from "./usageBalanceGroups";
+import { formatMoney, parsePriceInput } from "./usageCostFormat";
 
 /** Balances the providers report, plus the ones the user typed in for those that report none. */
 export function UsageBalances(props: UsageBalancesProps) {
-  const { balances, billingUrls, currencies, prefilled, providers, currency, loading, saving, onSavePrefilled } = props;
+  const { balances, billingUrls, currencies, prefilled, currency, loading, saving, onSavePrefilled } = props;
   const { t } = useI18n();
   const [provider, setProvider] = useState("");
   const [amount, setAmount] = useState("");
   const [chosenUnit, setUnit] = useState("");
-  const [copiedLink, setCopiedLink] = useState("");
-  const prefilledProviders = new Set(prefilled.map((item) => item.provider));
-  const reported = (balances ?? []).filter((item) => !prefilledProviders.has(item.provider));
-  // A provider whose balance the API reports needs no estimate; everything else is filled in by hand.
-  const queryable = new Set(
-    (balances ?? []).filter((item) => item.status === "ok" && item.remaining != null).map((item) => item.provider),
-  );
-  const manual = [
-    ...new Set([...prefilledProviders, ...(balances ?? []).map((item) => item.provider), ...providers]),
-  ].filter((name) => !queryable.has(name));
+  const { copiedLink, openBillingPage } = useBillingPage();
+  const { known, manual, unknown } = groupBalances(props);
   const target = manual.includes(provider) ? provider : (manual[0] ?? "");
   const unit = chosenUnit || prefilled.find((item) => item.provider === target)?.currency || currency;
   const selectProvider = (next: string) => {
@@ -62,10 +28,7 @@ export function UsageBalances(props: UsageBalancesProps) {
     billingUrls[provider] ? (
       <button
         className="usage-cost__billing-link"
-        onClick={() => {
-          setCopiedLink("");
-          openExternal(billingUrls[provider]).catch(() => setCopiedLink(billingUrls[provider]));
-        }}
+        onClick={() => openBillingPage(billingUrls[provider])}
         title={billingUrls[provider]}
         type="button"
       >
@@ -84,7 +47,7 @@ export function UsageBalances(props: UsageBalancesProps) {
   const reportedRow = (balance: UsageBalance) => (
     <li className="usage-cost__balance-row" data-status={balance.status} key={`${balance.kind}:${balance.provider}`}>
       {providerName(balance.provider, balance.relay)}
-      {queryable.has(balance.provider) || balance.status === "failed" ? (
+      {known.includes(balance) || balance.status === "failed" ? (
         <span className="usage-cost__balance-value">{balanceText(t, balance)}</span>
       ) : (
         <button
@@ -154,9 +117,8 @@ export function UsageBalances(props: UsageBalancesProps) {
     });
   };
 
-  const known = reported.filter((item) => queryable.has(item.provider));
-  const unknown = reported.filter((item) => !queryable.has(item.provider));
-  const nothing = !loading && balances !== null && reported.length + prefilled.length === 0;
+  const listed = known.length + unknown.length + prefilled.length;
+  const nothing = !loading && balances !== null && listed === 0;
   // With no provider at all there is nothing to show or fill in.
   if (nothing && manual.length === 0) return null;
 
@@ -168,7 +130,7 @@ export function UsageBalances(props: UsageBalancesProps) {
       </h4>
       {loading ? <p className="usage-cost__hint">{t("chat.usage.balances.loading")}</p> : null}
       {nothing ? <p className="usage-cost__hint">{t("chat.usage.balances.none")}</p> : null}
-      {reported.length + prefilled.length ? (
+      {listed ? (
         <ul className="usage-cost__balance-list">
           {known.map(reportedRow)}
           {prefilled.map(estimateRow)}

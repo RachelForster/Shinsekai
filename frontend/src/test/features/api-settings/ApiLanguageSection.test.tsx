@@ -51,13 +51,20 @@ describe("ApiLanguageSection", () => {
   });
 
   it("persists color scheme changes outside the API draft", () => {
-    renderSection();
+    const { props } = renderSection();
 
-    expect(document.documentElement).toHaveAttribute("data-color-scheme", "light");
-
-    fireEvent.click(screen.getByLabelText("Dark mode"));
+    fireEvent.click(screen.getByRole("radio", { name: "Dark" }));
 
     expect(document.documentElement).toHaveAttribute("data-color-scheme", "dark");
     expect(localStorage.getItem("shinsekai-color-scheme")).toBe("dark");
+    expect(props.onChange).not.toHaveBeenCalled();
+  });
+
+  it("saves a colour scheme only when one is picked", () => {
+    renderSection();
+
+    expect(screen.getByRole("radio", { name: /^Follow the system/ })).toBeChecked();
+    expect(localStorage.getItem("shinsekai-color-scheme")).toBeNull();
+    expect(document.documentElement).not.toHaveAttribute("data-color-scheme");
   });
 });

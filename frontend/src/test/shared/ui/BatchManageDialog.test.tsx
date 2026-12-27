@@ -1,11 +1,13 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { I18nProvider } from "../../../shared/i18n/I18nProvider";
 import {
   BatchManageDialog,
   resolveSafeSwatchColor,
   runBatchSequence,
   type BatchManageColumn,
+  type BatchManageDialogProps,
 } from "../../../shared/ui";
 
 interface DemoRow {
@@ -28,8 +30,15 @@ const columns: BatchManageColumn<DemoRow>[] = [
   { key: "count", header: "Count", align: "center", render: (row) => row.count },
 ];
 
+const demoCard = (row: DemoRow) => ({
+  lockedLabel: row.protected ? "Locked" : undefined,
+  name: row.name,
+  summary: `${row.count} items`,
+});
+
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
 });
 
 describe("BatchManageDialog", () => {
@@ -40,6 +49,7 @@ describe("BatchManageDialog", () => {
     render(
       <BatchManageDialog
         cancelLabel="Cancel"
+        card={demoCard}
         clearSelectionLabel="Clear"
         closeLabel="Close"
         columns={columns}
@@ -77,7 +87,7 @@ describe("BatchManageDialog", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Export (1)" }));
     await waitFor(() => {
-      expect(onBatchExport).toHaveBeenCalledWith([sampleRows[2]]);
+      expect(onBatchExport).toHaveBeenCalledWith([sampleRows[2]], expect.anything());
     });
   });
 
@@ -88,6 +98,7 @@ describe("BatchManageDialog", () => {
     render(
       <BatchManageDialog
         cancelLabel="Cancel"
+        card={demoCard}
         clearSelectionLabel="Clear"
         closeLabel="Close"
         columns={columns}
@@ -127,7 +138,7 @@ describe("BatchManageDialog", () => {
     fireEvent.click(within(confirmDialog).getByRole("button", { name: "Confirm delete" }));
 
     await waitFor(() => {
-      expect(onBatchDelete).toHaveBeenCalledWith([sampleRows[1]]);
+      expect(onBatchDelete).toHaveBeenCalledWith([sampleRows[1]], expect.anything());
     });
     await waitFor(() => {
       expect(screen.getByText("1/3")).toBeInTheDocument();
@@ -138,6 +149,7 @@ describe("BatchManageDialog", () => {
     const { rerender } = render(
       <BatchManageDialog
         cancelLabel="Cancel"
+        card={demoCard}
         clearSelectionLabel="Clear"
         closeLabel="Close"
         columns={columns}
@@ -166,6 +178,7 @@ describe("BatchManageDialog", () => {
     rerender(
       <BatchManageDialog
         cancelLabel="Cancel"
+        card={demoCard}
         clearSelectionLabel="Clear"
         closeLabel="Close"
         columns={columns}
@@ -196,6 +209,7 @@ describe("BatchManageDialog", () => {
     render(
       <BatchManageDialog
         cancelLabel="Cancel"
+        card={demoCard}
         clearSelectionLabel="Clear"
         closeLabel="Close"
         columns={columns}
@@ -229,6 +243,145 @@ describe("BatchManageDialog", () => {
   });
 });
 
+/** The window with everything a run needs; each test gives what it looks at. */
+function renderBatch(props: Partial<BatchManageDialogProps<DemoRow>> = {}) {
+  return render(
+    <I18nProvider language="en">
+      <BatchManageDialog
+        cancelLabel="Cancel"
+        card={demoCard}
+        clearSelectionLabel="Clear"
+        closeLabel="Close"
+        columns={columns}
+        deleteConfirmBody={(rows) => rows.map((row) => row.name).join(", ")}
+        deleteConfirmLabel="Confirm delete"
+        deleteConfirmTitle={(count) => `Confirm ${count}`}
+        deleteLabel={(count) => `Delete (${count})`}
+        emptyTitle="Empty"
+        exportLabel={(count) => `Export (${count})`}
+        getRowKey={(row) => row.id}
+        getRowSearchText={(row) => row.name}
+        onBatchDelete={vi.fn()}
+        onBatchExport={vi.fn()}
+        onClose={vi.fn()}
+        open
+        rowSelectLabel={(row) => `Select ${row.name}`}
+        rows={sampleRows}
+        searchPlaceholder="Search"
+        selectAllLabel="Select all"
+        selectedCountLabel={(count, total) => `${count}/${total}`}
+        title="Batch manage"
+        {...props}
+      />
+    </I18nProvider>,
+  );
+}
+
+describe("BatchManageDialog runs", () => {
+  it("leaves the rows named by skipInSelectAll out of select all, but not out of reach", () => {
+    renderBatch({ skipInSelectAll: (row) => row.id === "self" });
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all" }));
+    expect(screen.getByRole("checkbox", { name: "Select Self" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Select all" })).toBeChecked();
+    expect(screen.getByText("2/3")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Self" }));
+    expect(screen.getByText("3/3")).toBeInTheDocument();
+  });
+
+  it("shows how far a run is, stops it after the current item and unticks what was not exported", async () => {
+    const finish: Array<() => void> = [];
+    const exported: string[] = [];
+    renderBatch({
+      onBatchExport: async (rows, control) => {
+        const { succeeded } = await runBatchSequence(
+          rows,
+          (row) =>
+            new Promise<void>((resolve) => {
+              exported.push(row.id);
+              finish.push(resolve);
+            }),
+          control,
+        );
+        return succeeded.map((row) => row.id);
+      },
+    });
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all" }));
+    fireEvent.click(screen.getByRole("button", { name: "Export (3)" }));
+    expect(await screen.findByText("Exporting 0 / 3")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+
+    await act(async () => finish[0]());
+    expect(screen.getByText("Exporting 1 / 3")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    expect(screen.getByRole("button", { name: "Stopping" })).toBeDisabled();
+
+    await act(async () => finish[1]());
+    expect(await screen.findByText("2/3")).toBeInTheDocument();
+    expect(exported).toEqual(["self", "alice"]);
+    expect(screen.getByRole("checkbox", { name: "Select Bob" })).not.toBeChecked();
+  });
+
+  it("marks a row that failed, and does not leave it ticked for a delete after an export", async () => {
+    renderBatch({
+      onBatchExport: async (rows, control) => {
+        const { succeeded } = await runBatchSequence(
+          rows,
+          async (row) => {
+            if (row.id === "alice") {
+              throw new Error("disk full");
+            }
+          },
+          control,
+        );
+        return succeeded.map((row) => row.id);
+      },
+    });
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Alice" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Bob" }));
+    fireEvent.click(screen.getByRole("button", { name: "Export (2)" }));
+
+    const failed = await screen.findByText("Not done");
+    expect(failed.closest("tr")).toHaveTextContent("Alice");
+    expect(screen.getByRole("checkbox", { name: "Select Alice" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Select Bob" })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Delete (1)" })).toBeEnabled();
+  });
+
+  it("has no export button where files cannot be written", () => {
+    renderBatch({ onBatchExport: undefined });
+    expect(screen.queryByRole("button", { name: /^Export/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Delete (0)" })).toBeInTheDocument();
+  });
+
+  it("shows cards on a phone, with search and select all in the title bar", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      addEventListener: vi.fn(),
+      matches: true,
+      media: query,
+      removeEventListener: vi.fn(),
+    }));
+    renderBatch({ isRowDeleteDisabled: (row) => Boolean(row.protected) });
+
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getByRole("img", { name: "Locked", hidden: true })).toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Select all" }));
+    expect(screen.getAllByRole("checkbox", { checked: true })).toHaveLength(3);
+    expect(screen.getByRole("button", { name: "Delete (2)" })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "bob" } });
+    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Bob" }));
+    expect(screen.getByText("2/3")).toBeInTheDocument();
+  });
+});
+
 describe("resolveSafeSwatchColor", () => {
   it("accepts hex colors and rejects CSS shorthand or url() payloads", () => {
     expect(resolveSafeSwatchColor("#5b8def")).toBe("#5b8def");
@@ -250,5 +403,24 @@ describe("runBatchSequence", () => {
     expect(result.succeeded).toEqual(["a", "c"]);
     expect(result.failed).toHaveLength(1);
     expect(result.failed[0]?.item).toBe("b");
+  });
+
+  it("counts every item tried and ends after the one it was stopped on", async () => {
+    const stop = new AbortController();
+    const onProgress = vi.fn();
+    const result = await runBatchSequence(
+      ["a", "b", "c"],
+      async (_item, index) => {
+        if (index === 1) {
+          stop.abort();
+          throw new Error("boom");
+        }
+      },
+      { onProgress, signal: stop.signal },
+    );
+
+    expect(result.succeeded).toEqual(["a"]);
+    expect(result.failed.map(({ item }) => item)).toEqual(["b"]);
+    expect(onProgress.mock.calls).toEqual([[1], [2]]);
   });
 });

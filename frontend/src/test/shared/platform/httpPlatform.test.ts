@@ -786,6 +786,27 @@ describe("http platform", () => {
     );
   });
 
+  it.each([
+    [true, true, { name: "Mio", openFolder: true }],
+    [true, false, { name: "Mio" }],
+    [false, true, { name: "Mio" }],
+  ])("opens no window for one of several exports (desktop %s, last %s)", async (desktop, last, body) => {
+    vi.spyOn(desktopApi, "isTauriDesktop").mockReturnValue(desktop);
+    const fetchMock = vi.fn(() => mockJsonResponse({ path: "output/Mio.char" }));
+    const openMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("open", openMock);
+
+    const platform = createHttpPlatform("http://127.0.0.1:8787");
+    await expect(platform.characters.export("Mio", { openFolder: last })).resolves.toBe("output/Mio.char");
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://127.0.0.1:8787/api/characters/export",
+      expect.objectContaining({ body: JSON.stringify(body) }),
+    );
+    expect(openMock).not.toHaveBeenCalled();
+  });
+
   it("keeps a failed desktop export as an error without opening a download", async () => {
     vi.spyOn(desktopApi, "isTauriDesktop").mockReturnValue(true);
     vi.stubGlobal(
@@ -1445,10 +1466,12 @@ describe("http platform", () => {
     const platform = createHttpPlatform("http://127.0.0.1:8787");
     const loaded = await platform.templates.getSession();
     const saved = await platform.templates.saveSession(session);
+    await platform.templates.saveLaunch(session);
 
     expect(loaded?.scenario).toBe("用户情景");
     expect(saved.system).toBe("系统模板");
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "http://127.0.0.1:8787/api/templates/session",
       "http://127.0.0.1:8787/api/templates/session",
       "http://127.0.0.1:8787/api/templates/session",
     ]);
@@ -1458,6 +1481,8 @@ describe("http platform", () => {
         method: "POST",
       }),
     );
+    // A chat started elsewhere leaves the setup page's options alone.
+    expect(JSON.parse(String(fetchMock.mock.calls[2][1]?.body))).toEqual({ ...session, keepSetupDraft: true });
   });
 
   it.each([undefined, false, true])("resumes through the bridge with mobile override %s", async (enabled) => {

@@ -1,0 +1,108 @@
+.character-cast {
+  display: flex;
+  min-width: 0;
+  gap: var(--space-2);
+}
+
+.character-cast--cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--space-3);
+}
+
+/* Two rows and the top of a third, so it shows that there are more.
+   The padding leaves room for the focus ring inside the scroller; the margin takes it back. */
+.character-cast--row {
+  max-height: 224px;
+  flex-wrap: wrap;
+  overflow-y: auto;
+  margin: -4px;
+  padding: 4px;
+  scrollbar-width: thin;
+}
+
+.character-cast__person {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  border: 1px solid transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.character-cast--cards .character-cast__person {
+  gap: 8px;
+  border-color: var(--m3-card-border, var(--color-border));
+  border-radius: 16px;
+  padding: 8px 8px 10px;
+  background: var(--m3-inner-bg, var(--color-surface));
+}
+
+.character-cast--row .character-cast__person {
+  width: 76px;
+  flex: 0 0 76px;
+  gap: 6px;
+  border-radius: 14px;
+  padding: 8px 4px 6px;
+}
+
+.character-cast__portrait {
+  color: var(--m3-on-secondary-container, var(--color-text-primary));
+  background: var(--m3-surface-container-high, var(--color-surface-hover));
+}
+
+.character-cast--cards .character-cast__portrait {
+  height: auto;
+  aspect-ratio: 4 / 5;
+  border-radius: 11px;
+  font-size: 34px;
+}
+
+.character-cast--row .character-cast__portrait {
+  font-size: 18px;
+}
+
+.character-cast__name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.character-cast--row .character-cast__name {
+  font-size: 12px;
+}
+
+.character-cast__person:hover {
+  color: var(--color-text-primary);
+  background: var(--m3-surface-container-high, var(--color-surface-hover));
+}
+
+.character-cast__person:has(input:checked) {
+  border-color: var(--m3-primary, var(--color-accent-primary));
+  color: var(--m3-on-secondary-container, var(--color-text-primary));
+  background: var(--m3-secondary-container, var(--color-accent-bg));
+}
+
+.character-cast__person:has(input:focus-visible) {
+  outline: 2px solid var(--color-accent-primary);
+  outline-offset: 2px;
+}
+
+.character-cast__person:has(input:disabled) {
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .character-cast__person {
+    transition: none;
+  }
+}

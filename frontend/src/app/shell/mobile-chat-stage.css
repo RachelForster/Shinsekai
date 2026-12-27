@@ -23,7 +23,7 @@
   --chat-input-textarea-min-height: 48px !important;
   --chat-input-textarea-font-size: 15.5px !important;
   --chat-option-icon-size: 24px !important;
-  /* Bottom-up stack: input, dialog, then the action toolbar above the dialog and its name tag. */
+  /* Bottom-up stack: the composer with its icons, a gap, and the dialog as a box of its own (styles/phone-stage.css). */
   /* The measured heights come from useStageDockMetrics; the fixed values are the fallback. */
   --mobile-stage-dialog-bottom: calc(
     var(--stage-dock-floor) + max(var(--mobile-stage-input-height), var(--chat-stage-input-actual-height, 0px)) +
@@ -325,7 +325,7 @@
   left: var(--mobile-stage-gutter);
 }
 
-/* Zone 5C: Full-width choice pills (>= 48px height) & proportioned dialogue box, right above the input */
+/* Zone 5C: Full-width choices (48px high) above the box with the dialogue, the input and its buttons */
 .chat-stage[data-phone-layout="true"] :is(.dialog-stack, .dialog-stack:has(.options-layer)) {
   left: 50%;
   right: auto;
@@ -345,7 +345,8 @@
 
 .chat-stage[data-phone-layout="true"] .options-layer__scroll {
   gap: 8px;
-  padding: 2px 0;
+  /* The list scrolls and clips; a theme's picture of a button may reach out of its box by as much. */
+  padding: calc(2px + var(--chat-option-background-outset, 0px)) 0;
 }
 
 .chat-stage[data-phone-layout="true"]
@@ -362,7 +363,7 @@
   min-width: 48px;
   min-height: 54px !important;
   padding: 13px 18px 13px calc(18px + var(--chat-option-icon-opacity, 0) * 30px) !important;
-  border-radius: min(var(--chat-option-border-radius, 14px), 24px) !important;
+  border-radius: var(--chat-option-border-radius, 14px) !important;
   font-size: var(--mobile-stage-option-font) !important;
   font-weight: 600;
   line-height: 1.45;

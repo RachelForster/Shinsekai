@@ -16,17 +16,13 @@ export {
   buildDesktopDialogControls,
   buildDialogControlCatalog,
   buildMobileDialogControls,
-  buildPhoneBarControlCatalog,
   DESKTOP_CONTROL_ORDER,
   DESKTOP_CONTROL_PRIORITY,
   DialogStageToolbarButton,
   MOBILE_CONTROL_ORDER,
-  PHONE_BAR_INLINE,
-  PHONE_BAR_OVERFLOW,
   selectDialogControls,
   type DialogControlItem,
   type DialogControlsBuilderInput,
-  type DialogStagePhoneBar,
   type MobileDialogControlItem,
 } from "./DialogControlCatalog";
 

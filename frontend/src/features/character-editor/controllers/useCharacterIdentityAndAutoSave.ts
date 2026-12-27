@@ -1,9 +1,7 @@
 import { useCallback, useMemo, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 
-import { charactersQueryKey, saveCharacter } from "../../../entities/character/repository";
 import type { Character } from "../../../entities/config/types";
-import { useDebouncedAutoSave } from "../../../shared/hooks/useDebouncedAutoSave";
 import { useI18n } from "../../../shared/i18n";
 import { SELF_PERSONA_NAME } from "../../../shared/playerCharacterOptions";
 import { useToast } from "../../../shared/ui";
@@ -11,11 +9,9 @@ import {
   SELF_PERSONA_SPRITE_PREFIX,
   buildCommittedCharacterPayload,
   buildNewCharacterPayload,
-  pronunciationTextToMap,
-  serializeCharacterNonIdentity,
-  upsertCatalogCharacter,
 } from "../characterEditorUtils";
 import { previewCharacterRenameText, type CharacterRenameTextPreview } from "../characterRenameText";
+import { useCharacterAutoSave, type CharacterSavePayload } from "./useCharacterAutoSave";
 
 export interface RenameSyncedTextBaseline {
   previousBrief: string;
@@ -25,6 +21,8 @@ export interface RenameSyncedTextBaseline {
 interface UseCharacterIdentityAndAutoSaveOptions {
   activeCharacterKeyRef: MutableRefObject<string>;
   aiActionPending: boolean;
+  autoSavePausedRef: MutableRefObject<boolean>;
+  beginCharacterJob: (key: string, kind: "save") => () => void;
   busyResumeRevision: number;
   busySectionsCount: number;
   cancelAutoSaveRef: MutableRefObject<(targetKey?: string) => Promise<void>>;
@@ -57,6 +55,7 @@ interface UseCharacterIdentityAndAutoSaveOptions {
   pronunciationText: string;
   queryClient: QueryClient;
   restoreAutoSaveRef: MutableRefObject<(targetKey?: string) => void>;
+  saveClosedCharacterRef: MutableRefObject<(key: string, payload: CharacterSavePayload) => void>;
   savePending: boolean;
   selected: Character | undefined;
   selectedCharacterKey: string;
@@ -68,11 +67,15 @@ interface UseCharacterIdentityAndAutoSaveOptions {
   spriteGenerationOpen: boolean;
   spritePrefixDirty: boolean;
   spritePrefixError: string;
+  trackSave: <T>(key: string, character: Character, save: () => Promise<T>) => Promise<T>;
+  upsertCharacterInCache: (character: Character, originalName?: string) => void;
 }
 
 export function useCharacterIdentityAndAutoSave({
   activeCharacterKeyRef,
   aiActionPending,
+  autoSavePausedRef,
+  beginCharacterJob,
   busyResumeRevision,
   busySectionsCount,
   cancelAutoSaveRef,
@@ -96,6 +99,7 @@ export function useCharacterIdentityAndAutoSave({
   pronunciationText,
   queryClient,
   restoreAutoSaveRef,
+  saveClosedCharacterRef,
   savePending,
   selected,
   selectedCharacterKey,
@@ -107,6 +111,8 @@ export function useCharacterIdentityAndAutoSave({
   spriteGenerationOpen,
   spritePrefixDirty,
   spritePrefixError,
+  trackSave,
+  upsertCharacterInCache,
 }: UseCharacterIdentityAndAutoSaveOptions) {
   const { showToast } = useToast();
   const { t } = useI18n();
@@ -172,25 +178,6 @@ export function useCharacterIdentityAndAutoSave({
     return duplicate ? t("identity.error.duplicatePrefix", { prefix: trimmed }) : "";
   }, [data, draft.sprite_prefix, selectedIsPersona, selected, spritePrefixDirty, spritePrefixError, t]);
 
-  const currentPronunciationMap = useMemo(() => pronunciationTextToMap(pronunciationText), [pronunciationText]);
-  const baselineAutoSaveKey = useMemo(() => (selected ? serializeCharacterNonIdentity(selected) : ""), [selected]);
-  const currentAutoSaveKey = useMemo(
-    () => (selected ? serializeCharacterNonIdentity(draft, currentPronunciationMap) : ""),
-    [currentPronunciationMap, draft, selected],
-  );
-
-  const resolveLatestSelectedCharacter = useCallback((): Character | undefined => {
-    if (!selected) {
-      return undefined;
-    }
-    const catalog = queryClient.getQueryData<Character[]>(charactersQueryKey) ?? data;
-    return (
-      (selected.id ? catalog.find((item) => item.id === selected.id) : undefined) ??
-      catalog.find((item) => item.name === selected.name) ??
-      selected
-    );
-  }, [data, queryClient, selected]);
-
   const [pendingRenameText, setPendingRenameText] = useState<CharacterRenameTextPreview | null>(null);
   const activePendingRenameText = useMemo(
     () =>
@@ -204,16 +191,15 @@ export function useCharacterIdentityAndAutoSave({
     [draft.name, inCreateMode, pendingRenameText, selected],
   );
 
-  const autoSave = useDebouncedAutoSave<{ character: Character; originalName: string }>({
-    baselineKey: baselineAutoSaveKey,
-    buildPayload: () => {
-      const latestSelected = resolveLatestSelectedCharacter() ?? selected!;
-      return {
-        character: buildCommittedCharacterPayload(draft, currentPronunciationMap, latestSelected),
-        originalName: latestSelected.name,
-      };
-    },
-    currentKey: currentAutoSaveKey,
+  const { autoSave, currentPronunciationMap, resolveLatestSelectedCharacter } = useCharacterAutoSave({
+    activeCharacterKeyRef,
+    autoSavePausedRef,
+    beginCharacterJob,
+    cancelAutoSaveRef,
+    data,
+    deletedCharacterKeysRef,
+    discardAutoSaveRef,
+    draft,
     enabled: Boolean(
       !inCreateMode &&
       isDraftSynced &&
@@ -226,41 +212,20 @@ export function useCharacterIdentityAndAutoSave({
       busySectionsCount === 0 &&
       !pendingDelete,
     ),
-    onError(error) {
-      showToast({
-        kind: "error",
-        message: error instanceof Error ? error.message : t("character.error.saveFallback"),
-        title: t("common.saveFailed"),
-      });
-    },
-    async onSave({ character, originalName }, { isSuperseded, resetKey }) {
-      const saved = await saveCharacter(character, originalName);
-      if (
-        isSuperseded() ||
-        deletedCharacterKeysRef.current.has(resetKey) ||
-        deletedCharacterKeysRef.current.has(`name:${originalName}`)
-      ) {
-        return;
-      }
-      queryClient.setQueryData<Character[]>(charactersQueryKey, (current = []) =>
-        upsertCatalogCharacter(current, saved, originalName),
-      );
-      if (saved.id && !isCreatingRef.current && activeCharacterKeyRef.current === resetKey) {
-        activeCharacterKeyRef.current = saved.id;
-        setSyncedCharacterKey(saved.id);
-        setDraft((current) => (current.id ? current : { ...current, id: saved.id }));
-      }
-    },
+    isCreatingRef,
+    isDraftSynced,
+    pronunciationText,
+    queryClient,
     rescheduleToken: busyResumeRevision,
-    resetKey: selected ? selected.id || `name:${selected.name}` : "__creating__",
-    validate: ({ character }) => {
-      const errors = validateNonIdentityFields(character);
-      return errors.length ? errors.join("\n") : null;
-    },
+    restoreAutoSaveRef,
+    saveClosedCharacterRef,
+    selected,
+    setDraft,
+    setSyncedCharacterKey,
+    trackSave,
+    upsertCharacterInCache,
+    validateFields: validateNonIdentityFields,
   });
-  cancelAutoSaveRef.current = autoSave.cancel;
-  discardAutoSaveRef.current = autoSave.discardPending;
-  restoreAutoSaveRef.current = autoSave.restore;
 
   const validateIdentityCommit = useCallback(
     (field: "name" | "sprite_prefix"): boolean => {

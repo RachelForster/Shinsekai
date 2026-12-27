@@ -20,7 +20,7 @@ assets/agent/
 
 | 技能 | 使用时机 | 当前可交付内容 |
 | --- | --- | --- |
-| `shinsekai-guide` | 功能介绍、入口和使用方法 | 根据已有功能提供页面路径和操作步骤 |
+| `shinsekai-guide` | 功能介绍、入口、使用方法和常见问题 | 新世界使用说明；快速对话小窗里的角色读的也是这一份 |
 | `shinsekai-diagnostics` | 报错、启动失败或 debug | 分析用户提供的证据，提出并区分修复与验证步骤 |
 | `shinsekai-character-creation` | 创建或修改人物、收集人物素材 | 按需择一查询资料、保存人物，通过 HTTP 默认生成并导入 10 张 H3 静态立绘，准备所需语音 |
 | `shinsekai-plugin-development` | 创建、扩展或修复插件 | 根据现有 SDK 起草代码，提供脚手架和检查流程 |
@@ -29,7 +29,7 @@ assets/agent/
 
 ## 当前加载方式
 
-`application/agent/skills.py` 保存显式技能清单及各技能版本，引用形式为 `skill:<name>@<version>`。人物创建技能为 `1.8.0`，故障排查为 `1.1.0`，其余保持 `1.0.0`；`ASSISTANT_PROFILE`、`QUICK_PROFILE` 与 `DEEP_PROFILE` 均绑定这四个引用，桌面助手、角色委托与 Pi CLI 的新会话均可按需加载。`prepare_pi_agent()` 默认解析随应用发布的文件路径，显式传入 `skill_paths` 时使用调用方的映射，包括空映射。
+`application/agent/skills.py` 保存显式技能清单及各技能版本，引用形式为 `skill:<name>@<version>`。人物创建技能为 `1.8.0`，使用说明和故障排查为 `1.1.0`，插件开发为 `1.0.0`；`ASSISTANT_PROFILE`、`QUICK_PROFILE` 与 `DEEP_PROFILE` 均绑定这四个引用，桌面助手、角色委托与 Pi CLI 的新会话均可按需加载。`prepare_pi_agent()` 默认解析随应用发布的文件路径，显式传入 `skill_paths` 时使用调用方的映射，包括空映射。
 
 当前默认 `skillLoading=native`。Adapter 在首次打开会话时将选定技能保存为独立的 `SKILL.md` 快照，通过显式 `--skill` 路径交给 Pi。系统策略只保存通用行为规则；Pi 原生目录向模型展示名称、简介和路径，由模型根据任务选择并使用 `read` 读取正文。详细流程见 [系统提示实现](https://github.com/earendil-works/pi/blob/v1.0.4/packages/coding-agent/src/core/system-prompt.ts)。四份技能正文不再提前加入系统提示。
 
@@ -38,6 +38,14 @@ Pi 的 `read`、`bash`、`powershell`、`edit`、`write`、`grep`、`find`、`ls
 恢复已有 Pi 会话时使用原快照，不重新读取改变后的资源。旧会话的技能引用也保持原值；升级后要体验新技能，应新建助手 session。修改已发布的技能时更新版本和引用，已有快照不自动迁移。
 
 桌面资源准备脚本已经包含 `assets/`，无需新增下载包或另一份模型配置。首批技能是自包含文本；以后增加 `references/` 或 `scripts/` 时，需要同步实现支持文件快照。
+
+## 使用说明的写法
+
+`shinsekai-guide` 有两个读者：接任务的助手把它当技能读，小窗里的角色用 `read_skill("app_guide")` 读（`application/characters/read_app_guide.py`，前面附上当前的设置）。改界面时一起改它：
+
+- 「」只用来写界面上的原文。`test_read_app_guide.py` 会逐个和 `zh_CN` 文案比对，按钮改了名而说明没改，测试就不过。
+- 全文要能放进一次工具结果（默认 6000 字符，换行算两个），超出的话中间会被截掉，同一个测试会检查。
+- 只写用户照着点的步骤，不写工具用法和内部实现；改了内容要升版本号。
 
 ## 人物创建流程与工具接入
 

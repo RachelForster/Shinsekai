@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -20,6 +21,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
@@ -62,6 +64,10 @@ class MainActivity : TauriActivity() {
     @Volatile
     private var chatStageActive: Boolean = false
 
+    /** A sheet or dialog is open in the page and Back closes it, so the floating question stands aside. */
+    @Volatile
+    private var pageClosesOnBack: Boolean = false
+
     /** Asked at most once per process: a denial must not turn every connection update into a new prompt. */
     @Volatile
     private var notificationPermissionRequested: Boolean = false
@@ -88,7 +94,7 @@ class MainActivity : TauriActivity() {
   /** Back in a chat asks whether to float; see [FloatingBackPrompt]. */
   private val backPrompt = FloatingBackPrompt(
     this,
-    shouldAsk = { chatStageActive && !floatingSessionActive && !rendererLost },
+    shouldAsk = { chatStageActive && !pageClosesOnBack && !floatingSessionActive && !rendererLost },
     enterFloating = { enterFloatingMode() },
   )
 
@@ -393,6 +399,28 @@ class MainActivity : TauriActivity() {
     @JavascriptInterface
     fun setChatStageActive(active: Boolean) {
       activity.onChatStageActiveChanged(active)
+    }
+
+    @JavascriptInterface
+    fun setPageClosesOnBack(active: Boolean) {
+      pageClosesOnBack = active
+    }
+
+    /** The page's colours, not the system's, decide whether the icons of the status and navigation bars are light. */
+    @JavascriptInterface
+    fun setSystemBarsDark(dark: Boolean) {
+      activity.mainHandler.post {
+        WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
+          isAppearanceLightStatusBars = !dark
+          isAppearanceLightNavigationBars = !dark
+        }
+        // Android 8 and 9 have a coloured navigation bar, set once from the system's own scheme by enableEdgeToEdge().
+        if (Build.VERSION.SDK_INT in Build.VERSION_CODES.O..Build.VERSION_CODES.P) {
+          @Suppress("DEPRECATION")
+          activity.window.navigationBarColor =
+            if (dark) Color.argb(0x80, 0x1b, 0x1b, 0x1b) else Color.argb(0xe6, 0xff, 0xff, 0xff)
+        }
+      }
     }
 
     /** Current keyboard height in CSS px; later changes arrive as the `shinsekai:keyboard-inset` window event. */

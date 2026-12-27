@@ -38,6 +38,20 @@ export function draftsDiffer(draft: VoiceRefRowDraft, saved: VoiceReference): bo
   );
 }
 
+/** Leaves out the rows that the server has as they were typed. */
+export function unsavedVoiceRows(
+  voiceReferences: readonly VoiceReference[],
+  rows: Record<string, VoiceRefRowDraft>,
+): Record<string, VoiceRefRowDraft> {
+  const saved = new Map(voiceReferences.map((ref) => [ref.id, ref]));
+  return Object.fromEntries(
+    Object.entries(rows).filter(([id, row]) => {
+      const ref = saved.get(id);
+      return !ref || draftsDiffer(row, ref);
+    }),
+  );
+}
+
 export function computeVoiceRefTagErrors(
   voiceReferences: readonly VoiceReference[],
   draftEdits: Record<string, VoiceRefRowDraft>,

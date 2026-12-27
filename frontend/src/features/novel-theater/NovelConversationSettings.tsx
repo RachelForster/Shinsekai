@@ -16,6 +16,7 @@ import {
   type CastMappingRow,
 } from "./CastMappingTable";
 import { NovelNameModeField, hasDuplicateCastTargets } from "./NovelNameModeField";
+import "./NovelActions.css";
 
 export function NovelConversationSettings({
   conversationId,

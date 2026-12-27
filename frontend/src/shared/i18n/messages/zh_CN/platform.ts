@@ -16,6 +16,7 @@ export const platformZhCNMessages = {
   "error.chat_already_running": "进程已经在运行中。",
   "error.chat_closing": "聊天会话正在关闭，请稍后再启动。",
   "error.chat_history_missing": "未找到聊天记录（*.json）。请先在主窗口进行过对话。",
+  "error.character_talk_failed": "没有收到回答：{reason}",
   "error.chat_message_empty": "消息内容不能为空。",
   "error.chat_no_history_file": "没有已关联的聊天历史文件。",
   "error.chat_not_ready": "启动失败: 实时聊天会话未就绪，请稍后重试。",
@@ -86,6 +87,9 @@ export const platformZhCNMessages = {
   "plat.http.taskCancelled": "任务已取消。",
   "plat.http.taskEmptyResult": "任务完成但没有返回结果。",
   "plat.http.taskFailed": "任务失败。",
+  "plat.preview.talk.reply": "这里是预览，我只会重复你的话：{text}",
+  "plat.preview.talk.handedOver": "我去看看，结果会显示在这里。",
+  "plat.preview.talk.result": "看完了。这里是预览，没有真的检查。",
   "plat.preview.agent.reply":
     "这是助手聊天的浏览器预览。连接新世界应用后，可以使用已配置的模型与助手对话。\n\nThis is a browser preview. Connect to the Shinsekai app to chat with your configured model.",
   "plat.preview.bg.defaultTag": "室内，柔和光线，安静氛围",

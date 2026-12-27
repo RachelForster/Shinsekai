@@ -485,7 +485,7 @@ async for chunk in resp:
 
 | 分类 | 变量名 |
 | --- | --- |
-| **主题种子与配色模式** | `--theme-accent`（用户可实时更改，默认 `#d4788e`）；`:root` 自动绑定 `color-scheme` 及 `data-color-scheme="light" \| "dark"` |
+| **主题种子与配色模式** | `--theme-accent`（用户可实时更改，默认 `#d4788e`，宿主是「暮色」时默认 `#a58cf2`）；`:root` 自动绑定 `color-scheme` 及 `data-color-scheme="light" \| "dark"`（「暮色」对插件来说是 `dark`） |
 | **背景色** | `--color-bg-app`、`--color-bg-sidebar`、`--color-bg-panel`、`--color-bg-input`、`--color-chat-surface`、`--color-chat-toolbar` |
 | **浮层与遮罩** | `--color-surface`、`--color-surface-raised`、`--color-surface-hover`、`--color-backdrop`、`--color-scrim` |
 | **边框与交互态** | `--color-border`、`--color-border-hover`、`--color-control-hover`、`--color-control-active`、`--color-btn-surface`、`--color-btn-surface-hover` |

@@ -173,6 +173,8 @@ export interface TemplateEditorContext {
   initSpritePath: string;
   isCreating: boolean;
   isLoading: boolean;
+  /** The last options are back. What is chosen before that would be replaced. */
+  optionsRestored: boolean;
   launchPending: boolean;
   maxDialogItems: number;
   maxSpeechChars: number;

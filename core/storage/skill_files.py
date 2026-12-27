@@ -56,6 +56,11 @@ def _description(header: str, body: str) -> str:
     return " ".join(str(value).split())[:MAX_DESCRIPTION_CHARS]
 
 
+def read_skill_body(path: Path) -> str:
+    """The text of one skill file that ships with the app, without its front matter."""
+    return _split(path.read_text(encoding="utf-8-sig"))[1].strip()
+
+
 class SkillFolder:
     def __init__(self, folder: Path) -> None:
         self.folder = folder
@@ -88,4 +93,4 @@ class SkillFolder:
         return SkillFile(name, _description(header, body), text[:MAX_SKILL_CHARS])
 
 
-__all__ = ["MAX_DESCRIPTION_CHARS", "MAX_SKILL_CHARS", "MAX_SKILL_FILES", "SkillFile", "SkillFolder"]
+__all__ = ["MAX_DESCRIPTION_CHARS", "MAX_SKILL_CHARS", "MAX_SKILL_FILES", "SkillFile", "SkillFolder", "read_skill_body"]

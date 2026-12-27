@@ -1,10 +1,6 @@
 import type { ReactNode } from "react";
 import {
-  Bot,
-  Camera,
-  FileText,
   History,
-  ImagePlus,
   Lock,
   Mic,
   MicOff,
@@ -14,7 +10,6 @@ import {
   RotateCcw,
   ScanLine,
   Settings,
-  ShieldCheck,
   Shirt,
   SlidersHorizontal,
   Unlock,
@@ -26,7 +21,6 @@ import {
 import type { TranslateFn } from "../../../shared/i18n";
 import type { ChatCommand } from "../../../shared/platform/types";
 import { ToolbarButton } from "../../../shared/ui";
-import type { AgentWorkWindowState } from "../hooks/useAgentWorkWindow";
 
 export const DESKTOP_CONTROL_ORDER = [
   "lock",
@@ -76,22 +70,6 @@ export const MOBILE_CONTROL_ORDER = [
   "close",
 ] as const;
 
-/** Phone bar: the row of icons under the input field. These stay on it; the rest opens from "more". */
-export const PHONE_BAR_INLINE = ["asr", "attach-image", "take-photo", "history", "auto"] as const;
-export const PHONE_BAR_OVERFLOW = [
-  "agent-work",
-  "agent-level",
-  "outfit",
-  "attach-file",
-  "reroll",
-  "chat-settings",
-  "config",
-  "screen-share",
-  "screen-settings",
-  "video-call",
-  "close",
-] as const;
-
 export interface DialogControlItem {
   active?: boolean;
   ariaControls?: string;
@@ -110,17 +88,6 @@ export interface DialogControlItem {
 }
 
 export type MobileDialogControlItem = DialogControlItem;
-
-export interface DialogStagePhoneBar {
-  /** The assistant's work window; left out where no computer runs an assistant. */
-  agentWork?: Pick<AgentWorkWindowState, "close" | "isOpen" | "open">;
-  /** Attachments cannot be added right now (replay, or the input is disabled). */
-  disabled?: boolean;
-  onPickAttachments: (kind: "image" | "file") => void;
-  onTakePhoto?: () => void;
-  /** Voice input is available on this stage. */
-  voice: boolean;
-}
 
 export interface DialogControlsBuilderInput {
   asrEnabled: boolean;
@@ -333,66 +300,6 @@ export function buildDialogControlCatalog({
           label: t(videoCallActive ? "chat.actionBar.stopVideoCall" : "chat.actionBar.videoCall"),
           onClick: onToggleVideoCall,
           priority: DESKTOP_CONTROL_PRIORITY["video-call"],
-        }
-      : undefined,
-  };
-}
-
-export function buildPhoneBarControlCatalog(
-  input: DialogControlsBuilderInput,
-  phoneBar: DialogStagePhoneBar,
-  { levelOpen, onToggleLevel }: { levelOpen: boolean; onToggleLevel: () => void },
-): Partial<Record<string, DialogControlItem>> {
-  const { t } = input;
-  const { agentWork } = phoneBar;
-  return {
-    ...buildDialogControlCatalog(input),
-    "agent-level": agentWork && {
-      active: levelOpen,
-      ariaHasPopup: "dialog",
-      ariaLabel: t("agent.level.title"),
-      icon: <ShieldCheck aria-hidden className="button__icon" />,
-      id: "agent-level",
-      label: t("agent.level.title"),
-      onClick: onToggleLevel,
-      priority: 60,
-    },
-    "agent-work": agentWork && {
-      active: agentWork.isOpen,
-      ariaLabel: t("agent.work.title"),
-      icon: <Bot aria-hidden className="button__icon" />,
-      id: "agent-work",
-      label: t("agent.work.title"),
-      onClick: () => (agentWork.isOpen ? agentWork.close() : agentWork.open()),
-      priority: 65,
-    },
-    "attach-file": {
-      ariaLabel: t("chat.input.attachFile"),
-      disabled: phoneBar.disabled,
-      icon: <FileText aria-hidden className="button__icon" />,
-      id: "attach-file",
-      label: t("chat.input.attachFile"),
-      onClick: () => phoneBar.onPickAttachments("file"),
-      priority: 55,
-    },
-    "attach-image": {
-      ariaLabel: t("chat.input.attachImage"),
-      disabled: phoneBar.disabled,
-      icon: <ImagePlus aria-hidden className="button__icon" />,
-      id: "attach-image",
-      label: t("chat.input.attachImage"),
-      onClick: () => phoneBar.onPickAttachments("image"),
-      priority: 90,
-    },
-    "take-photo": phoneBar.onTakePhoto
-      ? {
-          ariaLabel: t("chat.input.takePhoto"),
-          disabled: phoneBar.disabled,
-          icon: <Camera aria-hidden className="button__icon" />,
-          id: "take-photo",
-          label: t("chat.input.takePhoto"),
-          onClick: phoneBar.onTakePhoto,
-          priority: 85,
         }
       : undefined,
   };

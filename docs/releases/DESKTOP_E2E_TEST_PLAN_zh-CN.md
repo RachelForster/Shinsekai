@@ -13,8 +13,8 @@
 
 | 现有位置 | 运行模式 | 当前覆盖与主要局限 |
 | --- | --- | --- |
-| `frontend/e2e/functionality.spec.ts`（898 行） | 前半段浏览器 Preview / `__SHINSEKAI_IPC__` Mock；后半段需手动起 Bridge 并传 `SHINSEKAI_API_BASE` + `SHINSEKAI_PROJECT_ROOT` | 聊天链路依赖脚本化假节点 `test/e2e/live_bridge_runtime.yaml`（`ScriptedLiveBridgeNode`），不经过真实 `LLMManager` / 云端 TTS / T2I 适配器；部分路由与控件仍沿用旧 `/settings/launch` 语义（现行已于 `AppRoutes.tsx` 重定向至 `/settings/templates`）。 |
-| `frontend/e2e_cuj_test/`（18 个 spec） | 浏览器 Preview（`createBrowserPreviewPlatform()`）或注入 `__SHINSEKAI_IPC__` | 存在大量 `test.skip` 占位（如 `character-management` 0/4、`error-recovery` 0/4、`live-bridge` 0/4、`responsive-visual` 0/3、`background-management` 1/5）；部分用例依赖 `.field-row` 下标定位与硬编码中文文案；`playwright.cuj.config.ts` 未自管 `webServer` 且硬编码 `channel: "msedge"`。 |
+| `frontend/e2e/{functionality,live-chat}.spec.ts`（207 + 378 行，共 12 个用例） | 需手动起 Bridge 并传 `SHINSEKAI_API_BASE` + `SHINSEKAI_PROJECT_ROOT`，缺少时全部跳过 | 聊天链路依赖脚本化假节点 `test/e2e/live_bridge_runtime.yaml`（`ScriptedLiveBridgeNode`），不经过真实 `LLMManager` / 云端 TTS / T2I 适配器；部分路由与控件仍沿用旧 `/settings/launch` 语义（现行已于 `AppRoutes.tsx` 重定向至 `/settings/templates`）。 |
+| `frontend/e2e_cuj_test/`（32 个 spec） | 浏览器 Preview（`createBrowserPreviewPlatform()`）或注入 `__SHINSEKAI_IPC__`；`live-bridge` 用浏览器内的替身应答 HTTP | 已无 `test.skip` 占位，但只跑内存预览数据，不经过真实 Bridge、聊天子进程与模型；用例依赖硬编码中文文案；`playwright.cuj.config.ts` 未自管 `webServer` 且硬编码 `channel: "msedge"`。 |
 | `frontend/e2e/{stage-ui,visual,*-smoke}.spec.ts` | 纯前端主题预览 / 视觉快照 / 本地媒体文件 | `stage-ui.spec.ts` 仅覆盖主题预览器 UI；`visual.spec.ts` 仅有 Linux 基线；L2D / MMD / VRM 冒烟依赖本地素材默认跳过。 |
 | `test/e2e/{test_chat_flow,test_frontend_bridge_live_chat_path}.py` | Python `MockLLMAdapter` 或手工起 Bridge + `ScriptedLiveBridgeNode` | 不经真实浏览器渲染与真实云端模型调用，且 live 路径在 CI 中因缺少环境变量始终跳过。 |
 | `.github/workflows/*.yml` | 单元 / 架构守卫 / 打包校验 / MSI→NSIS 迁移 | **目前没有任何一条 CI workflow 执行 Playwright E2E**；发版前主路径仍依赖 `GENERAL_TEST_PLAN_zh-CN.md` 人工回归。 |

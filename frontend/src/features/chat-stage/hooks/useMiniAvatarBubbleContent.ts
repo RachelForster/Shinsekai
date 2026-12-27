@@ -16,11 +16,11 @@ interface UseMiniAvatarBubbleContentOptions {
   notificationVisible: boolean;
   reaction?: ChatStageSpriteReaction | null;
   sessionId: string | undefined;
-  toolConfirmation?: ChatToolConfirmation | null;
+  toolConfirmationShown: boolean;
   watchingNotice?: string;
 }
 
-/** Decides what the single mini avatar bubble shows: a line, a reaction, or a lasting notice. */
+/** Decides what the single mini avatar bubble shows: a line, a reaction, a notice, or a lasting notice. */
 export function useMiniAvatarBubbleContent({
   canAdvance,
   dismissLine,
@@ -33,7 +33,7 @@ export function useMiniAvatarBubbleContent({
   notificationVisible,
   reaction,
   sessionId,
-  toolConfirmation,
+  toolConfirmationShown,
   watchingNotice,
 }: UseMiniAvatarBubbleContentOptions) {
   const [closedReaction, setClosedReaction] = useState<string | null>(null);
@@ -43,7 +43,7 @@ export function useMiniAvatarBubbleContent({
 
   const lineOpen = lineAvailable && !lineHidden;
   const noticeText = (notificationVisible && notificationText?.trim()) || "";
-  const neededNow = Boolean(toolConfirmation) || hasInteractiveOptions || isThinking || Boolean(noticeText) || lineOpen;
+  const neededNow = toolConfirmationShown || hasInteractiveOptions || isThinking || Boolean(noticeText) || lineOpen;
   // A reaction fills the bubble only while nothing else needs it.
   const reactionText = reactionPlaying && !neededNow && !isSpeaking && !canAdvance ? (reaction?.text.trim() ?? "") : "";
   const contentVisible = neededNow || Boolean(reactionText);

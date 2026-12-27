@@ -1,7 +1,7 @@
 import { ChevronDown, Coins, RefreshCw, Users } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
-import type { UsageRange } from "../hooks/useUsageCost";
+import { USAGE_RANGES, type UsageRange } from "../hooks/useUsageCost";
 
 type UsageToolbarProps = {
   /** Set inside a chat: the panel then covers that chat's cast only and names it instead of offering a choice. */
@@ -17,8 +17,6 @@ type UsageToolbarProps = {
   refreshing: boolean;
   onRefresh: () => void;
 };
-
-const RANGES: UsageRange[] = ["session", "today", "all"];
 
 /** Whose usage, over which period, in which currency; and fetching new prices. */
 export function UsageToolbar(props: UsageToolbarProps) {
@@ -48,7 +46,7 @@ export function UsageToolbar(props: UsageToolbarProps) {
         </label>
       )}
       <div className="usage-cost__tabs" role="tablist">
-        {RANGES.map((item) => (
+        {USAGE_RANGES.map((item) => (
           <button
             aria-selected={range === item}
             className="usage-cost__tab"

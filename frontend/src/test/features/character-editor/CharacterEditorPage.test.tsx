@@ -344,7 +344,10 @@ describe("CharacterEditorPage", () => {
       name,
       sprites: [{ ...character.sprites[index], voice_path: "D:/voices/mika.wav", voice_text: text }],
     }));
-    mockSaveSpriteVoiceType.mockResolvedValue(undefined);
+    mockSaveSpriteVoiceType.mockImplementation(async (_name: string, index: number, voice_type: string) => {
+      const [row] = (await mockListCharacters()) as Character[];
+      return { ...row, sprites: row.sprites.map((sprite, i) => (i === index ? { ...sprite, voice_type } : sprite)) };
+    });
     mockTranslateCharacterFields.mockResolvedValue({
       characterSetting: "Translated setting.",
       emotionTags: "Sprite 1: smile\n",

@@ -283,11 +283,13 @@ describe("ApiTtsPanel", () => {
     renderPage();
 
     await screen.findByRole("heading", { name: "语音合成（TTS）" });
-    expect(document.getElementById("api-tts")).not.toBeNull();
-    expect(screen.getAllByRole("radio").map((el) => el.textContent)).toEqual([
-      expect.stringContaining("关闭语音"),
-      expect.stringContaining("云端 API"),
-    ]);
+    const ttsSection = document.getElementById("api-tts")!;
+    expect(ttsSection).not.toBeNull();
+    expect(
+      within(ttsSection)
+        .getAllByRole("radio")
+        .map((el) => el.textContent),
+    ).toEqual([expect.stringContaining("关闭语音"), expect.stringContaining("云端 API")]);
     expect(screen.queryByRole("radio", { name: /本地 \/ 自建服务/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "选择整合包" })).not.toBeInTheDocument();
     expect(mocks.getTtsBundleRecommendation).not.toHaveBeenCalled();

@@ -215,6 +215,21 @@ describe("TemplateEditorPage SessionBehavior selection", () => {
     );
   });
 
+  it.each([
+    ["session", mocks.getTemplateSession, null],
+    ["templates", mocks.listTemplates, [template]],
+  ])("takes no choice until the last options are back (slow %s)", async (_slow, query, result) => {
+    let answer = () => undefined as void;
+    query.mockReturnValue(new Promise((resolve) => (answer = () => resolve(result))));
+    renderEditor({ createOnly: true });
+    const page = (await screen.findByRole("button", { name: "Edit characters" })).closest(".template-page");
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 50))));
+    expect(page).toHaveAttribute("inert");
+
+    await act(async () => answer());
+    await waitFor(() => expect(page).not.toHaveAttribute("inert"));
+  });
+
   it("restores saved behaviorId and behaviorConfig on quick restart", async () => {
     mocks.listPluginSessionBehaviors.mockResolvedValue([
       {

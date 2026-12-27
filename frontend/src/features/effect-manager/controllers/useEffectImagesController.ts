@@ -12,7 +12,8 @@ import { numberedTags, tagContents } from "../../../shared/assets/assetText";
 import { TAG_PREFIX_IMAGE } from "../../../shared/constants";
 import { useI18n } from "../../../shared/i18n";
 import { useToast, withSectionBusy } from "../../../shared/ui";
-import type { EffectPageContext } from "../effectContext";
+import type { EffectJob, EffectPageContext } from "../effectContext";
+import { mergeEffectTags } from "../effectDraft";
 
 export function useEffectImagesController(ctx: EffectPageContext) {
   const { showToast } = useToast();
@@ -27,9 +28,12 @@ export function useEffectImagesController(ctx: EffectPageContext) {
   }, [ctx.selectedEffectKey]);
 
   const imageUploadMutation = useMutation(
-    withSectionBusy(ctx.beginSectionBusy, "effect-images", {
-      mutationFn: (paths: string[]) =>
-        uploadEffectImages({ imageTags: ctx.draft.image_tags, name: ctx.currentEffectName, paths }),
+    withSectionBusy(ctx.beginSectionTurn, "effect-images", {
+      mutationFn: async ({ draft, key, name, paths }: EffectJob & { paths: string[] }) => {
+        const { former, listed } = ctx.versionsBefore({ draft, key });
+        const imageTags = mergeEffectTags("image", draft, listed, [listed]);
+        return { effect: await uploadEffectImages({ imageTags, name: ctx.nameNow({ key, name }), paths }), former };
+      },
       onError(error) {
         showToast({
           kind: "error",
@@ -37,12 +41,12 @@ export function useEffectImagesController(ctx: EffectPageContext) {
           title: t("effect.asset.uploadImage"),
         });
       },
-      onSuccess(effect) {
+      onSuccess({ effect, former }) {
         ctx.syncSavedEffect(effect, (current, saved) => ({
           ...current,
           image_audio_list: saved.image_audio_list,
           image_list: saved.image_list,
-          image_tags: saved.image_tags,
+          image_tags: mergeEffectTags("image", current, saved, former),
         }));
         showToast({ kind: "success", title: t("effect.asset.uploadImage") });
       },
@@ -51,7 +55,7 @@ export function useEffectImagesController(ctx: EffectPageContext) {
 
   const imageTagsSaveMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "effect-images", {
-      mutationFn: () => saveEffectImageTags({ imageTags: ctx.draft.image_tags, name: ctx.currentEffectName }),
+      mutationFn: (request: { imageTags: string; name: string }) => saveEffectImageTags(request),
       onError(error) {
         showToast({
           kind: "error",
@@ -59,16 +63,22 @@ export function useEffectImagesController(ctx: EffectPageContext) {
           title: t("common.saveFailed"),
         });
       },
-      onSuccess(effect) {
-        ctx.syncSavedEffect(effect, (current, saved) => ({ ...current, image_tags: saved.image_tags }));
+      onSuccess(effect, { imageTags }) {
+        ctx.syncSavedEffect(effect, (current, saved) => ({
+          ...current,
+          image_tags: current.image_tags === imageTags ? saved.image_tags : current.image_tags,
+        }));
         showToast({ kind: "success", title: t("effect.action.saveImageTags") });
       },
     }),
   );
 
   const imageDeleteMutation = useMutation(
-    withSectionBusy(ctx.beginSectionBusy, "effect-images", {
-      mutationFn: (index: number) => deleteEffectImage(ctx.currentEffectName, index),
+    withSectionBusy(ctx.beginSectionTurn, "effect-images", {
+      mutationFn: async ({ draft, index, key, name }: EffectJob & { index: number }) => {
+        const { former } = ctx.versionsBefore({ draft, key });
+        return { effect: await deleteEffectImage(ctx.nameNow({ key, name }), index), former };
+      },
       onError(error) {
         showToast({
           kind: "error",
@@ -76,12 +86,12 @@ export function useEffectImagesController(ctx: EffectPageContext) {
           title: t("common.deleteFailed"),
         });
       },
-      onSuccess(effect) {
+      onSuccess({ effect, former }) {
         ctx.syncSavedEffect(effect, (current, saved) => ({
           ...current,
           image_audio_list: saved.image_audio_list,
           image_list: saved.image_list,
-          image_tags: saved.image_tags,
+          image_tags: mergeEffectTags("image", current, saved, former),
         }));
         setSelectedImageIndexes([]);
       },
@@ -90,8 +100,7 @@ export function useEffectImagesController(ctx: EffectPageContext) {
 
   const imageAudioUploadMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "effect-images", {
-      mutationFn: ({ index, path }: { index: number; path: string }) =>
-        uploadEffectImageAudio({ index, name: ctx.currentEffectName, path }),
+      mutationFn: (request: { index: number; name: string; path: string }) => uploadEffectImageAudio(request),
       onError(error) {
         showToast({
           kind: "error",
@@ -108,10 +117,10 @@ export function useEffectImagesController(ctx: EffectPageContext) {
 
   const imageAudioBatchUploadMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "effect-images", {
-      mutationFn: async ({ indexes, path }: { indexes: number[]; path: string }) => {
+      mutationFn: async ({ indexes, name, path }: { indexes: number[]; name: string; path: string }) => {
         let effect: Effect | null = null;
         for (const index of indexes) {
-          effect = await uploadEffectImageAudio({ index, name: ctx.currentEffectName, path });
+          effect = await uploadEffectImageAudio({ index, name, path });
         }
         if (!effect) throw new Error(t("effect.asset.noSelectedImage"));
         return effect;
@@ -181,14 +190,14 @@ export function useEffectImagesController(ctx: EffectPageContext) {
   return {
     allImagesSelected,
     batchAudioPending: imageAudioBatchUploadMutation.isPending,
-    deleteImage: (index: number) => imageDeleteMutation.mutate(index),
+    deleteImage: (index: number) => imageDeleteMutation.mutate({ ...ctx.captureJob(), index }),
     deleteImagePending: imageDeleteMutation.isPending,
     handleUploadImage,
     imageAudioBatchPickerOpen,
     imageAudioTargetIndex,
     imageRowTags,
     imageUploadPickerOpen,
-    saveImageTags: () => imageTagsSaveMutation.mutate(),
+    saveImageTags: () => imageTagsSaveMutation.mutate({ imageTags: ctx.draft.image_tags, name: ctx.currentEffectName }),
     saveImageTagsPending: imageTagsSaveMutation.isPending,
     selectedImageIndexes,
     selectedImageIndexSet,
@@ -200,13 +209,13 @@ export function useEffectImagesController(ctx: EffectPageContext) {
     updateImageRowTag,
     uploadBatchAudio: (path: string) => {
       const indexes = selectedImageIndexes.filter((index) => index >= 0 && index < ctx.draft.image_list.length);
-      if (indexes.length) imageAudioBatchUploadMutation.mutate({ indexes, path });
+      if (indexes.length) imageAudioBatchUploadMutation.mutate({ indexes, name: ctx.currentEffectName, path });
     },
     uploadImagePending: imageUploadMutation.isPending,
-    uploadImages: (paths: string[]) => imageUploadMutation.mutate(paths),
+    uploadImages: (paths: string[]) => imageUploadMutation.mutate({ ...ctx.captureJob(), paths }),
     uploadSingleImageAudio: (path: string) => {
       if (imageAudioTargetIndex !== null) {
-        imageAudioUploadMutation.mutate({ index: imageAudioTargetIndex, path });
+        imageAudioUploadMutation.mutate({ index: imageAudioTargetIndex, name: ctx.currentEffectName, path });
       }
     },
   };

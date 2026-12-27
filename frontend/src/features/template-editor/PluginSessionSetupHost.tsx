@@ -37,7 +37,12 @@ export function PluginSessionSetupHost({ behavior, ...editorProps }: PluginSessi
   return (
     <div className="page template-page plugin-setup-page">
       {frontendUrl && bridge.src ? (
-        <section className="plugin-setup-page__frame-wrap" data-iframe-loaded={isLoaded ? "true" : "false"}>
+        <section
+          className="plugin-setup-page__frame-wrap"
+          data-iframe-loaded={isLoaded ? "true" : "false"}
+          // As on the ordinary page, nothing can be chosen until the last options are back.
+          {...(ctx.optionsRestored ? undefined : { inert: "" })}
+        >
           {!isLoaded ? (
             <SkeletonLoader className="plugin-setup-page__skeleton" label={t("plugin.page.loading")} variant="page" />
           ) : null}

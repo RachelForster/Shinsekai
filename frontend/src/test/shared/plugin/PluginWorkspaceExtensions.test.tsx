@@ -320,7 +320,7 @@ describe("workspace plugin SDK UI extensions", () => {
               future={{ v7_relativeSplatPath: true, v7_startTransition: true }}
               initialEntries={["/settings/templates"]}
             >
-              <SidebarNav assistantOpen={false} onAssistantToggle={vi.fn()} />
+              <SidebarNav />
               <div data-testid="main-col">
                 <PageSectionHost ctx={{}} sections={descriptors} slot="main" />
               </div>

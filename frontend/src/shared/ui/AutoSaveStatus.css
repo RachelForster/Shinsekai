@@ -63,7 +63,7 @@
 }
 
 .identity-field-group > .input {
-  min-width: 160px;
+  min-width: min(100%, 160px);
   flex: 1 1 200px;
 }
 

@@ -17,6 +17,7 @@ export interface VrmAmbientInput {
 }
 
 type VrmAmbientTarget = {
+  meta: Pick<VRM["meta"], "metaVersion">;
   humanoid: Pick<VRM["humanoid"], "getNormalizedBoneNode">;
   lookAt?: Pick<NonNullable<VRM["lookAt"]>, "autoUpdate" | "yaw" | "pitch" | "reset"> | null;
   expressionManager?: Pick<NonNullable<VRM["expressionManager"]>, "getExpression" | "setValue"> | null;
@@ -61,11 +62,13 @@ export function createVrmAmbientPose(vrm: VrmAmbientTarget) {
   const saved: SavedBone[] = [];
   const savedExpressions: SavedExpression[] = [];
   let lookAtDriven = false;
+  // VRM 0.x bones face -Z, so the same pitch or roll tilts them the other way; yaw is unaffected.
+  const tilt = vrm.meta.metaVersion === "0" ? -1 : 1;
 
   const rotate = (node: THREE.Object3D, pitch: number, yaw: number, roll: number) => {
     if (!Number.isFinite(pitch) || !Number.isFinite(yaw) || !Number.isFinite(roll) || (!pitch && !yaw && !roll)) return;
     saved.push({ node, base: node.quaternion.clone() });
-    euler.set(pitch, yaw, roll, "YXZ");
+    euler.set(pitch * tilt, yaw, roll * tilt, "YXZ");
     delta.setFromEuler(euler);
     node.quaternion.multiply(delta);
   };
@@ -114,7 +117,8 @@ export function createVrmAmbientPose(vrm: VrmAmbientTarget) {
             }
           }
           expressionLookAt.yaw = THREE.MathUtils.radToDeg(input.gaze.yaw) * EXPRESSION_LOOK_AT_SCALE;
-          expressionLookAt.pitch = THREE.MathUtils.radToDeg(input.gaze.pitch) * EXPRESSION_LOOK_AT_SCALE;
+          // three-vrm looks down for a positive pitch, on both VRM versions; the gaze looks up.
+          expressionLookAt.pitch = -THREE.MathUtils.radToDeg(input.gaze.pitch) * EXPRESSION_LOOK_AT_SCALE;
           lookAtDriven = true;
         }
       } else if (expressionLookAt && lookAtDriven) {

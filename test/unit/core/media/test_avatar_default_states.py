@@ -7,6 +7,8 @@ import math
 import struct
 from pathlib import Path
 
+import pytest
+
 from core.media.avatar.l2d import Live2DAdapter
 from core.media.avatar.mmd import MmdAdapter
 from core.media.avatar.vrm import VrmAssetAdapter
@@ -121,8 +123,8 @@ def test_vrm1_and_vrm0_default_states_generate_emotions_and_natural_arms_down(tm
     states1 = adapter.default_states(vrm1)
     assert [item.tag_key for item in states1] == ["neutral", "happy", "angry", "sad", "relaxed", "surprised"]
     assert states1[0].state["expressions"] == {}
-    assert math.isclose(states1[0].state["bones"]["leftUpperArm"][2], math.sin(0.6))
-    assert math.isclose(states1[0].state["bones"]["rightUpperArm"][2], -math.sin(0.6))
+    assert math.isclose(states1[0].state["bones"]["leftUpperArm"][2], -math.sin(0.6))
+    assert math.isclose(states1[0].state["bones"]["rightUpperArm"][2], math.sin(0.6))
     assert states1[1].state["expressions"] == {"happy": 1.0}
     for item in states1:
         assert adapter.parse_state(vrm1, item.state) == item.state
@@ -151,10 +153,52 @@ def test_vrm1_and_vrm0_default_states_generate_emotions_and_natural_arms_down(tm
     states0 = adapter.default_states(vrm0)
     assert [item.tag_key for item in states0] == ["neutral", "happy", "sad", "relaxed", "surprised"]
     assert list(states0[0].state["bones"]) == ["leftUpperArm"]  # Out-of-bounds rightUpperArm node ignored.
+    assert math.isclose(states0[0].state["bones"]["leftUpperArm"][2], math.sin(0.6))
     assert states0[1].state["expressions"] == {"happy": 1.0}
     assert states0[4].state["expressions"] == {"Surprised": 1.0}
     for item in states0:
         assert adapter.parse_state(vrm0, item.state) == item.state
+
+
+@pytest.mark.parametrize(
+    ("extensions", "left_arm_x"),
+    [
+        # VRM 1.0 models face +Z, so their left arm points to +X.
+        (
+            {
+                "VRMC_vrm": {
+                    "humanoid": {"humanBones": {"leftUpperArm": {"node": 0}, "rightUpperArm": {"node": 1}}},
+                    "expressions": {"preset": {"happy": {}}},
+                }
+            },
+            1,
+        ),
+        # VRM 0.x models face -Z, so their left arm points to -X.
+        (
+            {
+                "VRM": {
+                    "humanoid": {"humanBones": [{"bone": "leftUpperArm", "node": 0}, {"bone": "rightUpperArm", "node": 1}]},
+                    "blendShapeMaster": {"blendShapeGroups": [{"name": "Joy", "presetName": "joy"}]},
+                }
+            },
+            -1,
+        ),
+    ],
+    ids=["vrm-1.0", "vrm-0.x"],
+)
+def test_vrm_starter_presets_lower_both_arms(tmp_path, extensions, left_arm_x):
+    model = _write_glb(
+        tmp_path / "model.vrm",
+        {"asset": {"version": "2.0"}, "nodes": [{"name": "lArm"}, {"name": "rArm"}], "extensions": extensions},
+    )
+    states = VrmAssetAdapter().default_states(model)
+    assert [item.tag_key for item in states] == ["neutral", "happy"]
+    for item in states:
+        for bone, arm_x in (("leftUpperArm", left_arm_x), ("rightUpperArm", -left_arm_x)):
+            x, y, z, w = item.state["bones"][bone]
+            assert (x, y) == (0.0, 0.0)
+            # Height of the hand after turning the T-pose arm around Z.
+            assert math.isclose(arm_x * 2 * z * w, -math.sin(1.2))
 
 
 def test_mmd_default_states_matches_jp_en_emotion_morphs_and_mouth_blink_bindings(tmp_path):
@@ -194,3 +238,34 @@ def test_mmd_default_states_matches_jp_en_emotion_morphs_and_mouth_blink_binding
     assert states[4].state["morphs"] == {"びっくり": 1.0}
     for item in states:
         assert adapter.parse_state(expressive, item.state) == item.state
+
+
+@pytest.mark.parametrize(
+    ("morphs", "mouth", "blink"),
+    [
+        ([("口開", "", 3), ("あ", "a", 3), ("瞬き", "", 2), ("まばたき", "blink", 2)], "口開", "瞬き"),
+        ([("ワ", "a", 3), ("あ", "", 3), ("ウィンク", "blink", 2), ("まばたき", "", 2)], "ワ", "ウィンク"),
+        ([("い", "i", 3), ("あ", "a", 3), ("笑い", "smile", 2), ("まばたき", "blink", 2)], "あ", "まばたき"),
+        ([("眉", "brow", 1), ("口角", "", 3), ("目", "", 2)], "口角", "目"),
+    ],
+    ids=["alias-order", "english-name", "name-before-panel", "panel-only"],
+)
+def test_mmd_mouth_and_blink_follow_the_players_file_order(tmp_path, morphs, mouth, blink):
+    # Same rule as detectBindings in frontend/src/modules/character-visual/adapters/mmd/state.ts.
+    model = tmp_path / "model.pmx"
+    model.write_bytes(_pmx_with_morphs(morphs))
+    states = MmdAdapter().default_states(model)
+    assert states
+    assert {(item.state["mouthMorph"], item.state["blinkMorph"]) for item in states} == {(mouth, blink)}
+
+
+def test_mmd_emotions_keep_preferring_the_usual_morph_name(tmp_path):
+    model = tmp_path / "model.pmx"
+    model.write_bytes(_pmx_with_morphs([("あ", "a", 3), ("笑顔", "", 2), ("笑い", "", 2)]))
+    states = MmdAdapter().default_states(model)
+    # With no named blink morph the first eye morph is the blink, so it is not used as an emotion.
+    assert states[0].state["blinkMorph"] == "笑顔"
+    assert states[1].state["morphs"] == {"笑い": 1.0}
+
+    model.write_bytes(_pmx_with_morphs([("あ", "a", 3), ("まばたき", "blink", 2), ("笑顔", "", 2), ("笑い", "", 2)]))
+    assert MmdAdapter().default_states(model)[1].state["morphs"] == {"笑い": 1.0}

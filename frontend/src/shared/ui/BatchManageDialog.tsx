@@ -1,51 +1,25 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Download, Search, Trash2, X } from "lucide-react";
+import { Download, ListChecks, Search, Square, Trash2, X } from "lucide-react";
 
-import "./BatchManageDialog.css";
-import "./Checkbox.css";
 import { DEFAULT_CHARACTER_COLOR } from "../constants";
+import { useDismissOnBack } from "../hooks/useDismissOnBack";
+import { useIsPhoneViewport } from "../hooks/useIsPhoneViewport";
+import { useOptionalI18n } from "../i18n";
+import { BatchManageCards, type BatchManageCard } from "./BatchManageCards";
+import { BatchManageTable, type BatchManageColumn } from "./BatchManageTable";
 import { AsyncButton, Button } from "./Button";
 import { AlertDialog, Dialog } from "./Dialog";
 import { EmptyState } from "./EmptyState";
+import { IconButton } from "./IconButton";
+import { useBatchManage, type BatchRunner } from "./useBatchManage";
+import "./BatchManageDialog.css";
 
 const SAFE_HEX_COLOR_PATTERN = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 
 export function resolveSafeSwatchColor(color: string | undefined | null, fallback = DEFAULT_CHARACTER_COLOR): string {
   const trimmed = String(color ?? "").trim();
   return SAFE_HEX_COLOR_PATTERN.test(trimmed) ? trimmed : fallback;
-}
-
-export interface BatchManageColumn<T> {
-  key: string;
-  header: ReactNode;
-  render: (row: T) => ReactNode;
-  primary?: boolean;
-  align?: "left" | "center" | "right";
-  width?: string;
-  className?: string;
-}
-
-export interface BatchSequenceResult<T> {
-  succeeded: T[];
-  failed: Array<{ item: T; error: unknown }>;
-}
-
-export async function runBatchSequence<T>(
-  items: readonly T[],
-  task: (item: T) => Promise<unknown>,
-): Promise<BatchSequenceResult<T>> {
-  const succeeded: T[] = [];
-  const failed: Array<{ item: T; error: unknown }> = [];
-  for (const item of items) {
-    try {
-      await task(item);
-      succeeded.push(item);
-    } catch (error) {
-      failed.push({ item, error });
-    }
-  }
-  return { failed, succeeded };
 }
 
 export interface BatchManageDialogProps<T> {
@@ -56,12 +30,16 @@ export interface BatchManageDialogProps<T> {
   rows: readonly T[];
   getRowKey: (row: T) => string;
   getRowSearchText?: (row: T) => string;
+  /** What a phone shows for a row, as a card in place of the table. */
+  card: (row: T) => BatchManageCard;
   columns: ReadonlyArray<BatchManageColumn<T>>;
   isRowDeleteDisabled?: (row: T) => boolean;
-  onBatchDelete: (rows: T[]) => Promise<readonly string[] | void> | void;
-  onBatchExport: (rows: T[]) => Promise<void> | void;
+  onBatchDelete: BatchRunner<T>;
+  /** Left out where the app cannot write files the user can reach; there is no export button then. */
+  onBatchExport?: BatchRunner<T>;
   deletePending?: boolean;
-  exportPending?: boolean;
+  /** Rows that "select all" leaves out; they can still be ticked one by one. */
+  skipInSelectAll?: (row: T) => boolean;
   emptyTitle: string;
   emptyBody?: string;
   noResultsTitle?: string;
@@ -82,8 +60,10 @@ export interface BatchManageDialogProps<T> {
   protectedNote?: (count: number) => string;
 }
 
+/** Ticks several rows to export or delete them: a table on a wide screen, a full page of cards on a phone. */
 export function BatchManageDialog<T>({
   cancelLabel,
+  card,
   clearSearchLabel = "Clear",
   clearSelectionLabel,
   closeLabel,
@@ -97,7 +77,6 @@ export function BatchManageDialog<T>({
   emptyBody,
   emptyTitle,
   exportLabel,
-  exportPending = false,
   getRowKey,
   getRowSearchText,
   isRowDeleteDisabled,
@@ -113,340 +92,221 @@ export function BatchManageDialog<T>({
   searchPlaceholder,
   selectAllLabel,
   selectedCountLabel,
+  skipInSelectAll,
   title,
 }: BatchManageDialogProps<T>) {
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(() => new Set());
+  const { t } = useOptionalI18n();
+  const isPhone = useIsPhoneViewport();
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
-  const [localDeletePending, setLocalDeletePending] = useState(false);
-  const [localExportPending, setLocalExportPending] = useState(false);
-  const selectAllRef = useRef<HTMLInputElement | null>(null);
+  const [phoneSearchOpen, setPhoneSearchOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  const batch = useBatchManage({
+    getRowKey,
+    getRowSearchText,
+    isRowDeleteDisabled,
+    locked: deletePending,
+    open,
+    rows,
+    skipInSelectAll,
+  });
+  const { deletableRows, isBusy, run, searchQuery, selectedRows } = batch;
+  const protectedCount = selectedRows.length - deletableRows.length;
 
-  const isDeleting = deletePending || localDeletePending;
-  const isExporting = exportPending || localExportPending;
-  const isBusy = isDeleting || isExporting;
+  // While a run is going the window stays, and the phone's back button must not take the page away under it.
+  useDismissOnBack(open && isBusy, () => undefined);
 
   useEffect(() => {
     if (!open) {
-      setSearchQuery("");
-      setSelectedKeys(new Set());
       setConfirmDeleteOpen(false);
-      setLocalDeletePending(false);
-      setLocalExportPending(false);
+      setPhoneSearchOpen(false);
     }
   }, [open]);
 
-  const rowKeySet = useMemo(() => new Set(rows.map((row) => getRowKey(row))), [getRowKey, rows]);
+  const canSearch = Boolean(getRowSearchText) && rows.length > 0;
+  const allSelectedLabel = batch.allSelected ? clearSelectionLabel : selectAllLabel;
 
-  const filteredRows = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    if (!query || !getRowSearchText) {
-      return rows;
-    }
-    return rows.filter((row) => getRowSearchText(row).toLowerCase().includes(query));
-  }, [getRowSearchText, rows, searchQuery]);
+  const search =
+    canSearch && (!isPhone || phoneSearchOpen) ? (
+      <div className="batch-manage-search">
+        <Search aria-hidden className="batch-manage-search__icon" />
+        <input
+          aria-label={searchPlaceholder}
+          autoFocus={isPhone}
+          className="batch-manage-search__input"
+          disabled={isBusy}
+          onChange={(event) => batch.setSearchQuery(event.target.value)}
+          placeholder={searchPlaceholder}
+          ref={searchRef}
+          type="search"
+          value={searchQuery}
+        />
+        {searchQuery ? (
+          <button
+            aria-label={clearSearchLabel}
+            className="batch-manage-search__clear"
+            disabled={isBusy}
+            onClick={() => {
+              batch.setSearchQuery("");
+              searchRef.current?.focus();
+            }}
+            type="button"
+          >
+            <X aria-hidden size={14} />
+          </button>
+        ) : null}
+      </div>
+    ) : null;
 
-  const selectedRows = useMemo(
-    () => rows.filter((row) => selectedKeys.has(getRowKey(row)) && rowKeySet.has(getRowKey(row))),
-    [getRowKey, rowKeySet, rows, selectedKeys],
+  let list: ReactNode;
+  if (rows.length === 0) {
+    list = <EmptyState body={emptyBody} title={emptyTitle} />;
+  } else if (batch.filteredRows.length === 0) {
+    list = <EmptyState body={noResultsBody} title={noResultsTitle ?? emptyTitle} />;
+  } else if (isPhone) {
+    list = (
+      <BatchManageCards
+        card={card}
+        disabled={isBusy}
+        failedKeys={batch.failedKeys}
+        getRowKey={getRowKey}
+        label={title}
+        onToggle={batch.toggleRow}
+        rowLabel={rowSelectLabel}
+        rows={batch.filteredRows}
+        selectedKeys={batch.selectedKeys}
+      />
+    );
+  } else {
+    list = (
+      <BatchManageTable
+        allSelected={batch.allSelected}
+        columns={columns}
+        disabled={isBusy}
+        failedKeys={batch.failedKeys}
+        getRowKey={getRowKey}
+        onToggle={batch.toggleRow}
+        onToggleAll={batch.toggleAll}
+        rowLabel={rowSelectLabel}
+        rows={batch.filteredRows}
+        selectAllDisabled={isBusy || batch.selectAllCount === 0}
+        selectAllLabel={selectAllLabel}
+        selectedKeys={batch.selectedKeys}
+        someSelected={batch.someSelected}
+      />
+    );
+  }
+
+  const footer = run ? (
+    <div className="batch-manage-dialog__footer">
+      <span aria-live="polite" className="batch-manage-dialog__meta" role="status">
+        {t(run.action === "export" ? "common.batchExporting" : "common.batchDeleting", {
+          done: run.done,
+          total: run.total,
+        })}
+      </span>
+      <div className="batch-manage-dialog__actions">
+        <Button disabled={run.stopping} icon={<Square aria-hidden className="button__icon" />} onClick={batch.stop}>
+          {t(run.stopping ? "common.batchStopping" : "common.batchStop")}
+        </Button>
+      </div>
+    </div>
+  ) : (
+    <div className="batch-manage-dialog__footer">
+      <div className="batch-manage-dialog__meta">
+        <span aria-live="polite">{selectedCountLabel(selectedRows.length, rows.length)}</span>
+        {selectedRows.length > 0 ? (
+          <button className="batch-manage-dialog__clear" disabled={isBusy} onClick={batch.clearSelection} type="button">
+            {clearSelectionLabel}
+          </button>
+        ) : null}
+      </div>
+      <div className="batch-manage-dialog__actions">
+        <Button className="batch-manage-dialog__close" disabled={isBusy} onClick={onClose} variant="ghost">
+          {closeLabel}
+        </Button>
+        {onBatchExport ? (
+          <Button
+            disabled={isBusy || selectedRows.length === 0}
+            icon={<Download aria-hidden className="button__icon" />}
+            onClick={() => void batch.start("export", selectedRows, onBatchExport)}
+          >
+            {exportLabel(selectedRows.length)}
+          </Button>
+        ) : null}
+        <AsyncButton
+          disabled={isBusy || deletableRows.length === 0}
+          icon={<Trash2 aria-hidden className="button__icon" />}
+          loading={deletePending}
+          onClick={() => setConfirmDeleteOpen(true)}
+          variant="danger"
+        >
+          {deleteLabel(deletableRows.length)}
+        </AsyncButton>
+      </div>
+    </div>
   );
-
-  const deletableSelectedRows = useMemo(
-    () => (isRowDeleteDisabled ? selectedRows.filter((row) => !isRowDeleteDisabled(row)) : selectedRows),
-    [isRowDeleteDisabled, selectedRows],
-  );
-
-  const protectedSelectedCount = selectedRows.length - deletableSelectedRows.length;
-
-  const filteredSelectedCount = useMemo(
-    () => filteredRows.reduce((count, row) => count + (selectedKeys.has(getRowKey(row)) ? 1 : 0), 0),
-    [filteredRows, getRowKey, selectedKeys],
-  );
-
-  const allFilteredSelected = filteredRows.length > 0 && filteredSelectedCount === filteredRows.length;
-  const someFilteredSelected = filteredSelectedCount > 0 && filteredSelectedCount < filteredRows.length;
-
-  useEffect(() => {
-    if (selectAllRef.current) {
-      selectAllRef.current.indeterminate = someFilteredSelected;
-    }
-  }, [someFilteredSelected]);
-
-  const toggleRow = (key: string) => {
-    if (isBusy) {
-      return;
-    }
-    setSelectedKeys((current) => {
-      const next = new Set(current);
-      if (next.has(key)) {
-        next.delete(key);
-      } else {
-        next.add(key);
-      }
-      return next;
-    });
-  };
-
-  const toggleAllFiltered = () => {
-    if (isBusy || filteredRows.length === 0) {
-      return;
-    }
-    setSelectedKeys((current) => {
-      const next = new Set(current);
-      if (allFilteredSelected) {
-        for (const row of filteredRows) {
-          next.delete(getRowKey(row));
-        }
-      } else {
-        for (const row of filteredRows) {
-          next.add(getRowKey(row));
-        }
-      }
-      return next;
-    });
-  };
-
-  const clearSelection = () => {
-    if (isBusy) {
-      return;
-    }
-    setSelectedKeys(new Set());
-  };
-
-  const handleExport = async () => {
-    if (isBusy || selectedRows.length === 0) {
-      return;
-    }
-    setLocalExportPending(true);
-    try {
-      await onBatchExport(selectedRows);
-    } finally {
-      setLocalExportPending(false);
-    }
-  };
-
-  const handleConfirmDelete = async () => {
-    if (isBusy || deletableSelectedRows.length === 0) {
-      setConfirmDeleteOpen(false);
-      return;
-    }
-    setLocalDeletePending(true);
-    try {
-      const removedKeys = await onBatchDelete(deletableSelectedRows);
-      const keysToRemove = new Set(
-        Array.isArray(removedKeys) ? removedKeys : deletableSelectedRows.map((row) => getRowKey(row)),
-      );
-      setSelectedKeys((current) => {
-        const next = new Set(current);
-        for (const key of keysToRemove) {
-          next.delete(key);
-        }
-        return next;
-      });
-      setConfirmDeleteOpen(false);
-    } finally {
-      setLocalDeletePending(false);
-    }
-  };
-
-  const showSearch = Boolean(getRowSearchText) && rows.length > 0;
 
   return (
     <>
       <Dialog
         bodyClassName="batch-manage-dialog__body"
-        className="batch-manage-dialog"
+        className={isPhone ? "batch-manage-dialog batch-manage-dialog--phone" : "batch-manage-dialog"}
         closeLabel={closeLabel}
         closeOnBackdrop={!isBusy && !confirmDeleteOpen}
         dismissible={!isBusy && !confirmDeleteOpen}
-        footer={
-          <div className="batch-manage-dialog__footer">
-            <div className="batch-manage-dialog__footer-meta">
-              <span className="batch-manage-dialog__selection-meta" aria-live="polite">
-                {selectedCountLabel(selectedRows.length, rows.length)}
-              </span>
-              {selectedRows.length > 0 ? (
-                <button
-                  className="batch-manage-dialog__clear-btn"
-                  disabled={isBusy}
-                  onClick={clearSelection}
-                  type="button"
-                >
-                  {clearSelectionLabel}
-                </button>
-              ) : null}
-            </div>
-            <div className="batch-manage-dialog__footer-actions">
-              <Button disabled={isBusy} onClick={onClose} variant="ghost">
-                {closeLabel}
-              </Button>
-              <AsyncButton
-                disabled={isDeleting || selectedRows.length === 0}
-                icon={<Download aria-hidden className="button__icon" />}
-                loading={isExporting}
-                onClick={() => void handleExport()}
+        footer={footer}
+        headerActions={
+          isPhone && canSearch ? (
+            <>
+              <IconButton
+                aria-pressed={phoneSearchOpen}
+                disabled={isBusy}
+                label={searchPlaceholder ?? ""}
+                onClick={() => {
+                  setPhoneSearchOpen((current) => !current);
+                  batch.setSearchQuery("");
+                }}
               >
-                {exportLabel(selectedRows.length)}
-              </AsyncButton>
-              <AsyncButton
-                disabled={isExporting || deletableSelectedRows.length === 0}
-                icon={<Trash2 aria-hidden className="button__icon" />}
-                loading={isDeleting}
-                onClick={() => setConfirmDeleteOpen(true)}
-                variant="danger"
+                <Search aria-hidden className="icon-button__icon" />
+              </IconButton>
+              <IconButton
+                aria-pressed={batch.allSelected}
+                disabled={isBusy || batch.selectAllCount === 0}
+                label={allSelectedLabel}
+                onClick={batch.toggleAll}
               >
-                {deleteLabel(deletableSelectedRows.length)}
-              </AsyncButton>
-            </div>
-          </div>
+                <ListChecks aria-hidden className="icon-button__icon" />
+              </IconButton>
+            </>
+          ) : null
         }
         onClose={onClose}
         open={open}
         title={title}
         trapFocus={!confirmDeleteOpen}
       >
-        {description ? <p className="batch-manage-dialog__description">{description}</p> : null}
-
-        {showSearch ? (
-          <div className="batch-manage-toolbar">
-            <div className="batch-manage-toolbar__search">
-              <Search aria-hidden className="batch-manage-toolbar__search-icon" />
-              <input
-                aria-label={searchPlaceholder}
-                className="batch-manage-toolbar__search-input"
-                disabled={isBusy}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder={searchPlaceholder}
-                type="search"
-                value={searchQuery}
-              />
-              {searchQuery ? (
-                <button
-                  aria-label={clearSearchLabel}
-                  className="batch-manage-toolbar__clear-search"
-                  disabled={isBusy}
-                  onClick={() => setSearchQuery("")}
-                  type="button"
-                >
-                  <X aria-hidden size={14} />
-                </button>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
-
-        {protectedSelectedCount > 0 && protectedNote ? (
+        {description && !isPhone ? <p className="batch-manage-dialog__description">{description}</p> : null}
+        {search}
+        {protectedCount > 0 && protectedNote ? (
           <p className="batch-manage-dialog__notice" role="status">
-            {protectedNote(protectedSelectedCount)}
+            {protectedNote(protectedCount)}
           </p>
         ) : null}
-
-        {rows.length === 0 ? (
-          <EmptyState body={emptyBody} title={emptyTitle} />
-        ) : filteredRows.length === 0 ? (
-          <EmptyState body={noResultsBody} title={noResultsTitle ?? emptyTitle} />
-        ) : (
-          <div className="batch-manage-table-wrap">
-            <table className="batch-manage-table">
-              <colgroup>
-                <col className="batch-manage-table__col-check" />
-                {columns.map((column) => (
-                  <col key={column.key} style={column.width ? { width: column.width } : undefined} />
-                ))}
-              </colgroup>
-              <thead>
-                <tr>
-                  <th className="batch-manage-table__head-check" scope="col">
-                    <label className="batch-manage-checkbox">
-                      <input
-                        aria-label={selectAllLabel}
-                        checked={allFilteredSelected}
-                        className="ui-checkbox"
-                        disabled={isBusy || filteredRows.length === 0}
-                        onChange={toggleAllFiltered}
-                        ref={selectAllRef}
-                        type="checkbox"
-                      />
-                    </label>
-                  </th>
-                  {columns.map((column) => (
-                    <th
-                      className={column.align ? `batch-manage-table__align-${column.align}` : undefined}
-                      key={column.key}
-                      scope="col"
-                    >
-                      {column.header}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {filteredRows.map((row) => {
-                  const key = getRowKey(row);
-                  const checked = selectedKeys.has(key);
-                  return (
-                    <tr
-                      aria-selected={checked}
-                      className="batch-manage-table__row"
-                      key={key}
-                      onClick={(event) => {
-                        const target = event.target as HTMLElement;
-                        if (target.closest("input, button, a, select, textarea, label")) {
-                          return;
-                        }
-                        toggleRow(key);
-                      }}
-                    >
-                      <td className="batch-manage-table__cell batch-manage-table__cell--check">
-                        <label className="batch-manage-checkbox">
-                          <input
-                            aria-label={rowSelectLabel(row)}
-                            checked={checked}
-                            className="ui-checkbox"
-                            disabled={isBusy}
-                            onChange={() => toggleRow(key)}
-                            type="checkbox"
-                          />
-                        </label>
-                      </td>
-                      {columns.map((column) => {
-                        const cellClasses = [
-                          "batch-manage-table__cell",
-                          column.primary ? "batch-manage-table__cell--primary" : "batch-manage-table__cell--meta",
-                          column.align ? `batch-manage-table__align-${column.align}` : "",
-                          column.className ?? "",
-                        ]
-                          .filter(Boolean)
-                          .join(" ");
-                        return (
-                          <td className={cellClasses} key={column.key}>
-                            <div className="batch-manage-table__cell-value">{column.render(row)}</div>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {list}
       </Dialog>
 
       <AlertDialog
-        body={deleteConfirmBody(deletableSelectedRows)}
+        body={deleteConfirmBody(deletableRows)}
         cancelLabel={cancelLabel}
         closeLabel={closeLabel}
         confirmLabel={deleteConfirmLabel}
-        onCancel={() => {
-          if (!isDeleting) {
-            setConfirmDeleteOpen(false);
-          }
+        onCancel={() => setConfirmDeleteOpen(false)}
+        onConfirm={() => {
+          setConfirmDeleteOpen(false);
+          void batch.start("delete", deletableRows, onBatchDelete);
         }}
-        onConfirm={() => void handleConfirmDelete()}
         open={confirmDeleteOpen}
-        pending={isDeleting}
-        title={deleteConfirmTitle(deletableSelectedRows.length)}
+        title={deleteConfirmTitle(deletableRows.length)}
         trapFocus
       />
     </>

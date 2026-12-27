@@ -1,0 +1,50 @@
+/* Phone only: the page is a list of groups first, and one group's editor after a tap. */
+.background-mobile-view {
+  display: contents;
+}
+
+@media (max-width: 760px) {
+  .app-shell .background-page:has(> .background-mobile-view) .background-page__header {
+    display: none;
+  }
+
+  .app-shell .background-page:has(> .background-mobile-view[data-view="list"]) .background-page__content {
+    display: none;
+  }
+
+  /* Buttons that plugins add to the page; the hidden header holds them on a wide screen. */
+  .background-mobile-view__plugin-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .background-mobile-view__plugin-actions:empty {
+    display: none;
+  }
+
+  /* Deleting the group lives in the title bar's menu. */
+  .app-shell .background-page:has(> .background-mobile-view) #background-info .section__header .button--danger {
+    display: none;
+  }
+
+  /* Uploading is the screen's main action: the shell shows it as the bottom button. */
+  .app-shell
+    .background-page:has(> .background-mobile-view)
+    .background-images-section
+    .section__header
+    .button--primary {
+    display: none;
+  }
+
+  /* Deleting every picture stays apart from the everyday buttons, and last. */
+  .app-shell
+    .background-page:has(> .background-mobile-view)
+    .background-images-section
+    .section__header
+    .button--danger {
+    order: 9;
+    grid-column: 1 / -1;
+    margin-top: 4px;
+  }
+}

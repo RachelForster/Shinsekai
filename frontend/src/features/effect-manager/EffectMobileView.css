@@ -1,0 +1,30 @@
+/* Phone only: the page is a list of effect sets first, and one set's editor after a tap. */
+.effect-mobile-view {
+  display: contents;
+}
+
+@media (max-width: 760px) {
+  .app-shell .effect-page:has(> .effect-mobile-view) .effect-page__header {
+    display: none;
+  }
+
+  .app-shell .effect-page:has(> .effect-mobile-view[data-view="list"]) .effect-page__content {
+    display: none;
+  }
+
+  /* Buttons that plugins add to the page; the hidden header holds them on a wide screen. */
+  .effect-mobile-view__plugin-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .effect-mobile-view__plugin-actions:empty {
+    display: none;
+  }
+
+  /* Deleting the set lives in the title bar's menu. */
+  .app-shell .effect-page:has(> .effect-mobile-view) #effect-info .section__actions {
+    display: none;
+  }
+}

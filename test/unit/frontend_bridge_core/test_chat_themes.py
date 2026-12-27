@@ -72,7 +72,7 @@ class ChatThemeBridgeTests(unittest.TestCase):
                         "kachou-fuugetsu": "1.1.2",
                         "werewolf-mystery": "2.2.3",
                         "neon-night-city": "1.3.5",
-                        "raging-loop-simple": "1.0.0",
+                        "raging-loop-simple": "1.0.1",
                         "spiritron-command": "1.0.2",
                         "windborne-adventure": "1.0.3",
                     },

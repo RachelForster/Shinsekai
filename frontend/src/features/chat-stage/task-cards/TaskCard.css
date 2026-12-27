@@ -53,6 +53,12 @@
   background: color-mix(in oklch, var(--task-card-accent) 24%, transparent);
 }
 
+.task-card__time {
+  color: var(--stage-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
 .task-card__expired {
   border: 1px solid var(--stage-line-strong);
   color: var(--stage-muted);
@@ -134,19 +140,21 @@
   list-style: none;
 }
 
-.task-card__activity {
-  display: flex;
+.task-card__log {
   min-width: 0;
-  flex-wrap: wrap;
-  gap: 2px 8px;
-  margin: 0;
-  font-size: 12px;
+  max-height: 220px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--stage-glass-soft);
+  scrollbar-width: thin;
 }
 
-.task-card__activity span {
-  min-width: 0;
+.task-card__log > p {
+  margin: 0;
   color: var(--stage-muted);
-  overflow-wrap: anywhere;
+  font-size: 12px;
 }
 
 .task-card__result {
@@ -223,6 +231,27 @@
   align-items: flex-start;
   gap: 6px;
   font-size: 12px;
+}
+
+.task-card__files li button {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.task-card__files li button:disabled {
+  cursor: progress;
+  opacity: 0.6;
 }
 
 .task-card__files li span {

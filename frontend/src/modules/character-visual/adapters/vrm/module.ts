@@ -108,7 +108,7 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
     let mouthBinding = defaultMouth;
     let blinkBindings = defaultBlink === pairedBlink ? blinkExpressions.slice(1) : defaultBlink ? [defaultBlink] : [];
     const bones = Object.values(VRMHumanBoneName).filter((name) => vrm!.humanoid.getNormalizedBoneNode(name));
-    const controls: VrmControls = { expressions, bones };
+    const controls: VrmControls = { expressions, bones, metaVersion: vrm.meta.metaVersion };
     const basePose = vrm.humanoid.getNormalizedPose();
     motions = createMotionPlayer(
       vrm.scene,
@@ -221,8 +221,9 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
               em?.setValue(mouthBinding, Math.max(state.expressions[mouthBinding] ?? 0, mouth));
             }
           }
+          // A finished animation may hold the eyes closed, so a blink only ever closes them further.
           if (blinkEnabled && closure > 0)
-            blinkBindings.forEach((name) => em?.setValue(name, Math.max(state.expressions[name] ?? 0, closure)));
+            blinkBindings.forEach((name) => em?.setValue(name, Math.max(em.getValue(name) ?? 0, closure)));
         }
         ambientPose!.apply({
           chestPitch: breath.chestPitch,

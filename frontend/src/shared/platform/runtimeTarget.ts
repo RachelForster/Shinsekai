@@ -26,6 +26,8 @@ export interface ActiveRemoteEndpoint {
   apiBase: string;
   token: string;
   pathType: "direct" | "relay" | "lan" | "unknown";
+  /** The computer at the other end. While a new one is being paired, the saved settings still name the one before. */
+  pcEndpointId?: string | null;
 }
 
 const REMOTE_BRIDGE_STORAGE_KEY = "shinsekai-remote-bridge-v1";
@@ -56,6 +58,7 @@ export function setActiveRemoteEndpoint(endpoint: ActiveRemoteEndpoint | null): 
         apiBase: endpoint.apiBase.trim().replace(/\/+$/, ""),
         token: endpoint.token.trim(),
         pathType: endpoint.pathType,
+        pcEndpointId: endpoint.pcEndpointId?.trim(),
       }
     : null;
 }
@@ -263,6 +266,11 @@ export function isStandaloneRuntimeActive(): boolean {
     return !isRemotePcConfigured();
   }
   return false;
+}
+
+/** Whether a folder on the computer can be opened from here; a phone cannot, connected to the computer or not. */
+export function canOpenComputerFolders(): boolean {
+  return getRuntimeTarget() !== "mobile" && !isDesktopOnlyFeaturesHidden();
 }
 
 /**

@@ -306,7 +306,8 @@ export function useDialogControlsDensity({
   const overflowIds = measuring ? [] : state.plan.overflowIds;
 
   return {
-    compactPluginCollapse: state.plan.compactPluginCollapse,
+    // Plugin buttons are measured at full size, or a wider row would be judged by their folded width.
+    compactPluginCollapse: measuring ? false : state.plan.compactPluginCollapse,
     density: state.plan.density,
     foldPlugins: measuring ? false : state.plan.foldPlugins,
     initialDensity: state.plan.density,

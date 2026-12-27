@@ -48,6 +48,7 @@ function setup(initialBusy = false) {
         discardAutoSaveRef: { current: discard },
         onReset,
         selected: persona,
+        whenSavesEnd: async () => {},
       }),
     { initialProps: { busy: initialBusy }, wrapper },
   );
