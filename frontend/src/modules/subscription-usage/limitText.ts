@@ -40,7 +40,7 @@ export function usedText(limit: UsageLimit, t: SubscriptionTranslate, locale: st
 
 /** "Today 15:30", "Wed 03:00", or a date beyond a week. */
 function moment(at: Date, now: number, t: SubscriptionTranslate, locale: string): string {
-  const time = at.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hour12: false });
+  const time = at.toLocaleTimeString(locale, { hour: "2-digit", hourCycle: "h23", minute: "2-digit" });
   const midnight = (value: Date | number) => new Date(value).setHours(0, 0, 0, 0);
   const days = Math.round((midnight(at) - midnight(now)) / DAY);
   if (days === 0) return t("subscription.reset.today", { time });
