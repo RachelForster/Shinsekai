@@ -257,7 +257,7 @@ export const operationsZhCNMessages = {
   "ops.runtime.syncCharTitle": "已离线缓存到本机",
   "ops.runtime.tabCharacters": "角色包 (.char)",
   "ops.runtime.tabKeys": "配 Key / 语音",
-  "ops.runtime.tabRemoteActive": "已连电脑端",
+  "ops.runtime.tabRemoteActive": "已连电脑",
   "ops.runtime.tabRemoteIdle": "连接电脑端",
   "ops.runtime.testAndFetchChars": "测试连接",
   "ops.runtime.testFailed": "测试连接失败",

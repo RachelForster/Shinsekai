@@ -7,7 +7,7 @@
 
   .app-shell .button,
   .dialog .button {
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 18px;
     gap: 8px;
     border-radius: var(--m3-shape-full);
@@ -145,8 +145,8 @@
 
   .app-shell .icon-button,
   .dialog .icon-button {
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
     border-color: var(--m3-card-border);
     border-radius: var(--m3-shape-full);
     color: var(--color-text-muted);
@@ -232,7 +232,7 @@
 
   .dialog__footer .button {
     flex: 1 1 auto;
-    min-height: 42px;
+    min-height: 44px;
   }
 
   .toast-region {
@@ -259,45 +259,6 @@
     display: none;
   }
 
-  .app-shell .conversation-card {
-    padding: var(--mobile-card-padding);
-    gap: var(--mobile-space-3);
-    border: 1px solid var(--m3-card-border);
-    border-radius: var(--m3-shape-lg);
-    background: var(--m3-card-bg);
-    box-shadow: var(--m3-card-shadow);
-    grid-template-columns: 56px minmax(0, 1fr);
-    transition:
-      background-color 140ms var(--m3-easing),
-      border-color 140ms var(--m3-easing);
-  }
-
-  .app-shell .conversation-card__avatar {
-    border-radius: var(--m3-shape-md);
-  }
-
-  .app-shell .conversation-card[data-mobile-clickable="true"] {
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .app-shell .conversation-card[data-mobile-clickable="true"]:active {
-    background: var(--m3-surface-container-high);
-    border-color: var(--m3-field-border);
-  }
-
-  .app-shell .conversation-card__actions {
-    grid-column: 1 / -1;
-    width: 100%;
-    gap: var(--mobile-space-2);
-    padding-top: var(--mobile-space-3);
-    border-top: 1px solid var(--m3-inner-border);
-  }
-
-  .app-shell .conversation-card__actions > .button:first-child {
-    flex: 1 1 auto;
-  }
-
   .app-shell .conversation-type-badge:not(.conversation-type-badge--story) {
     border-color: var(--m3-primary-container-border);
     color: var(--m3-on-primary-container);
@@ -308,22 +269,5 @@
     border-color: var(--m3-primary-container-border);
     color: var(--m3-on-secondary-container);
     background: var(--m3-secondary-container);
-  }
-
-  .app-shell .conversation-library__active {
-    padding: var(--mobile-card-padding);
-    gap: var(--mobile-space-3);
-    border-radius: var(--m3-shape-lg);
-    background: var(--m3-secondary-container);
-    color: var(--m3-on-secondary-container);
-  }
-
-  .app-shell .conversation-library__active-actions {
-    width: 100%;
-    gap: var(--mobile-space-2);
-  }
-
-  .app-shell .conversation-library__active-actions .button {
-    flex: 1 1 auto;
   }
 }

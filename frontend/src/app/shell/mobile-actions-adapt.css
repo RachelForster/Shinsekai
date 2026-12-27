@@ -16,8 +16,8 @@
       .asset-inspector__actions,
       .sprite-group-actions,
       .sprite-batch-bar__selection,
-      .api-page__llm-header-actions,
-      .chat-theme-manager__toolbar
+      .plugin-card__actions,
+      .api-page__llm-header-actions
     ):has(> .button ~ .button) {
     display: grid;
     flex: 1 0 100%;
@@ -36,8 +36,8 @@
       .asset-inspector__actions,
       .sprite-group-actions,
       .sprite-batch-bar__selection,
-      .api-page__llm-header-actions,
-      .chat-theme-manager__toolbar
+      .plugin-card__actions,
+      .api-page__llm-header-actions
     ):has(> .button ~ .button)
     > .button {
     width: 100%;
@@ -62,8 +62,8 @@
       .asset-inspector__actions,
       .sprite-group-actions,
       .sprite-batch-bar__selection,
-      .api-page__llm-header-actions,
-      .chat-theme-manager__toolbar
+      .plugin-card__actions,
+      .api-page__llm-header-actions
     ):has(> .button ~ .button)
     .button__label,
   .app-shell
@@ -82,14 +82,19 @@
     white-space: normal;
   }
 
-  .app-shell
-    :is(.page__actions, .section__actions, .inline-actions, .asset-inspector__actions, .chat-theme-manager__toolbar)
-    > .button--primary {
+  .app-shell :is(.page__actions, .section__actions, .inline-actions, .asset-inspector__actions) > .button--primary {
     order: -1;
   }
 
   .app-shell
-    :is(.page__actions, .section__actions, .inline-actions, .asset-inspector__actions, .sprite-group-actions)
+    :is(
+      .page__actions,
+      .section__actions,
+      .inline-actions,
+      .asset-inspector__actions,
+      .sprite-group-actions,
+      .plugin-card__actions
+    )
     > .button--danger {
     order: 1;
   }
@@ -101,7 +106,7 @@
     )
     > .button--primary,
   .app-shell
-    :is(.page__actions, .section__actions, .inline-actions, .asset-inspector__actions):has(
+    :is(.page__actions, .section__actions, .inline-actions, .asset-inspector__actions, .plugin-card__actions):has(
       > .button:nth-child(odd of .button):nth-last-child(1 of .button)
     ):not(:has(> .button--primary))
     > .button--danger:nth-last-child(1 of .button--danger),
@@ -111,6 +116,28 @@
     )
     > .button:nth-child(odd of .button):nth-last-child(1 of .button) {
     grid-column: 1 / -1;
+  }
+
+  /* Next to outlined buttons, a quiet one without an outline reads as a gap in the row. */
+  .app-shell
+    :is(
+      .page__actions,
+      .section__actions,
+      .inline-actions,
+      .asset-inspector__actions,
+      .sprite-group-actions,
+      .plugin-card__actions
+    ):has(> .button ~ .button)
+    > .button--ghost {
+    border-color: var(--m3-card-border);
+    color: var(--color-text-primary);
+    background: var(--m3-surface-container-high);
+  }
+
+  /* A button that stands in a card by itself is as wide as the fields above it. */
+  .app-shell .section > .button {
+    width: 100%;
+    min-height: 44px;
   }
 
   /* Counts, "select all" and switches in a group get a line of their own. */
@@ -126,7 +153,7 @@
 
   .app-shell .section__actions > .effect-image-batch-select {
     order: 2;
-    min-height: 40px;
+    min-height: 44px;
   }
 
   /* A single button stays beside its heading while both fit. */
@@ -169,20 +196,12 @@
     :is(.character-page__toolbar-group--primary, .background-page__package-actions, .effect-page__package-actions)
     > :is(.button, .plugin-slot) {
     order: -1;
-    grid-column: span 3;
+    grid-column: span 2;
   }
 
   .app-shell
     :is(.character-page__toolbar-group--primary, .background-page__package-actions, .effect-page__package-actions)
-    > .plugin-slot {
-    grid-column: 1 / -1;
-  }
-
-  .app-shell
-    :is(.character-page__toolbar-group--primary, .background-page__package-actions, .effect-page__package-actions):not(
-      :has(> .button--ghost)
-    )
-    > .button--primary {
+    > :is(.button--ghost, .plugin-slot) {
     grid-column: 1 / -1;
   }
 
@@ -230,6 +249,11 @@
     :is(.character-page__toolbar, .background-page__primary-actions, .effect-page__primary-actions)
     .autosave-status--error {
     grid-column: 1 / -1;
+  }
+
+  /* Deleting a background group is in the top bar's menu here, so translating it is the only button left. */
+  .app-shell .background-page:has(> .background-mobile-view) #background-info .page__actions {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   /* The section right below says the same. */
@@ -355,22 +379,32 @@
     white-space: normal;
   }
 
+  .app-shell .api-page__llm-header-actions {
+    flex: 1 0 100%;
+    margin-left: 0;
+  }
+
+  .app-shell .api-page__llm-header-actions > .button:only-child {
+    width: 100%;
+  }
+
   .app-shell .chat-theme-picker__actions > .button:first-child {
     flex: 1 1 auto;
   }
 
   .app-shell .onboarding-header-tools > .onboarding-compact-button.button {
     align-self: center;
-    min-height: 40px;
-  }
-
-  /* Seven short tools of uneven length: each line is filled, so both edges line up. */
-  .app-shell .chat-theme-customizer-page__actions > .button {
-    flex: 1 1 auto;
-    min-height: 40px;
+    min-height: 44px;
   }
 
   /* ── Plugins and logs ── */
+
+  .app-shell .plugin-card__actions > .button .button__label {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
 
   .app-shell .plugin-page__actions > .plugin-page__tabs {
     order: -1;

@@ -1,0 +1,60 @@
+@media (max-width: 760px) {
+  /* The place above the bottom edge comes from .mobile-primary-action; this makes it a round picture button. */
+  .app-shell .mobile-add-button.mobile-primary-action.button.button {
+    width: 60px;
+    min-width: 60px;
+    height: 60px;
+    min-height: 60px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .mobile-add-button__mark {
+    position: relative;
+    display: grid;
+    width: 32px;
+    height: 32px;
+    place-items: center;
+    /* Balances the plus, which sticks out at the top right. */
+    transform: translate(-1.5px, 1.5px);
+  }
+
+  .mobile-add-button__icon {
+    width: 32px;
+    height: 32px;
+    stroke-width: 1.9;
+  }
+
+  /* The head reaches further right than the other pictures; this keeps it whole next to the plus. */
+  .mobile-add-button[data-kind="character"] .mobile-add-button__icon {
+    transform: translate(-2.5px, 1px);
+  }
+
+  /* The plus sits on a disc in the button's own colour, which cuts the picture's corner out cleanly. */
+  .mobile-add-button__plus {
+    position: absolute;
+    top: -2px;
+    right: -4px;
+    display: grid;
+    width: 16px;
+    height: 16px;
+    place-items: center;
+    border-radius: 8px;
+    background: var(--m3-filled);
+  }
+
+  .mobile-add-button__plus > svg {
+    width: 18px;
+    height: 18px;
+    stroke-width: 3;
+  }
+
+  .app-shell .mobile-add-button:disabled .mobile-add-button__plus {
+    background: var(--m3-surface-container-highest);
+  }
+
+  .mobile-add-button.mobile-primary-action .button__spinner {
+    width: 26px;
+    height: 26px;
+  }
+}

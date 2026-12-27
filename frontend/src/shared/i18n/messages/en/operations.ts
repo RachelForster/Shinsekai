@@ -268,7 +268,7 @@ export const operationsEnMessages: Record<OperationsMessageKey, string> = {
   "ops.runtime.syncCharTitle": "Cached offline",
   "ops.runtime.tabCharacters": "Characters (.char)",
   "ops.runtime.tabKeys": "API Keys & Voice",
-  "ops.runtime.tabRemoteActive": "Desktop linked",
+  "ops.runtime.tabRemoteActive": "PC linked",
   "ops.runtime.tabRemoteIdle": "Link desktop",
   "ops.runtime.testAndFetchChars": "Test connection",
   "ops.runtime.testFailed": "Connection test failed",

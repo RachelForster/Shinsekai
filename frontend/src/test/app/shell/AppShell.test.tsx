@@ -1,9 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppShell } from "../../../app/shell/AppShell";
+import { useAppShellOutletContext } from "../../../shared/hooks/useAppShellOutletContext";
 import { I18nProvider } from "../../../shared/i18n";
 
 vi.mock("../../../features/plugin-manager/PluginStandaloneKeepAliveHost", () => ({
@@ -44,6 +46,15 @@ vi.mock("../../../features/agent/AgentDrawer", () => ({
     ) : null,
 }));
 
+function PhoneRow() {
+  const shell = useAppShellOutletContext();
+  return (
+    <button onClick={shell?.openAssistant} type="button">
+      Open assistant
+    </button>
+  );
+}
+
 describe("AppShell", () => {
   beforeEach(() => {
     vi.stubGlobal(
@@ -66,7 +77,15 @@ describe("AppShell", () => {
           <MemoryRouter future={{ v7_relativeSplatPath: true, v7_startTransition: true }} initialEntries={["/"]}>
             <Routes>
               <Route element={<AppShell />}>
-                <Route index element={<div>Workspace content</div>} />
+                <Route
+                  index
+                  element={
+                    <div>
+                      Workspace content
+                      <PhoneRow />
+                    </div>
+                  }
+                />
               </Route>
             </Routes>
           </MemoryRouter>
@@ -142,12 +161,7 @@ describe("AppShell", () => {
     });
   });
 
-  it.each([
-    ["/settings/plugins", "Plugins", "Plugins"],
-    ["/settings/onboarding", "Guide", null],
-    ["/settings/tools", "Tools", null],
-    ["/settings/music-cover", "Music cover", null],
-  ])("on a phone, titles %s in the top bar and marks its system tab", (path, title, tab) => {
+  function renderOnPhone(path: string, backgrounds: ReactNode = <div>Page body</div>) {
     vi.stubGlobal("matchMedia", (query: string) => ({
       addEventListener: () => undefined,
       addListener: () => undefined,
@@ -159,32 +173,63 @@ describe("AppShell", () => {
       removeListener: () => undefined,
     }));
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={client}>
+        <I18nProvider language="en">
+          <MemoryRouter future={{ v7_relativeSplatPath: true, v7_startTransition: true }} initialEntries={[path]}>
+            <Routes>
+              <Route element={<AppShell />} path="/settings">
+                <Route element={<div>Page body</div>} path="plugins" />
+                <Route element={<div>Page body</div>} path="onboarding" />
+                <Route element={<div>Page body</div>} path="tools" />
+                <Route element={<div>Page body</div>} path="music-cover" />
+                <Route element={backgrounds} path="backgrounds" />
+                <Route element={<div>Page body</div>} path="effects" />
+                <Route element={<div>Settings hub</div>} path="more" />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+  }
 
+  it.each([
+    ["/settings/plugins", "Plugins"],
+    ["/settings/onboarding", "Guide"],
+    ["/settings/tools", "Tools"],
+    ["/settings/music-cover", "Music cover"],
+  ])("on a phone, opens %s as a screen under Settings with a way back and no tabs", async (path, title) => {
     try {
-      render(
-        <QueryClientProvider client={client}>
-          <I18nProvider language="en">
-            <MemoryRouter future={{ v7_relativeSplatPath: true, v7_startTransition: true }} initialEntries={[path]}>
-              <Routes>
-                <Route element={<AppShell />} path="/settings">
-                  <Route element={<div>Page body</div>} path="plugins" />
-                  <Route element={<div>Page body</div>} path="onboarding" />
-                  <Route element={<div>Page body</div>} path="tools" />
-                  <Route element={<div>Page body</div>} path="music-cover" />
-                </Route>
-              </Routes>
-            </MemoryRouter>
-          </I18nProvider>
-        </QueryClientProvider>,
-      );
+      renderOnPhone(path);
 
       expect(document.querySelector(".m3-top-app-bar__title")).toHaveTextContent(title);
-      const subnav = screen.queryByRole("navigation", { name: "System subnavigation" });
-      if (tab === null) {
-        expect(subnav).not.toBeInTheDocument();
-      } else {
-        expect(within(subnav as HTMLElement).getByRole("link", { name: tab })).toHaveAttribute("aria-current", "page");
-      }
+      expect(screen.queryByRole("navigation", { name: "System subnavigation" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("navigation", { name: "Asset types" })).not.toBeInTheDocument();
+      expect(document.querySelector(".app-shell")).toHaveAttribute("data-mobile-tab-bar", "hidden");
+
+      fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+      expect(await screen.findByText("Settings hub")).toBeInTheDocument();
+      expect(document.querySelector(".app-shell")).toHaveAttribute("data-mobile-tab-bar", "shown");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([
+    ["/settings/backgrounds", "Backgrounds"],
+    ["/settings/effects", "Effects"],
+  ])("on a phone, titles %s as Assets and marks its kind in the segment", (path, kind) => {
+    try {
+      renderOnPhone(path);
+
+      expect(document.querySelector(".m3-top-app-bar__title")).toHaveTextContent("Assets");
+      const segment = screen.getByRole("navigation", { name: "Asset types" });
+      expect(within(segment).getByRole("link", { name: kind })).toHaveAttribute("aria-current", "page");
+      expect(within(segment).getAllByRole("link")).toHaveLength(3);
+      expect(document.querySelector(".app-shell")).toHaveAttribute("data-mobile-tab-bar", "shown");
+      const tabs = screen.getByRole("navigation", { name: "Mobile bottom navigation" });
+      expect(within(tabs).getByRole("link", { name: "Assets" })).toHaveAttribute("aria-current", "page");
     } finally {
       vi.unstubAllGlobals();
     }

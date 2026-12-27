@@ -6,6 +6,11 @@ import { isTauriDesktop, takeDesktopPluginChatWake } from "../../shared/desktop/
 import { AppShell } from "../shell/AppShell";
 import { getInitialSettingsPath } from "../../features/onboarding/onboardingState";
 
+const MobileSettingsHub = lazy(() =>
+  import("../shell/MobileSettingsHub").then(({ MobileSettingsHub }) => ({
+    default: MobileSettingsHub,
+  })),
+);
 const ApiSettingsPage = lazy(() =>
   import("../../features/api-settings/ApiSettingsPage").then(({ ApiSettingsPage }) => ({
     default: ApiSettingsPage,
@@ -119,6 +124,7 @@ export function AppRoutes() {
         <Route element={<InitialSettingsRedirect />} index />
         <Route element={lazyRouteElement(<OnboardingPage />)} path="onboarding" />
         <Route element={lazyRouteElement(<ApiSettingsPage />)} path="api" />
+        <Route element={lazyRouteElement(<MobileSettingsHub />)} path="more" />
         <Route element={lazyRouteElement(<CharacterEditorPage />)} path="characters" />
         <Route element={lazyRouteElement(<BackgroundManagerPage />)} path="backgrounds" />
         <Route element={lazyRouteElement(<EffectManagerPage />)} path="effects" />

@@ -27,6 +27,8 @@ import "./app/shell/mobile-pages-adapt.css";
 import "./app/shell/mobile-actions-adapt.css";
 import "./app/shell/mobile-lists-adapt.css";
 import "./app/shell/mobile-chat-stage.css";
+import "./app/shell/mobile-settings-adapt.css";
+import "./app/shell/mobile-touch-targets.css";
 
 function logGlobalBridgeError(source: string, error: unknown) {
   if (!isDesktopBridgeConnectionError(error)) {

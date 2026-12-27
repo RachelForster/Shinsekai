@@ -1,0 +1,63 @@
+/*
+ * Phone only. The last word on size: whatever a finger has to hit is at least 44 px,
+ * and no text is smaller than 12 px. Rules here cover the pages that have no phone layout of their own.
+ */
+@media (max-width: 760px) {
+  /* AI services */
+  .app-shell .llm-quick-presets-trigger,
+  .app-shell .tts-setup__advanced-summary {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+
+  /* Logs */
+  .app-shell .logs-toolbar__search > .input {
+    min-height: 44px;
+  }
+
+  /* Plugins */
+  .app-shell .plugin-list-controls__pager > .button,
+  .app-shell .plugin-card__actions > .button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* Tools and music cover */
+  .app-shell .field-row__control > input[type="range"] {
+    min-height: 44px;
+  }
+
+  .app-shell .checkbox-row {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+  }
+
+  /* Prompt presets and the playable-page export, both opened from a chat */
+  .dialog .template-presets-preview-toggle {
+    min-height: 44px;
+  }
+
+  .dialog .vn-export-dialog__radio {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+  }
+
+  /* Small print */
+  :is(.app-shell, .dialog)
+    :is(
+      .logs-levels > span,
+      .logs-file-list__item > small,
+      .logs-code__level,
+      .plugin-card__status,
+      .plugin-card__badge,
+      .guided-flow__step-requirement,
+      .chat-theme-picker__badge,
+      .image-asset-card__title > span,
+      .image-asset-card__meta
+    ) {
+    font-size: 12px;
+  }
+}

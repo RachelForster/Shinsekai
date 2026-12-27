@@ -88,4 +88,40 @@ describe("schema-driven API config", () => {
     expect(group.fields.find((field) => field.name === "thinking_enabled")?.disabledWhen?.({})).toBe(true);
     expect(defaultAdapterExtraValue({ type: "float" })).toBe(0);
   });
+
+  it("puts child fields right under their parent and translates known choice labels", () => {
+    const group = adapterExtraSchemaToFormGroup({
+      id: "tts-extra",
+      schema: {
+        style: {
+          choiceLabelKeys: {
+            inline_tags: "api.tts.cloud.extra.emotionCueStyle.inline_tags",
+            plugin_only: "not.a.message.key",
+          },
+          choices: ["inline_tags", "plugin_only", "off"],
+          default: "inline_tags",
+          parentKey: "two_step",
+          type: "str",
+        },
+        voice: { default: "", type: "str" },
+        two_step: { default: true, type: "bool" },
+        motion: { default: true, parentKey: "two_step", type: "bool" },
+        orphan: { default: "", parentKey: "missing", type: "str" },
+      },
+      title: "TTS Extra",
+    });
+
+    expect(group.fields.map((field) => [field.name, field.nested ?? false, field.span ?? ""])).toEqual([
+      ["voice", false, ""],
+      ["two_step", false, "full"],
+      ["style", true, "full"],
+      ["motion", true, "full"],
+      ["orphan", false, ""],
+    ]);
+    expect(group.fields.find((field) => field.name === "style")?.options).toEqual([
+      { label: "inline_tags", labelKey: "api.tts.cloud.extra.emotionCueStyle.inline_tags", value: "inline_tags" },
+      { label: "plugin_only", value: "plugin_only" },
+      { label: "off", value: "off" },
+    ]);
+  });
 });

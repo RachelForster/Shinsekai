@@ -1,14 +1,21 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { NavLink, Outlet, useLocation, useMatch } from "react-router-dom";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Bot } from "lucide-react";
+import { NavLink, Outlet, useLocation, useMatch, useSearchParams } from "react-router-dom";
 
 import { FeatureHighlightsPrompt } from "../../features/release-highlights/FeatureHighlightsPrompt";
 import { P2pConnectionBanner } from "../../features/runtime-mode/P2pConnectionBanner";
 import { useI18n, type MessageKey } from "../../shared/i18n";
 import { PluginStandaloneKeepAliveHost } from "../../features/plugin-manager/PluginStandaloneKeepAliveHost";
 import { isDesktopOnlyFeaturesHidden, RUNTIME_MODE_CHANGE_EVENT } from "../../shared/platform/runtimeTarget";
+import type { AppShellOutletContext } from "../../shared/hooks/useAppShellOutletContext";
+import { useIsPhoneViewport } from "../../shared/hooks/useIsPhoneViewport";
+import { MobileBottomNav } from "./MobileBottomNav";
+import { hidesMobileTabBar, isMobileAssetsPath, resolveMobileRouteChrome } from "./mobileRouteChrome";
 import { MobileTopAppBar } from "./MobileTopAppBar";
 import { SidebarNav } from "./SidebarNav";
 import { StartupUpdatePrompt, type StartupUpdatePromptState } from "./StartupUpdatePrompt";
+import { useRoutedPageScroll } from "./useRoutedPageScroll";
+import { PAGE_SECTION_PARAM, useSectionParamScroll } from "./useSectionParamScroll";
 
 const AgentDrawer = lazy(() =>
   import("../../features/agent/AgentDrawer").then(({ AgentDrawer }) => ({
@@ -25,34 +32,20 @@ interface MobileSubnavSchema {
   }>;
 }
 
-const DECORATE_SUBNAV: MobileSubnavSchema = {
-  ariaLabelKey: "nav.subnav.decorateAria",
+/** The three kinds of asset behind the phone's Assets tab. */
+const ASSETS_SUBNAV: MobileSubnavSchema = {
+  ariaLabelKey: "nav.subnav.assetsAria",
   items: [
     { end: false, labelKey: "nav.subnav.backgrounds", to: "/settings/backgrounds" },
     { end: false, labelKey: "nav.subnav.effects", to: "/settings/effects" },
+    { end: true, labelKey: "nav.subnav.chatThemes", to: "/settings/system/chat-themes" },
   ],
 };
 
-const SYSTEM_SUBNAV: MobileSubnavSchema = {
-  ariaLabelKey: "nav.subnav.systemAria",
-  items: [
-    { end: true, labelKey: "nav.subnav.systemSettings", to: "/settings/system" },
-    { end: false, labelKey: "nav.subnav.chatThemes", to: "/settings/system/chat-themes" },
-    { end: true, labelKey: "nav.subnav.plugins", to: "/settings/plugins" },
-    { end: false, labelKey: "nav.subnav.logs", to: "/settings/logs" },
-  ],
-};
-
-function resolveMobileSubnav(pathname: string) {
-  if (pathname.startsWith("/settings/backgrounds") || pathname.startsWith("/settings/effects")) {
-    return DECORATE_SUBNAV;
-  }
-  if (
-    pathname.startsWith("/settings/system") ||
-    pathname.startsWith("/settings/logs") ||
-    pathname === "/settings/plugins"
-  ) {
-    return SYSTEM_SUBNAV;
+/** The segment shows on the first screen of each asset kind, not once an item or the customizer is open. */
+function resolveMobileSubnav(pathname: string, detailScreen: boolean) {
+  if (isMobileAssetsPath(pathname) && !detailScreen) {
+    return ASSETS_SUBNAV;
   }
   return null;
 }
@@ -64,9 +57,15 @@ function DrawerFallback() {
 export function AppShell() {
   const { t } = useI18n();
   const location = useLocation();
+  const [params] = useSearchParams();
   const isPluginStandaloneRoute = Boolean(useMatch("/settings/plugins/:pluginId/:pageId"));
+  const isSettingsHub = Boolean(useMatch("/settings/more"));
   const outletRef = useRef<HTMLElement | null>(null);
-  const mobileSubnav = resolveMobileSubnav(location.pathname);
+  const mobileChrome = useMemo(
+    () => resolveMobileRouteChrome(location.pathname, params, t),
+    [location.pathname, params, t],
+  );
+  const mobileSubnav = resolveMobileSubnav(location.pathname, Boolean(mobileChrome.backTo));
   const [standalone, setStandalone] = useState(() => isDesktopOnlyFeaturesHidden());
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantMounted, setAssistantMounted] = useState(false);
@@ -85,23 +84,47 @@ export function AppShell() {
     };
   }, []);
 
-  useEffect(() => {
-    if (outletRef.current) {
-      outletRef.current.scrollTop = 0;
-      outletRef.current.scrollLeft = 0;
-    }
-  }, [location.pathname]);
+  const parentPathname = mobileChrome.backTo?.split("?")[0];
+  useRoutedPageScroll(
+    outletRef,
+    {
+      key: parentPathname ? `${location.pathname}?` : location.pathname,
+      parentPathname,
+      pathname: location.pathname,
+    },
+    useIsPhoneViewport(),
+  );
+  useSectionParamScroll(outletRef, params.get(PAGE_SECTION_PARAM), `${location.pathname}${location.search}`);
+
+  const openAssistant = useCallback(() => {
+    setAssistantMounted(true);
+    setAssistantOpen(true);
+  }, []);
+  const outletContext = useMemo<AppShellOutletContext>(() => ({ openAssistant }), [openAssistant]);
 
   return (
-    <div className="app-shell" data-standalone={standalone ? "true" : "false"}>
-      <SidebarNav
-        onAssistantToggle={() => {
-          setAssistantMounted(true);
-          setAssistantOpen((open) => !open);
-        }}
-        assistantOpen={assistantOpen}
+    <div
+      className="app-shell"
+      data-mobile-tab-bar={hidesMobileTabBar(mobileChrome) ? "hidden" : "shown"}
+      data-standalone={standalone ? "true" : "false"}
+    >
+      <SidebarNav>
+        <button
+          aria-pressed={assistantOpen}
+          className="sidebar__link sidebar__link--button"
+          onClick={() => (assistantOpen ? setAssistantOpen(false) : openAssistant())}
+          title={t("nav.assistant")}
+          type="button"
+        >
+          <Bot aria-hidden className="sidebar__icon" />
+          <span className="sidebar__link-label">{t("nav.assistant")}</span>
+        </button>
+      </SidebarNav>
+      <MobileTopAppBar
+        chrome={mobileChrome}
+        outletRef={outletRef}
+        routeKey={`${location.pathname}${location.search}`}
       />
-      <MobileTopAppBar outletRef={outletRef} />
       <main
         className={isPluginStandaloneRoute ? "content-outlet content-outlet--fullbleed" : "content-outlet"}
         ref={outletRef}
@@ -115,10 +138,12 @@ export function AppShell() {
             ))}
           </nav>
         ) : null}
-        <P2pConnectionBanner />
-        <Outlet />
+        {/* The Settings tab starts with the same news on its own card. */}
+        {isSettingsHub ? null : <P2pConnectionBanner />}
+        <Outlet context={outletContext} />
         <PluginStandaloneKeepAliveHost />
       </main>
+      <MobileBottomNav />
       {assistantMounted ? (
         <Suspense fallback={<DrawerFallback />}>
           <AgentDrawer onClose={() => setAssistantOpen(false)} open={assistantOpen} />
