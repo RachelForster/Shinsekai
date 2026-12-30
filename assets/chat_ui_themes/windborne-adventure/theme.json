@@ -8,7 +8,7 @@
     "ja": "風渡りアドベンチャー"
   },
   "author": "Shinsekai",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": {
     "zh_CN": "参考蓝天山野冒险截图制作的 ADV 风格主题：右侧胶囊选项、金色名牌、底部白字字幕。",
     "en": "An open-sky adventure ADV theme with right-side choice pills, a gold nameplate, and bottom caption text.",
@@ -109,6 +109,19 @@
     },
     "typewriter": {
       "cps": 34
+    },
+    "panel": {
+      "background": "linear-gradient(180deg, rgba(48,62,76,0.97), rgba(30,41,51,0.97))",
+      "borderColor": "rgba(243,207,87,0.42)",
+      "borderRadius": "18px",
+      "boxShadow": "0 18px 42px rgba(0,0,0,0.38)",
+      "color": "#ffffff",
+      "accentColor": "#f3cf57",
+      "headerBackground": "rgba(0,0,0,0.18)",
+      "headerColor": "#f3cf57",
+      "titleFontFamily": "Georgia, 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', SimSun, serif",
+      "controlBackground": "rgba(255,255,255,0.07)",
+      "controlRadius": "12px"
     }
   }
 }

@@ -24,6 +24,7 @@ export function ChatTurnSettingsPopover({
   behaviorId,
   bgmVolume,
   effectVolume,
+  keyboardShortcuts = true,
   longPressTalk,
   memoryMode,
   onBgmVolumeChange,
@@ -44,6 +45,8 @@ export function ChatTurnSettingsPopover({
   behaviorId?: string;
   bgmVolume: number;
   effectVolume: number;
+  /** False where there is no physical keyboard (a phone): settings that are only about keys are left out. */
+  keyboardShortcuts?: boolean;
   longPressTalk: boolean;
   memoryMode?: MemoryMode;
   onBgmVolumeChange: (value: number) => void;
@@ -114,14 +117,16 @@ export function ChatTurnSettingsPopover({
         >
           {t("chat.config.interruptEnabled")}
         </Switch>
-        <Switch
-          checked={longPressTalk}
-          className="dialog-stage-controls__chat-setting"
-          id="chat-turn-settings-hold-to-talk"
-          onChange={(event) => onLongPressTalkChange(event.currentTarget.checked)}
-        >
-          {t("chat.config.longPressTalk")}
-        </Switch>
+        {keyboardShortcuts ? (
+          <Switch
+            checked={longPressTalk}
+            className="dialog-stage-controls__chat-setting"
+            id="chat-turn-settings-hold-to-talk"
+            onChange={(event) => onLongPressTalkChange(event.currentTarget.checked)}
+          >
+            {t("chat.config.longPressTalk")}
+          </Switch>
+        ) : null}
         <label className="dialog-stage-controls__chat-setting dialog-stage-controls__chat-slider">
           <span className="dialog-stage-controls__chat-slider-label">
             {t("chat.config.bgmVolume")}

@@ -65,6 +65,10 @@ def _save_system_config(request: ApiRequest) -> JsonResponse:
 
     with remote_config_lock():
         merged_body = merge_preserved_remote_access(request.state, request.body)
+        # The permission level has its own route, which asks for the warning's yes; an
+        # older draft of the settings window must not turn it back.
+        saved = getattr(request.state.config_manager.config, "system_config", None)
+        merged_body["agent_approval_level"] = getattr(saved, "agent_approval_level", None)
         config = SystemConfig.model_validate(merged_body)
         config.mirror_region = REGION_AUTO
         request.state.config_manager.config.system_config = config

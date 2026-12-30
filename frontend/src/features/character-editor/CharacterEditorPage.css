@@ -479,6 +479,13 @@
 
 /* ── Built-in Self-Persona & Sprite Outfit Groups ── */
 
+.character-persona-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .character-builtin-badge {
   display: inline-flex;
   align-items: center;

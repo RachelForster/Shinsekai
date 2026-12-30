@@ -1,5 +1,13 @@
 import { translateRuntimeMessage } from "../../../i18n/runtimeLanguage";
-import { idbDeleteMany, idbGet, idbGetAll, idbPut, type VfsBlobRecord } from "./indexedDbStore";
+import {
+  idbBatchWrite,
+  idbDeleteMany,
+  idbGet,
+  idbGetAll,
+  idbPut,
+  type IdbBatchOp,
+  type VfsBlobRecord,
+} from "./indexedDbStore";
 
 export const VFS_SCHEME = "vfs://";
 
@@ -305,6 +313,40 @@ export async function relocateVfsBlob(sourcePath: string, targetPath: string): P
     await deleteVfsPath(normalizedSource);
   }
   return normalizedTarget;
+}
+
+/**
+ * Renames stored files and writes `alongside` in the same transaction, so a full device changes nothing.
+ * Returns false in that case. Object URLs stay valid, what is on screen keeps showing.
+ */
+export async function renameVfsEntries(moves: ReadonlyMap<string, string>, alongside: IdbBatchOp): Promise<boolean> {
+  const updatedAtMs = Date.now();
+  const renamed = [...moves].flatMap(([source, target]) => {
+    const entry = vfsCache.get(source);
+    return entry ? [{ source, entry: { ...entry, path: target, updatedAtMs } }] : [];
+  });
+  const stored = await idbBatchWrite([
+    ...renamed.map(({ entry: { blob, mimeType, path, size } }): IdbBatchOp => {
+      const record: VfsBlobRecord = { blob, mimeType, path, size, updatedAtMs };
+      return { record, storeName: "vfs_blobs", type: "put" };
+    }),
+    alongside,
+    ...renamed.map(({ source }): IdbBatchOp => ({ key: source, storeName: "vfs_blobs", type: "delete" })),
+  ]);
+  if (!stored) {
+    return false;
+  }
+  for (const { entry, source } of renamed) {
+    const replaced = vfsCache.get(entry.path);
+    if (replaced) {
+      revokeObjectUrlSafe(replaced.objectUrl);
+      objectUrlToVfsPath.delete(replaced.objectUrl);
+    }
+    vfsCache.delete(source);
+    vfsCache.set(entry.path, entry);
+    objectUrlToVfsPath.set(entry.objectUrl, entry.path);
+  }
+  return true;
 }
 
 export async function deleteVfsPrefix(prefix: string): Promise<number> {

@@ -9,6 +9,7 @@ from typing import Any
 from config.models import SELF_PERSONA_ID, is_self_persona_name
 from core.knowledge.coordination import knowledge_operation_lock
 from core.storage.sqlite_engine import SqliteEngine
+from core.storage.stores.character_deletion import PersonaRemoved
 from core.storage.stores.character_store import SqliteCharacterCatalog
 from sdk.adapters.storage import BackendStatus
 
@@ -125,7 +126,10 @@ class SqliteKnowledgeBindingStore:
                 return str(self_row["id"])
             if create_self_if_missing:
                 if self._characters is not None:
-                    return self._characters.ensure_self_persona().id
+                    try:
+                        return self._characters.ensure_self_persona().id
+                    except PersonaRemoved:
+                        return None
                 return SELF_PERSONA_ID
         return None
 

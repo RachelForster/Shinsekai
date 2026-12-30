@@ -1,5 +1,6 @@
+import { PlatformRequestError } from "../../shared/platform/errors";
 import { getPlatform } from "../../shared/platform/platform";
-import type { FileBrowserSnapshot } from "../../shared/platform/types";
+import type { AssetFolderOpenRequest, FileBrowserSnapshot } from "../../shared/platform/types";
 
 const THUMBNAIL_BATCH_SIZE = 128;
 const DATA_THUMBNAIL_BATCH_SIZE = 24;
@@ -33,6 +34,16 @@ export function stageUploadedFiles(files: File[]): Promise<string[]> {
     return stageUploads(files);
   }
   return Promise.reject(new Error("File upload staging is not available on this platform."));
+}
+
+export function openAssetFolder(request: AssetFolderOpenRequest): Promise<{ path: string }> {
+  const open = getPlatform().files.openAssetFolder;
+  if (open) {
+    return open(request);
+  }
+  return Promise.reject(
+    new PlatformRequestError("Opening local folders requires the local app.", 501, "local_app_required"),
+  );
 }
 
 export function openT2iWorkflowFolder(): Promise<{ path: string }> {

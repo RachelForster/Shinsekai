@@ -8,10 +8,18 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True, slots=True)
+class PmxMorphInfo:
+    name: str
+    english_name: str
+    panel: int
+
+
+@dataclass(frozen=True, slots=True)
 class PmxInspection:
     textures: tuple[str, ...]
     bones: frozenset[str]
     morphs: frozenset[str]
+    morph_infos: tuple[PmxMorphInfo, ...] = ()
 
 
 class _Reader:
@@ -162,10 +170,13 @@ def inspect_pmx(data: bytes) -> PmxInspection:
     max_morph_rigid = -1
     morph_count = reader.count("morph", 14)
     morphs: set[str] = set()
+    morph_infos: list[PmxMorphInfo] = []
     for _ in range(morph_count):
-        morphs.add(reader.text(encoding))
-        reader.text(encoding)
-        reader.enum(4)  # panel
+        local_name = reader.text(encoding)
+        english_name = reader.text(encoding)
+        panel = reader.enum(4)  # panel
+        morphs.add(local_name)
+        morph_infos.append(PmxMorphInfo(local_name, english_name, panel))
         kind = reader.enum(10)
         for _ in range(reader.count("morph offset", 1)):
             if kind in (0, 9):
@@ -236,7 +247,7 @@ def inspect_pmx(data: bytes) -> PmxInspection:
 
     # Like Babylon, tolerate exporter-specific trailing metadata, but never
     # substitute it for a missing required section/count.
-    return PmxInspection(textures, frozenset(bones), frozenset(morphs))
+    return PmxInspection(textures, frozenset(bones), frozenset(morphs), tuple(morph_infos))
 
 
 def texture_references(data: bytes) -> tuple[str, ...]:

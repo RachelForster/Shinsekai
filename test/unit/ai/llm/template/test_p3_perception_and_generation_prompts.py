@@ -305,3 +305,19 @@ def test_generation_specs_follow_ui_language_while_preserving_untrusted_text(
     )
     assert '"assignments"' in rec_sys
     assert "{hello}" in rec_usr
+
+
+@pytest.mark.parametrize(("last_line", "asks_for_no_question"), [("他会回来的。", False), ("他会回来吗？", True)])
+def test_text_reflex_shows_every_recent_line_and_avoids_two_questions_in_a_row(
+    last_line: str, asks_for_no_question: bool
+) -> None:
+    from ai.llm.template.perception.text_reflex import render_text_micro_reflex_messages
+
+    lines = (*(f"第{index}句短评" for index in range(5)), last_line)
+    messages = render_text_micro_reflex_messages(
+        character_name="Nanami", subtitles=("站台上没有人。",), recent_barks=lines, locale="zh_CN"
+    )
+    user = messages[-1]["content"]
+
+    assert all(line in user for line in lines)
+    assert ("这次不要用问句" in user) is asks_for_no_question

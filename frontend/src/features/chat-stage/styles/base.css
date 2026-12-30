@@ -261,7 +261,11 @@ body[data-chat-stage-transparent="true"] #root {
   background: transparent !important;
 }
 
+/* A transparent window ends a few pixels below the input bar: a wide shadow is cut off there and reads
+ * as a dark band, so without a theme shadow the bar gets one that fades out before the edge. */
 .chat-stage[data-background="transparent"] {
+  --stage-input-shadow: 0 2px 10px var(--stage-shadow);
+
   background: transparent;
 }
 

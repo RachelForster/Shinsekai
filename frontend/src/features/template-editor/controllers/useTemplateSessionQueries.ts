@@ -58,6 +58,10 @@ export function useTemplateSessionQueries({ conversationId, language }: { conver
     backgrounds: backgroundsQuery.data ?? [],
     backgroundsLoaded: backgroundsQuery.isSuccess,
     backgroundsPending: backgroundsQuery.isPending,
+    /** Until every list is here, a restored choice cannot be told apart from a missing one. */
+    catalogsReady:
+      dialogFormatsLoaded &&
+      [templatesQuery, presetsQuery, charactersQuery, backgroundsQuery, effectsQuery].every((query) => query.isSuccess),
     characters: charactersQuery.data ?? [],
     dialogFormats,
     dialogFormatsLoaded,

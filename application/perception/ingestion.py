@@ -266,6 +266,7 @@ def build_coordinator_status_snapshot(coord: Any) -> dict[str, Any]:
         share_active = coord._screen_share_active
         video_active = coord._video_call_active
         last_error = coord._last_error
+        service_unreachable = coord._service_unreachable and (share_active or video_active)
         frame_privacy = dict(coord._frame_privacy_status)
         capture_paused = coord._capture_paused
     return {
@@ -287,6 +288,7 @@ def build_coordinator_status_snapshot(coord: Any) -> dict[str, Any]:
         "proactiveEnabled": cfg.proactive_enabled,
         "salienceThreshold": cfg.salience_threshold,
         "lastError": last_error,
+        "serviceUnreachable": service_unreachable,
         "framePrivacy": frame_privacy,
         "rawBuffer": coord.raw_buffer.stats(),
         "rpCache": coord.rp_input_cache.to_status_dict(cfg),

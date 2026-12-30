@@ -8,15 +8,19 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
+from application.agent.apply_approval_level import StepApprovals, approval_level_of
 from application.agent.permissions.check_host_tool_paths import AgentAppFolders
 from application.agent.execute_host_tool import AgentHostTool
+from application.agent.judge_permission import FastModelJudge
 from application.agent.management import AgentProfile, AgentService
 from application.agent.delegation.delegate_task import AgentDelegations
-from application.agent.execution.dispatch_task import dispatch_task
+from application.agent.execution.dispatch_task import EXECUTOR_PREFIX, dispatch_task
+from core.agent.external_agents import session_executor
 from application.agent.pi_configuration import (
-    prepare_pi_agent,
+    prepare_executors,
     resolve_profile_models,
 )
+from application.agent.record_work_plan import work_plan_tool
 from application.agent.skills import BUNDLED_SKILL_REFS
 from application.agent.execution.task_profiles import (
     DEEP_NATIVE_TOOLS,
@@ -24,8 +28,11 @@ from application.agent.execution.task_profiles import (
     EXECUTOR_INPUT_TIMEOUT_MS,
     QUICK_PROFILE,
 )
+from application.remote.manage_paired_devices import remote_config_lock
+from config.models.system_settings import AgentApprovalLevel
 from core.agent.ipc import fault
 from sdk.agent import (
+    AGENT_REFUSAL_QUEUE_PAUSED,
     AgentBackendConfig,
     AgentClient,
     AgentDelegationRequest,
@@ -77,7 +84,7 @@ class AgentRuntime:
         root: str | Path,
         *,
         tools: tuple[AgentHostTool, ...] = (),
-        prepare: Callable = prepare_pi_agent,
+        prepare: Callable = prepare_executors,
         service_factory: Callable = AgentService,
         app_folders: AgentAppFolders | None = None,
     ) -> None:
@@ -86,7 +93,7 @@ class AgentRuntime:
         self.app_folders = app_folders
         self._prepare = prepare
         self._service_factory = service_factory
-        self._tools = tools
+        self._tools = tools = (work_plan_tool(), *tools)
         names = tuple(tool.definition.name for tool in tools)
         self._profile = replace(ASSISTANT_PROFILE, tool_names=names)
         read_only = tuple(
@@ -101,6 +108,9 @@ class AgentRuntime:
         )
         if not all(profile.tool_gate for profile in self._profiles):
             raise ValueError("Every Agent profile must check built-in tools")
+        self._approvals = StepApprovals(
+            lambda: approval_level_of(self._system_config()), FastModelJudge(config_manager)
+        )
         self._lock = threading.RLock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -166,6 +176,7 @@ class AgentRuntime:
                         profiles=self._profiles,
                         tools=self._tools,
                         authorized_roots=self._authorized_roots,
+                        approvals=self._approvals,
                         app_folders=self.app_folders,
                     )
                 self._register_agent_store(self._service)
@@ -189,6 +200,7 @@ class AgentRuntime:
                         tools=self._tools,
                         worker_environment=setup.worker_environment,
                         authorized_roots=self._authorized_roots,
+                        approvals=self._approvals,
                         model_refs=self._model_refs(setup),
                         credentials_stale=getattr(setup, "credentials_stale", None),
                         app_folders=self.app_folders,
@@ -201,6 +213,9 @@ class AgentRuntime:
                         credentials_stale=getattr(setup, "credentials_stale", None),
                     )
                 self._register_agent_store(self._service)
+                self._service.executor_registry = getattr(setup, "registry", None)
+                if self._service.executor_registry:
+                    self._service.executor_registry.configure(self.root, setup.backend)
                 self._setup = setup
                 self._service.start()
                 self._status, self._phase, self._progress = "ready", "ready", 1.0
@@ -218,14 +233,32 @@ class AgentRuntime:
                         )
                     )
 
+    def _system_config(self):
+        return getattr(getattr(self.config_manager, "config", None), "system_config", None)
+
     def _authorized_roots(self) -> tuple[str, ...]:
-        system = getattr(getattr(self.config_manager, "config", None), "system_config", None)
-        return tuple(getattr(system, "agent_authorized_dirs", None) or ())
+        return tuple(getattr(self._system_config(), "agent_authorized_dirs", None) or ())
+
+    def set_approval_level(self, level: AgentApprovalLevel, *, confirmed: bool = False) -> None:
+        """Change the user's permission level; the next decision reads it.
+
+        ``full`` runs everything without asking, so it needs ``confirmed``: the
+        user's yes to the warning.
+        """
+        if level == "full" and not confirmed:
+            raise fault("INVALID_REQUEST", "Full access needs the user's confirmation")
+        with remote_config_lock():
+            config = self.config_manager.config
+            config.system_config = config.system_config.model_copy(
+                update={"agent_approval_level": level}
+            )
+            self.config_manager.save_system_config()
 
     @staticmethod
     def _model_refs(setup) -> dict[str, str]:
         refs = dict(getattr(setup, "model_refs", None) or {})
-        refs.setdefault("basic", setup.model_ref)
+        if setup.model_ref:
+            refs.setdefault("basic", setup.model_ref)
         return refs
 
     def _changed_profiles(self) -> set[str]:
@@ -234,10 +267,21 @@ class AgentRuntime:
         A new key in the same slot needs no new setup: the dispatcher restarts
         the idle worker before the next attempt instead.
         """
-        current = resolve_profile_models(self.config_manager)
         pinned = self._model_refs(self._setup)
+        try:
+            current = resolve_profile_models(self.config_manager)
+        except Exception:
+            if not getattr(self._setup, "registry", None):
+                raise
+            return set(pinned)
+        if not pinned:
+            return set(current)
         slots = dict(getattr(self._setup, "credential_slots", None) or {})
-        changed = set()
+        # Legacy setups pin only "basic". Only complete snapshots track the executor set.
+        changed = {
+            key for key in pinned.keys() ^ current.keys()
+            if key.startswith(EXECUTOR_PREFIX)
+        } if EXECUTOR_PREFIX + "builtin" in pinned else set()
         for profile, reference in pinned.items():
             if profile not in current:
                 continue
@@ -258,14 +302,20 @@ class AgentRuntime:
             return True
         if not tasks:
             return False
-        profiles = {
-            session.session_id: session.profile_id
+        sessions = {
+            session.session_id: session
             for session in client.list_sessions(limit=1000).sessions
         }
-        return any(
-            task.session_id not in profiles or profiles[task.session_id] in changed
-            for task in tasks
-        )
+        pinned = self._model_refs(self._setup)
+        stale_models = {pinned[key] for key in changed if key in pinned and key.startswith(EXECUTOR_PREFIX)}
+        for task in tasks:
+            session = sessions.get(task.session_id)
+            if session is not None and getattr(self._setup, "registry", None):
+                if session_executor(session)[0] != "builtin":
+                    continue
+            if session is None or session.profile_id in changed or session.model_ref in stale_models:
+                return True
+        return False
 
     def _update_progress(self, **values) -> None:
         with self._lock:
@@ -326,13 +376,41 @@ class AgentRuntime:
                 "backendId": "pi",
                 "modelRef": self._setup.model_ref if self._setup else None,
                 "configurationChanged": changed,
+                "executors": self._setup.registry.inventory() if getattr(self._setup, "registry", None) else [],
                 "queuePaused": bool(self._service and self._service.queue_paused),
+                "queueNeedsBuiltin": bool(
+                    self._service and self._service.queue_paused and self._service.has_queued_builtin()
+                ),
+                "approvalLevel": approval_level_of(self._system_config()),
                 "error": self._error.to_wire() if self._error else None,
             }
 
+    def executor_options(self, *, payload=None, refresh=False):
+        with self._lock:
+            registry = self._available_service(True).executor_registry
+            if not registry:
+                raise fault("CAPABILITY_UNSUPPORTED", "Executor discovery is unavailable")
+            if refresh:
+                registry.discovery.refresh(force=True)
+            return registry.discovery.view(payload)
+
+    def warm_executor_options(self):
+        with self._lock:
+            registry = getattr(self._setup, "registry", None)
+            if registry and self.app_folders is not None and self._status == "ready":
+                registry.discovery.refresh()
+
+    def _builtin_changed(self) -> bool:
+        if self._changed_profiles():
+            return True
+        registry = getattr(self._setup, "registry", None)
+        if registry and registry.builtin_error:
+            raise AgentRequestError(registry.builtin_error)
+        return False
+
     def create_session(self):
         with self.access(ready=True) as client:
-            if self.snapshot()["configurationChanged"]:
+            if self._builtin_changed():
                 raise fault(
                     "SESSION_BACKEND_MISMATCH",
                     "Apply the current model configuration before creating a session",
@@ -353,10 +431,13 @@ class AgentRuntime:
         text: str,
         request_id: str,
         context: tuple = (),
+        executor: str | None = None,
     ) -> AgentTaskReceipt:
         """Task-manager entry for delegated work: ``light`` -> quick, else deep."""
         with self.access(ready=True):
-            if self.snapshot()["configurationChanged"]:
+            if executor is None and self._service.executor_registry:
+                executor = self._service.executor_registry.choose(text, effort, builtin_changed=self._builtin_changed)
+            if executor in (None, "builtin") and self._builtin_changed():
                 raise fault(
                     "SESSION_BACKEND_MISMATCH",
                     "Apply the current model configuration before submitting tasks",
@@ -370,6 +451,8 @@ class AgentRuntime:
                 text=text,
                 request_id=request_id,
                 context=context,
+                executor=executor,
+                independent_executors=self._service.executor_registry is not None,
             )
 
     def delegate_task(
@@ -378,23 +461,26 @@ class AgentRuntime:
         """Queue a role chat's job on the quick or deep executor, bound to its context."""
         with self._lock:
             service = self._available_service(True)
-            snapshot = self.snapshot()
-            if snapshot["configurationChanged"] or snapshot["queuePaused"]:
+            if service.queue_paused:
                 raise fault(
                     "SESSION_BUSY",
-                    "Apply the model configuration or resume the queue in the Agent panel first",
+                    "Queued tasks are paused; resume them in the Agent panel first",
+                    details={"reason": AGENT_REFUSAL_QUEUE_PAUSED},
                 )
+            if not request.executor and not request.continue_from:
+                self.warm_executor_options()
             return service.delegate_task(
                 conversation_id,
                 branch_id,
                 request,
                 backend_id=self._setup.backend.backend_id,
                 model_refs=self._model_refs(self._setup),
+                builtin_changed=self._builtin_changed,
             )
 
     def resume_queue(self) -> None:
         with self.access(ready=True):
-            if self.snapshot()["configurationChanged"]:
+            if self._service.has_queued_builtin() and self._builtin_changed():
                 raise fault(
                     "SESSION_BACKEND_MISMATCH",
                     "Apply the current model configuration before resuming the queue",
@@ -402,8 +488,7 @@ class AgentRuntime:
             self._service.resume_queue()
 
     def close(self, *, timeout: float = 5) -> None:
-        # Do not join the download while holding the lock its progress callback
-        # needs. The stop flag prevents any late installation from starting work.
+        # Downloads and worker shutdown may call back into the runtime.
         with self._lock:
             self._stop.set()
             self._status = "stopped"

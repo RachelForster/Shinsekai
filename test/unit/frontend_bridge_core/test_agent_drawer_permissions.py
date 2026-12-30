@@ -111,7 +111,7 @@ def _plan(private, prefix="s"):
                 "tool": "write",
                 "arguments": {"path": str(private / "new.txt"), "content": "written"},
             },
-            {"callId": f"{prefix}-x", "tool": "bash", "arguments": {"command": "echo hi"}},
+            {"callId": f"{prefix}-x", "tool": "bash", "arguments": {"command": "rm -rf build"}},
         ]
     }
 
@@ -157,9 +157,9 @@ def _run_declining(bridge, task_id):
 
 
 def _assert_nothing_happened(task, private):
+    """Reading needs no answer at any level; the declined write and command did nothing."""
     steps = task["result"]["data"]["native"]
-    assert [step["allowed"] for step in steps] == [False, False, False]
-    assert "TOP-SECRET" not in json.dumps(task)
+    assert [step["allowed"] for step in steps] == [True, False, False]
     assert not (private / "new.txt").exists()
 
 
@@ -170,9 +170,8 @@ def test_drawer_session_asks_and_a_refusal_stops_the_call(bridge, tmp_path, priv
     assert status == 201 and session["profileId"] == "basic"
     task_id = _submit(bridge, session["sessionId"], _plan(private), "drawer-1")
     cards, task = _run_declining(bridge, task_id)
-    # No authorized folder: reading, writing and running a command all ask first.
+    # Manual level: reading goes ahead; writing and a command that changes things ask first.
     assert [card["messageKey"] for card in cards] == [
-        "agent.confirm.readOutside",
         "agent.confirm.writeOutside",
         "agent.confirm.execute",
     ]
@@ -191,7 +190,6 @@ def test_drawer_session_stays_gated_after_a_restart(bridge, tmp_path, private):
     task_id = _submit(bridge, session["sessionId"], _plan(private, "after"), "drawer-2")
     cards, task = _run_declining(bridge, task_id)
     assert [card["messageKey"] for card in cards] == [
-        "agent.confirm.readOutside",
         "agent.confirm.writeOutside",
         "agent.confirm.execute",
     ]
@@ -218,8 +216,8 @@ def test_drawer_session_saved_before_the_gate_cannot_write_or_run(bridge, tmp_pa
     bridge.use(runtime)
     task_id = _submit(bridge, session["sessionId"], _plan(private, "legacy"), "drawer-3")
     cards, task = _run_declining(bridge, task_id)
-    # The old conversation still opens; reading asks, writing and commands are off.
-    assert [card["messageKey"] for card in cards] == ["agent.confirm.readOutside"]
+    # The old conversation still opens; reading goes ahead, writing and commands are off.
+    assert cards == []
     assert task["status"] == "succeeded"
     assert task["result"]["data"]["execution"]["toolGate"] is True
     steps = task["result"]["data"]["native"]

@@ -20,7 +20,8 @@ export const chatThemeGuideEnMessages = {
     "toolbar / send / typewriter: toolbar placement and reveal, send button, typing speed and sound.",
   "chat.theme.guide.s03.item4":
     "topTools: the top-right connection pill. status: the status pills, with a colour per kind, flowing light (flow) and the wording of the state line (wording).",
-  "chat.theme.guide.s03.item5": "panel: panels opened from the stage (history, settings): background, border, text.",
+  "chat.theme.guide.s03.item5":
+    "panel: every window opened from the stage (menus, history, settings, tokens, task and stat cards): background, border, corners, title bar, buttons.",
   "chat.theme.guide.s03.item6": "tiers: per-size overrides, see the next section.",
   "chat.theme.guide.s04.title": "Size tiers",
   "chat.theme.guide.s04.intro":
@@ -68,9 +69,9 @@ export const chatThemeGuideEnMessages = {
   "chat.theme.guide.s09.item1":
     "The toolbar is a tab on the right of the dialog's top edge, as tall as the name tag, shown when the pointer is over the dock (reveal: hover).",
   "chat.theme.guide.s09.item2":
-    "Fixed order: lock, history, auto and outfit first, the four with the highest priority; then retry, voice, screen share, video call, chat settings, appearance settings, close.",
+    "Fixed display order with per-control priority: lock, history, auto, outfit, retry, chat settings and appearance settings carry higher priority; voice, screen share, video call, close and plugin actions fold first.",
   "chat.theme.guide.s09.item3":
-    "When the row does not fit, labels go first; if it still does not fit, only the first four stay as icons and the rest fold into the “more” menu.",
+    "The toolbar automatically measures available width and checks for overlap with neighboring elements like the nameplate: everything stays expanded when it fits, lower-priority controls progressively move into the “more” menu when space tightens, and icon-only mode kicks in only when very narrow.",
   "chat.theme.guide.s09.item4":
     "While choices are shown everything folds into one “more” button resting on the right of the input bar's top edge.",
   "chat.theme.guide.s09.item5":

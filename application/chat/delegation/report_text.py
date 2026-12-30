@@ -111,6 +111,12 @@ def task_board(tasks: Iterable[AgentDelegatedTask]) -> tuple[dict[str, Any], ...
             "request": _one_line(task.input.text, _BOARD_REQUEST_CHARS),
             "status": status,
         }
+        asked = item.pending_input
+        if asked is not None and asked.kind == "question":
+            entry["questionId"] = asked.input_request_id
+            entry["question"] = _one_line(asked.question, _BOARD_RESULT_CHARS)
+            if asked.options:
+                entry["options"] = [option.label for option in asked.options]
         if task.result is not None:
             entry["result"] = _one_line(task.result.summary, _BOARD_RESULT_CHARS)
         elif task.error is not None:

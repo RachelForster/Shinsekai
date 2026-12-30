@@ -16,6 +16,7 @@ from ai.tts.adapters.local_http import (
     wait_for_http_service_ready,
 )
 from ai.tts.adapters.minimax_tts import MiniMaxTtsAdapter
+from ai.tts.adapters.moss_tts import MossTtsAdapter
 from ai.tts.adapters.openai_tts import OpenAITtsAdapter
 from ai.tts.adapters.qwen_tts import QwenTtsAdapter
 from ai.tts.adapters.siliconflow_tts import SiliconFlowTtsAdapter
@@ -76,6 +77,7 @@ __all__ = [
     "KaggleGPTSoVitsAdapter",
     "LocalHttpTTSAdapter",
     "MiniMaxTtsAdapter",
+    "MossTtsAdapter",
     "OpenAITtsAdapter",
     "PRETRAINED_MODEL_CANDIDATES",
     "Qwen3TTSLlamaAdapter",

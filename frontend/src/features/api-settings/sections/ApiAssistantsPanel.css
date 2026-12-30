@@ -1,0 +1,23 @@
+.assistants-panel .subscription-list {
+  --subscription-ink: var(--color-text-primary);
+  --subscription-muted: var(--color-text-muted);
+  --subscription-surface: var(--color-surface-raised);
+  --subscription-line: var(--color-border);
+  --subscription-soft: var(--color-surface-hover);
+  --subscription-accent: var(--color-accent-primary);
+  --subscription-high: var(--color-warning);
+  --subscription-full: var(--color-danger);
+  margin-top: 14px;
+}
+
+/* As the page's own main buttons. */
+.assistants-panel .subscription-button[data-tone="main"] {
+  border-color: var(--color-accent-border-strong);
+  color: var(--color-accent-primary);
+  background: var(--color-accent-bg-hover);
+}
+
+.assistants-panel .subscription-button[data-tone="main"]:hover:not(:disabled) {
+  color: var(--color-accent-primary);
+  background: var(--color-accent-bg-intense);
+}

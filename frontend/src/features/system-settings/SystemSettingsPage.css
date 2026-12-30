@@ -225,6 +225,11 @@
   min-width: 0;
 }
 
+.agent-folders-settings__level {
+  margin: var(--space-5) 0 var(--space-2);
+  font-size: 1rem;
+}
+
 .agent-folders-settings__empty {
   margin: 0 0 var(--space-3);
   color: var(--color-text-muted);

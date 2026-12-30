@@ -304,6 +304,7 @@ def test_mobile_tts_registry_registers_only_http_adapters(monkeypatch) -> None:
         "siliconflow-tts",
         "qwen-tts",
         "minimax-tts",
+        "moss-tts",
         "fish-audio-cloud",
         "elevenlabs-tts",
         "cosyvoice",

@@ -448,22 +448,22 @@ class ChatCommandDispatcher:
         if self.tts_manager is not None:
             self.tts_manager.set_language(voice_language)
         voice_labels = {
-            "auto": "template.voice_lang_auto",
-            "en": "template.voice_lang_en",
-            "zh": "template.voice_lang_zh",
-            "ja": "template.voice_lang_ja",
-            "yue": "template.voice_lang_yue",
+            "auto": "desktop.voice_lang.auto",
+            "en": "desktop.voice_lang.en",
+            "zh": "desktop.voice_lang.zh",
+            "ja": "desktop.voice_lang.ja",
+            "yue": "desktop.voice_lang.yue",
         }
         system_config = self.config.config.system_config.model_copy(deep=True)
         system_config.voice_language = voice_language
         self.config.config.system_config = system_config
         self.config.save_system_config()
         language_label = self.bindings.translate(
-            voice_labels.get(voice_language, "template.voice_lang_en")
+            voice_labels.get(voice_language, "desktop.voice_lang.en")
         )
         self.bindings.ui.notify(
             self.bindings.translate(
-                "desktop.menu.notify_voice_language",
+                "desktop.notify_voice_language",
                 lang=language_label,
             )
         )

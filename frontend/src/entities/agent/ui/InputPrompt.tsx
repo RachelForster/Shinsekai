@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
 
-import { agentApi } from "../repository";
+import { useInputAnswer } from "../useInputAnswer";
 import type { AgentInputRequest } from "../../../shared/platform/agentTypes";
-import { isMessageKey, useI18n } from "../../../shared/i18n";
+import { useI18n } from "../../../shared/i18n";
 import { Button } from "../../../shared/ui";
 import "./agent-ui.css";
 import "./InputPrompt.css";
@@ -22,15 +21,8 @@ export function InputPrompt({
 }) {
   const { t } = useI18n();
   const [answer, setAnswer] = useState("");
-  const expired = expiredByHost || (!!request.expiresAt && new Date(request.expiresAt).getTime() <= Date.now());
-  const question =
-    request.messageKey && isMessageKey(request.messageKey)
-      ? t(request.messageKey, request.messageParams ?? {})
-      : request.question;
-  const mutation = useMutation({
-    mutationFn: (value: unknown) => agentApi().respondInput(taskId, { inputRequestId: request.inputRequestId, value }),
-    onSuccess: onAnswered,
-  });
+  const { expired: timedOut, mutation, question } = useInputAnswer(taskId, request, onAnswered);
+  const expired = expiredByHost || timedOut;
   return (
     <section className="agent-input-prompt" aria-label={t("agent.inputNeeded")}>
       <p className="agent-input-prompt__question">{question}</p>

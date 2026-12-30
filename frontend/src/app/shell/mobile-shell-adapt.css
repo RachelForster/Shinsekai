@@ -118,6 +118,11 @@
       color-mix(in oklab, var(--theme-accent) 42%, rgb(255 255 255 / 0.14))
     );
     --m3-on-primary-container: var(--m3-on-secondary-container);
+    --m3-filled: light-dark(
+      color-mix(in oklab, var(--theme-accent) 68%, #3b1724),
+      color-mix(in oklab, var(--theme-accent) 72%, #ffffff)
+    );
+    --m3-on-filled: light-dark(#ffffff, color-mix(in oklab, var(--theme-accent) 18%, #171013));
     --m3-switch-checked-bg: light-dark(
       color-mix(in oklab, var(--theme-accent) 46%, #ffffff),
       color-mix(in oklab, var(--theme-accent) 46%, #221d20)
@@ -191,125 +196,182 @@
     overflow-x: hidden;
   }
 
-  /* ── M3 Center-Aligned Sticky Top App Bar with Right Action ("保存" etc.) ── */
+  /* ── Top App Bar: a large title on a tab's root screen, a back arrow and a smaller title on a detail screen ── */
 
   .m3-top-app-bar {
     position: sticky;
     top: 0;
     z-index: 35;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    align-items: center;
-    gap: var(--mobile-space-2);
-    min-height: calc(56px + env(safe-area-inset-top, 0px));
-    padding: calc(6px + env(safe-area-inset-top, 0px)) var(--mobile-page-gutter) 6px;
-    border-bottom: 1px solid var(--m3-card-border);
-    background: light-dark(
-      color-mix(in oklab, var(--theme-accent) 2.5%, rgb(255 255 255 / 0.94)),
-      rgb(23 23 26 / 0.92)
-    );
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-  }
-
-  .m3-top-app-bar__side {
     display: flex;
-    min-width: 0;
     align-items: center;
+    gap: var(--mobile-space-1);
+    min-height: calc(56px + env(safe-area-inset-top, 0px));
+    padding: calc(4px + env(safe-area-inset-top, 0px)) var(--mobile-page-gutter) 4px;
+    background: var(--m3-bg-canvas);
   }
 
-  .m3-top-app-bar__side--start {
-    justify-content: flex-start;
-  }
-
-  .m3-top-app-bar__side--end {
-    justify-content: flex-end;
+  .m3-top-app-bar--detail {
+    padding-left: 4px;
+    border-bottom: 1px solid var(--m3-card-border);
   }
 
   .m3-top-app-bar__title {
+    flex: 1;
+    min-width: 0;
     margin: 0;
-    max-width: 100%;
     overflow: hidden;
     color: var(--color-text-primary);
-    font-size: var(--text-xl);
-    font-weight: 650;
+    font-size: 26px;
+    font-weight: 700;
     line-height: 1.25;
-    text-align: center;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .m3-top-app-bar__back.icon-button {
-    width: 36px;
-    height: 36px;
-    border-color: var(--m3-card-border);
+  .m3-top-app-bar--detail .m3-top-app-bar__title {
+    font-size: 20px;
+  }
+
+  /* A page may put its own title (say, a name over a status line) and its own buttons into the bar. */
+  .m3-top-app-bar__title-slot {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .m3-top-app-bar__title-slot:empty {
+    display: none;
+  }
+
+  .m3-top-app-bar__title-slot:not(:empty) + .m3-top-app-bar__title {
+    display: none;
+  }
+
+  .m3-top-app-bar__end {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .m3-top-app-bar__end:empty {
+    display: none;
+  }
+
+  .app-shell .m3-top-app-bar .m3-top-app-bar__back.icon-button {
+    flex: none;
+    width: 48px;
+    height: 48px;
+    border: 0;
     border-radius: var(--m3-shape-full);
-    background: var(--m3-surface-container-high);
+    background: transparent;
     color: var(--color-text-primary);
     -webkit-tap-highlight-color: transparent;
   }
 
   .m3-top-app-bar__back .icon-button__icon {
-    width: 18px;
-    height: 18px;
+    width: 24px;
+    height: 24px;
   }
 
-  .m3-top-app-bar__action.button {
-    min-height: 36px;
-    height: 36px;
-    padding: 0 14px;
-    gap: 6px;
-    border: 1px solid var(--m3-primary-container-border);
+  /* ── The screen's main action: one filled button above the bottom edge, within reach of the thumb ── */
+
+  .app-shell .mobile-primary-action.button,
+  .app-shell .mobile-primary-action.button:hover:not(:disabled) {
+    position: fixed;
+    right: var(--mobile-page-gutter);
+    bottom: calc(74px + 16px + env(safe-area-inset-bottom, 0px));
+    z-index: 38;
+    min-height: 56px;
+    height: 56px;
+    padding: 0 22px 0 18px;
+    gap: 8px;
+    border: 0;
     border-radius: var(--m3-shape-full);
-    color: var(--m3-on-primary-container);
-    background: var(--m3-primary-container);
-    box-shadow: var(--m3-primary-shadow);
-    font-size: var(--text-base);
+    color: var(--m3-on-filled);
+    background: var(--m3-filled);
+    box-shadow: none;
+    font-size: 16px;
     font-weight: 600;
     white-space: nowrap;
     -webkit-tap-highlight-color: transparent;
-    transition:
-      background-color 150ms var(--m3-easing),
-      border-color 150ms var(--m3-easing),
-      transform 120ms var(--m3-easing);
+    transition: transform 120ms var(--m3-easing);
   }
 
-  .m3-top-app-bar__action.button:active:not(:disabled) {
-    background: var(--m3-primary-container-hover);
+  .app-shell .mobile-primary-action.button:active:not(:disabled) {
     transform: scale(0.97);
   }
 
-  .m3-top-app-bar__action.button:disabled {
-    border-color: var(--m3-card-border);
-    color: light-dark(color-mix(in oklab, var(--theme-accent) 48%, #a8a2a5), rgb(255 255 255 / 0.36));
-    background: light-dark(color-mix(in oklab, var(--theme-accent) 6%, #ffffff), rgb(255 255 255 / 0.07));
-    box-shadow: none;
+  .app-shell .mobile-primary-action.button:disabled {
+    color: var(--color-text-muted);
+    background: var(--m3-surface-container-highest);
     opacity: 1;
   }
 
-  .m3-top-app-bar__action .button__icon {
-    width: 15px;
-    height: 15px;
+  .mobile-primary-action .button__icon,
+  .mobile-primary-action .button__spinner {
+    width: 20px;
+    height: 20px;
   }
 
-  /* ── M3 Bottom Navigation Bar (with 56dp x 32dp Active Pill Indicator) ── */
+  .app-shell[data-mobile-tab-bar="hidden"] .mobile-primary-action.button.button {
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* While typing, the tabs are away: the action drops to the bottom edge and stays in reach. */
+  .app-shell:has(.mobile-bottom-nav[data-keyboard-open="true"]) .mobile-primary-action.button.button {
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Messages sit above the action, or at the top while a sheet or dialog holds the bottom; taps go through them. */
+  body:has(:where(.app-shell[data-mobile-tab-bar="shown"] .mobile-primary-action)) .toast-region {
+    bottom: calc(74px + 16px + 56px + 8px + env(safe-area-inset-bottom, 0px));
+  }
+
+  html body:has(:is(.bottom-sheet, .dialog)) .toast-region.toast-region {
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    bottom: auto;
+  }
+
+  .toast:not(.toast--error) {
+    pointer-events: none;
+  }
+
+  /* Leave room under the last row, and under a field being typed in, so the action never covers it. */
+  .app-shell:has(.mobile-primary-action) .content-outlet {
+    padding-bottom: calc(74px + 88px + env(safe-area-inset-bottom, 0px));
+    scroll-padding-bottom: 96px;
+  }
+
+  /* ── Bottom Tab Bar: four tabs, each with a 56 x 32 pill behind the active icon ── */
 
   .mobile-bottom-nav {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     min-height: calc(74px + env(safe-area-inset-bottom, 0px));
     height: auto;
     padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
     border-top: 1px solid var(--m3-card-border);
-    background: light-dark(
-      color-mix(in oklab, var(--theme-accent) 2.5%, rgb(255 255 255 / 0.94)),
-      rgb(23 23 26 / 0.92)
-    );
-    box-shadow: 0 -2px 14px light-dark(rgb(0 0 0 / 0.03), rgb(0 0 0 / 0.24));
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    background: var(--m3-card-bg);
+  }
+
+  /* A detail screen has a back arrow instead of tabs, and gets the full height. */
+  .app-shell[data-mobile-tab-bar="hidden"] .mobile-bottom-nav {
+    display: none;
+  }
+
+  .app-shell[data-mobile-tab-bar="hidden"] .content-outlet {
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .app-shell[data-mobile-tab-bar="hidden"]:has(.mobile-primary-action) .content-outlet {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
   }
 
   .mobile-bottom-nav__item {
     gap: 4px;
+    min-height: 56px;
     padding: 2px 0;
     border-radius: 0;
     background: transparent !important;
@@ -341,7 +403,7 @@
   }
 
   .mobile-bottom-nav__item.active {
-    color: var(--color-text-primary);
+    color: var(--m3-on-secondary-container);
     font-weight: 650;
   }
 
@@ -351,41 +413,32 @@
   }
 
   .mobile-bottom-nav__icon {
-    width: 20px;
-    height: 20px;
+    width: 22px;
+    height: 22px;
   }
 
-  /* ── M3 Pill Sub-Navigation (Replaces Sidebar Groups on Mobile) ── */
+  /* ── Segmented Control under the title (Assets: backgrounds / effects / themes) ── */
 
   .mobile-subnav {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-    gap: var(--mobile-space-1);
-    padding: var(--mobile-space-1);
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 4px;
+    padding: 4px;
     margin-bottom: var(--mobile-space-3);
-    border: 1px solid var(--m3-card-border);
-    border-radius: var(--m3-shape-full);
-    background: var(--m3-card-bg);
-    box-shadow: var(--m3-card-shadow);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .mobile-subnav::-webkit-scrollbar {
-    display: none;
+    border-radius: var(--m3-shape-lg);
+    background: var(--m3-surface-container-highest);
   }
 
   .mobile-subnav__item {
-    flex: 1 1 0;
-    min-height: 36px;
-    padding: 0 var(--mobile-space-3);
     display: inline-flex;
+    min-height: 48px;
     align-items: center;
     justify-content: center;
-    border-radius: var(--m3-shape-full);
+    padding: 0 var(--mobile-space-2);
+    border-radius: var(--m3-shape-md);
     color: var(--color-text-muted);
-    font-size: var(--text-base);
+    font-size: 16px;
     font-weight: 600;
     text-decoration: none;
     white-space: nowrap;
@@ -396,7 +449,7 @@
   }
 
   .mobile-subnav__item.active {
-    background: var(--m3-secondary-container);
+    background: var(--m3-card-bg);
     color: var(--m3-on-secondary-container);
   }
 }

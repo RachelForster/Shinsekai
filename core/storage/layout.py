@@ -96,6 +96,11 @@ class StorageLayout:
         return self.data_dir / "agent"
 
     @property
+    def skills_dir(self) -> Path:
+        """The user's own role skills, one Markdown file each."""
+        return self.data_dir / "skills"
+
+    @property
     def legacy_backup_dir(self) -> Path:
         return self.config_dir / "legacy_backup"
 

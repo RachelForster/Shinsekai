@@ -16,7 +16,7 @@
 @import "./styles/resize-grips.css";
 @import "./styles/config-dialog.css";
 @import "./styles/status-overlays.css";
-@import "./styles/usage-cost.css";
+@import "./styles/usage-overlay.css";
 @import "./styles/status-rail.css";
 @import "./styles/top-tools-glass.css";
 @import "./styles/history-dialog.css";
@@ -32,9 +32,11 @@
 @import "./styles/stage-ribbon.css";
 @import "./styles/input-line.css";
 @import "./styles/theme-decor.css";
+@import "./styles/panel-skin.css";
 @import "./styles/mini-avatar.css";
 @import "./styles/stage-effects.css";
 @import "./styles/plugin-extensions.css";
+@import "./styles/phone-stage.css";
 @import "./layers/StageLayerHost.css";
 
 .chat-stage__audio-unlock {

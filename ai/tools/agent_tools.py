@@ -14,6 +14,9 @@ import uuid
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
+from ai.llm.template.core import TemplateContext
+from ai.llm.template.session import AGENT_REFUSED_OTHER_SPEC, AGENT_REFUSED_SPECS
+from core.agent.external_agents import EXTERNAL_AGENTS, find_external_agent, require_executor
 from core.chat_history.identity import CHAT_TURN_ID
 from core.chat_history.models import is_real_user_turn_message
 from core.chat_history.text import DEFAULT_USER_DISPLAY_NAME, chat_history_to_turns
@@ -29,8 +32,9 @@ from sdk.agent import (
 from sdk.tool_effects import DeclaredEffects, ToolEffects
 
 AGENT_TOOL_GROUP = "default"
-# Handing out a job always asks first: the executor may spend model calls, reach
-# the network and change files (its own approvals still apply on top).
+# In a chat, handing out a job asks first: the executor may spend model calls, reach
+# the network and change files (its own approvals still apply on top). The small window
+# hands over without asking, but only while it answers the user (talk_to_character.py).
 # Cancelling or relaying the user's words only changes the job.
 _AGENT_TASKS = "agent.tasks"
 AGENT_DELEGATION_TOOL_EFFECTS: Mapping[str, DeclaredEffects] = {
@@ -56,7 +60,34 @@ _REQUEST_AGENT = (
     "at once with a taskId; the outcome is reported to you later, so do not wait, poll or "
     "claim it is done. The user may be asked to approve the hand-off first. The taskId is "
     "only for these tools: never say it to the user; call the job by what it does."
+    " For a follow-up to a successful job, set continue_from to its latest taskId. "
+    "The host keeps its executor, profile and working directory. Leave it empty for a separate job. "
+    "Set project_dir only for an explicitly named project matching an authorized folder exactly. "
+    "Otherwise leave it empty for an isolated workspace."
 )
+
+
+def _request_agent_description(executor_ids: Sequence[str] | None = None) -> str:
+    """Use host discovery when available. A program on PATH says nothing about login."""
+    if executor_ids is None:
+        executor_ids = ("builtin", *(k for k in EXTERNAL_AGENTS if find_external_agent(k)))
+    choices = []
+    if "builtin" in executor_ids:
+        choices.append("'builtin' for app tools, simple file work and lookups")
+    for kind, spec in EXTERNAL_AGENTS.items():
+        if kind in executor_ids:
+            choices.append(f"'{kind}' ({spec.name}) with {spec.gate} checks")
+    if not choices:
+        return _REQUEST_AGENT + " No executor was verified at startup. Report unavailable choices."
+    return _REQUEST_AGENT + " Leave executor empty unless the user explicitly names one. The host applies their preferred executor or checks usage, subscription and task fit. Choices: " + ", ".join(choices) + (
+        ". External programs use their own accounts and can handle multi-file coding tasks. "
+        "Their sign-in is unverified. They only receive the host plan tool. "
+        "Honor a named executor and report any mismatch without switching. "
+        "Only builtin can provide 'app_tools' for Shinsekai operations or 'native_checks' "
+        "for a host check on every native tool call. Set requires accordingly or leave it empty."
+    )
+
+
 _CANCEL_AGENT_TASK = (
     "Stop a job you handed to the assistant (the taskId request_agent returned) when the "
     "user no longer wants it. This cancels the background work itself; it is not for "
@@ -81,6 +112,19 @@ def _user_words(message: Mapping[str, Any]) -> str:
         if isinstance(value, str) and value.strip():
             return value
     return ""
+
+
+def last_user_words(messages: Sequence[Mapping[str, Any]]) -> str:
+    """What the user last said in the chat, without task reports and injected context."""
+    last = next(
+        (
+            message
+            for message in reversed(messages)
+            if isinstance(message, Mapping) and is_real_user_turn_message(message)
+        ),
+        None,
+    )
+    return _clip(_user_words(last), _UTTERANCE_CHARS) if last is not None else ""
 
 
 def delegation_context(
@@ -152,8 +196,10 @@ class AgentDelegationTools:
         *,
         history: HistorySource | None = None,
         user_display_name: Callable[[], str] | None = None,
+        locale: Callable[[], str] | None = None,
     ) -> None:
         self._requester = requester
+        self._locale = locale
         self._history = history
         self._user_display_name = user_display_name
 
@@ -165,24 +211,49 @@ class AgentDelegationTools:
             list(self._history()), user_display_name=name or DEFAULT_USER_DISPLAY_NAME
         )
 
-    def request_agent(self, task: str, effort: str = "heavy") -> dict[str, Any]:
+    def _refused(self, error: AgentRequestError, *, continuing: bool = False) -> dict[str, Any]:
+        """The job was not taken: what went wrong and what to tell the user now."""
+        reason = error.error.details.get("reason")
+        # A continuation keeps its executor, so picking another one cannot help here.
+        if continuing and (reason == "executor_unknown" or reason not in AGENT_REFUSED_SPECS):
+            reason = "continuation_unavailable"
+        spec = AGENT_REFUSED_SPECS.get(reason, AGENT_REFUSED_OTHER_SPEC)
+        context = TemplateContext(locale=self._locale()) if self._locale else TemplateContext()
+        return {**_failure(error), "note": spec.render_system(context)}
+
+    def request_agent(
+        self, task: str, effort: str = "heavy", executor: str = "", requires: str = "",
+        continue_from: str = "", project_dir: str = "",
+    ) -> dict[str, Any]:
         if effort not in ("light", "heavy"):
             return {"ok": False, "error": "effort must be 'light' or 'heavy'"}
+        executor = str(executor or "").strip().casefold()
+        if executor:
+            try:
+                require_executor(executor)
+            except AgentRequestError as error:
+                return self._refused(error)
+        if requires not in ("", "app_tools", "native_checks"):
+            return {"ok": False, "error": "requires must be empty, app_tools or native_checks"}
         context, turn_id = self._context()
         try:
             request = AgentDelegationRequest(
                 task=str(task or "").strip(),
                 effort=effort,
+                executor=executor or None,
+                requires=requires or None,
+                continue_from=continue_from or None,
+                project_dir=project_dir or None,
                 request_id=f"rq_{uuid.uuid4().hex}",
                 source_turn_id=turn_id,
                 context=context,
             )
         except ValueError:
-            return {"ok": False, "error": "task must be a non-empty instruction of at most 4000 characters"}
+            return {"ok": False, "error": "Check task (1–4000 characters), continue_from and project_dir"}
         try:
             receipt = self._requester.request_agent(request)
         except AgentRequestError as error:
-            return _failure(error)
+            return self._refused(error, continuing=bool(request.continue_from))
         return {
             "ok": True,
             "taskId": receipt.task_id,
@@ -212,16 +283,20 @@ def register_agent_tools(
     requester: AgentRequester | None,
     *,
     history: HistorySource | None = None,
+    executor_ids: Sequence[str] | None = None,
     user_display_name: Callable[[], str] | None = None,
+    locale: Callable[[], str] | None = None,
 ) -> bool:
     """Offer the delegation tools only with a real requester; otherwise withdraw them."""
     if requester is None or isinstance(requester, NullAgentRequester):
         for name in AGENT_TOOL_NAMES:
             tool_manager.unregister_function(name)
         return False
-    tools = AgentDelegationTools(requester, history=history, user_display_name=user_display_name)
+    tools = AgentDelegationTools(
+        requester, history=history, user_display_name=user_display_name, locale=locale
+    )
     for function, description in (
-        (tools.request_agent, _REQUEST_AGENT),
+        (tools.request_agent, _request_agent_description(executor_ids)),
         (tools.cancel_agent_task, _CANCEL_AGENT_TASK),
         (tools.answer_agent_question, _ANSWER_AGENT_QUESTION),
     ):

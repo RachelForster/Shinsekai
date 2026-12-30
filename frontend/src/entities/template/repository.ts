@@ -38,6 +38,15 @@ export function saveTemplateSession(session: TemplateLaunchSession) {
   return getPlatform().templates.saveSession(session);
 }
 
+/** For a chat started anywhere but on the setup page: the options left there stay. */
+export function saveTemplateLaunch(session: TemplateLaunchSession) {
+  return getPlatform().templates.saveLaunch(session);
+}
+
+export function saveTemplateSetupDraft(session: TemplateLaunchSession) {
+  return getPlatform().templates.saveSetupDraft(session);
+}
+
 export function getUserPromptPresets() {
   return getPlatform().templates.getPresets();
 }

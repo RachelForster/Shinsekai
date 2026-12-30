@@ -238,8 +238,18 @@ export interface ChatThemeTokens {
     };
   /** 打字机：每秒字数 + 可选打字音效（主题目录内相对路径）。 */
   typewriter?: { cps?: number; sound?: string };
-  /** Popovers, dialogs and phone pages opened from the stage. */
-  panel?: VisualBlock;
+  /** Every window the stage opens: popovers, dialogs, phone pages, the usage panel, task and stat cards. */
+  panel?: VisualBlock & {
+    /** Headings, checked switches, sliders and active rows. */
+    accentColor?: string;
+    /** The title bar, and the text on it. */
+    headerBackground?: string;
+    headerColor?: string;
+    titleFontFamily?: string;
+    /** Rows, buttons and fields inside a panel. */
+    controlBackground?: string;
+    controlRadius?: string;
+  };
   /** Top-right connection pill: transport label, connection state and its buttons. */
   topTools?: VisualBlock &
     ElementPlacement & {

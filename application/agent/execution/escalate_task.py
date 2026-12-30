@@ -59,8 +59,8 @@ class AgentTaskEscalation(AgentTaskRecords):
         )
 
     def _request_escalation(self, task_id: str, reason: str, details: dict | None = None) -> None:
-        active = self._active
-        if active is not None and active.task_id == task_id and active.escalation is None:
+        active = self._active_for(task_id)
+        if active is not None and active.escalation is None:
             active.escalation = {"reason": reason, **(details or {})}
             self._cv.notify_all()
 
@@ -68,7 +68,7 @@ class AgentTaskEscalation(AgentTaskRecords):
         if completion.status != "succeeded" or completion.result is None:
             return False
         reason = escalation_marker(completion.result.summary)
-        active = self._active
+        active = self._active_for(task.task_id)
         if (
             reason is None
             or active is None
@@ -91,11 +91,11 @@ class AgentTaskEscalation(AgentTaskRecords):
                 return False
             time.sleep(0.05)
 
-    def _hand_off(self, active) -> None:
+    def _hand_off(self, active, supervisor) -> None:
         """Dispatcher thread only; replaces finishing the escalated attempt."""
-        worker = self._supervisor.process
+        worker = supervisor.process
         try:
-            self._supervisor.stop(force=True)
+            supervisor.stop(force=True)
         except Exception:
             pass  # Exit is confirmed below; a failed stop blocks the handoff.
         exited = self._executors_exited(worker, set(active.process_ids))
@@ -145,6 +145,11 @@ class AgentTaskEscalation(AgentTaskRecords):
             backend_version=parent_session.backend_version,
             profile_id=profile.profile_id,
             model_ref=self.model_refs.get(profile.profile_id, parent_session.model_ref),
+            executor_id=parent_session.executor_id,
+            executor_model=parent_session.executor_model,
+            reasoning_effort=parent_session.reasoning_effort,
+            project_dir=parent_session.project_dir,
+            project_identity=parent_session.project_identity,
             system_policy_ref=profile.system_policy_ref,
             skill_refs=profile.skill_refs,
             owner=parent_session.owner,
@@ -161,6 +166,9 @@ class AgentTaskEscalation(AgentTaskRecords):
             },
         )
         root = task.root_task_id or task.task_id
+        operations = [
+            op for op in self._store.records("write_op") if op["rootTaskId"] == root
+        ]
         checkpoint = build_checkpoint(
             task,
             reason=reason,
@@ -169,9 +177,7 @@ class AgentTaskEscalation(AgentTaskRecords):
                 for event in self._store.read_events(task.task_id, 0, 1000)
                 if event["type"] == "message.completed"
             ],
-            operations=[
-                op for op in self._store.records("write_op") if op["rootTaskId"] == root
-            ],
+            operations=operations,
             originals=[
                 value
                 for value in self._store.records("original")
@@ -203,7 +209,8 @@ class AgentTaskEscalation(AgentTaskRecords):
         )
         self._store.put("task", child.task_id, child.to_wire())
         self._append(child, "task.status", {"status": "queued"})
-        unknown = [check for check in checks if check["state"] == "unknown"]
+        # An error already settled as unknown will not be in the final pending checks.
+        unknown = [op for op in operations if op["state"] == "unknown"]
         if unknown:
             self._hold_for_review(child, unknown)
         self._cv.notify_all()
@@ -211,7 +218,7 @@ class AgentTaskEscalation(AgentTaskRecords):
 
     def _hold_for_review(self, child: AgentTask, unknown: list[dict]) -> None:
         """Pause the successor until the user checked the files; never retry blindly."""
-        paths = "\n".join(check["target"] for check in unknown)
+        paths = "\n".join(dict.fromkeys(check["target"] for check in unknown))
         request = AgentInputRequest(
             input_request_id=_id("review"),
             kind="confirmation",

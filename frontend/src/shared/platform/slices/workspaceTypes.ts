@@ -1,5 +1,5 @@
 import type { Sprite } from "./characterTypes";
-import type { ImageAutoLabelResult, TaskProgressOptions } from "./taskTypes";
+import type { ImageAutoLabelResult, PackageExportOptions, TaskProgressOptions } from "./taskTypes";
 
 export interface Background {
   id?: string;
@@ -150,6 +150,8 @@ export interface TemplateLaunchSession extends PlayerCharacterOptions {
   selectedCharacters: string[];
   system: string;
   systemManuallyEdited?: boolean;
+  /** Set when the options were saved before the system prompt caught up with them. */
+  systemStale?: boolean;
   templateFileDropdown: string;
   useCg: boolean;
   useChoice: boolean;
@@ -183,7 +185,7 @@ export interface BackgroundsPlatform {
   deleteAllImages: (name: string) => Promise<Background>;
   deleteBgm: (name: string, index: number) => Promise<Background>;
   deleteImage: (name: string, index: number) => Promise<Background>;
-  export: (name: string) => Promise<string>;
+  export: (name: string, options?: PackageExportOptions) => Promise<string>;
   import: (items: File[] | string[]) => Promise<Background[]>;
   list: () => Promise<Background[]>;
   save: (background: Background, originalName?: string) => Promise<Background>;
@@ -199,7 +201,7 @@ export interface EffectsPlatform {
   deleteAllAudio: (name: string) => Promise<Effect>;
   deleteAudio: (name: string, index: number) => Promise<Effect>;
   deleteImage: (name: string, index: number) => Promise<Effect>;
-  export: (name: string) => Promise<string>;
+  export: (name: string, options?: PackageExportOptions) => Promise<string>;
   import: (items: File[] | string[]) => Promise<Effect[]>;
   list: () => Promise<Effect[]>;
   save: (effect: Effect, originalName?: string) => Promise<Effect>;
@@ -223,7 +225,11 @@ export interface TemplatesPlatform {
   listDialogFormats: () => Promise<DialogFormatOption[]>;
   save: (template: TemplateSummary) => Promise<TemplateSummary>;
   savePresets: (library: UserPromptPresetLibrary) => Promise<UserPromptPresetLibrary>;
+  /** Records a launch made anywhere but on the setup page, whose own options stay as they are. */
+  saveLaunch: (session: TemplateLaunchSession) => Promise<TemplateLaunchSession>;
   saveSession: (session: TemplateLaunchSession) => Promise<TemplateLaunchSession>;
+  /** Remembers the setup page's options without recording a launch. */
+  saveSetupDraft: (session: TemplateLaunchSession) => Promise<TemplateLaunchSession>;
 }
 
 export interface ToolsPlatform {

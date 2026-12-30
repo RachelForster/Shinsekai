@@ -12,12 +12,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from application.agent.pi_configuration import prepare_pi_agent
 from application.agent.runtime import AgentRuntime
 from application.runtime.services import ApplicationServices
 from ai.agent.backends.pi import PI_BUILTIN_TOOLS
+from application.agent.record_work_plan import WORK_PLAN_TOOL
 from application.agent.skills import BUNDLED_SKILL_NAMES, bundled_skill_paths
-from core.agent.pi_runtime import PiRuntime
+from core.agent.pi_runtime import PiRuntime, PiRuntimeManager
 from frontend_bridge_core.routes.api import FrontendBridgeHandler
 from frontend_bridge_core.transport.agent_http_tools import build_bridge_http_tools
 from test.unit.application.agent.test_pi_configuration import ModelConfig
@@ -73,10 +73,10 @@ def test_skill_location_requires_a_complete_matching_location(system):
     reason="Set SHINSEKAI_TEST_PI_BINARY to a verified official Pi binary",
 )
 @pytest.mark.parametrize(
-    "behavior", ["restart", "shutdown", "bridge-tools", "native-skills", "plugin-tools"]
+    "behavior", ["restart", "continuation", "shutdown", "bridge-tools", "native-skills", "plugin-tools"]
 )
 def test_official_pi_through_application_lifecycle_and_http(
-    tmp_path, behavior, request
+    tmp_path, behavior, request, monkeypatch
 ):
     if behavior == "plugin-tools":
         _, plugin_calls, _, _ = request.getfixturevalue("loaded_tools")
@@ -94,7 +94,16 @@ def test_official_pi_through_application_lifecycle_and_http(
             assert self.headers["Authorization"] == "Bearer fixture-http-key"
             functions = [tool["function"] for tool in body["tools"]]
             assert set(PI_BUILTIN_TOOLS) <= {tool["name"] for tool in functions}
-            assert len(functions) == len(PI_BUILTIN_TOOLS) + (2 if uses_bridge else 0)
+            # AgentRuntime always registers the work plan, including without the bridge.
+            expected = {WORK_PLAN_TOOL}
+            if uses_bridge:
+                expected.update({"shinsekai.bridge.read", "shinsekai.bridge.write"})
+            host_names = [
+                tool["description"].removeprefix("Host tool ").split(":", 1)[0]
+                for tool in functions if tool["description"].startswith("Host tool ")
+            ]
+            assert sorted(host_names) == sorted(expected)
+            assert len(functions) == len(PI_BUILTIN_TOOLS) + len(expected)
             if behavior == "shutdown":
                 received.set()
                 release.wait(10)
@@ -253,12 +262,13 @@ def test_official_pi_through_application_lifecycle_and_http(
         key="fixture-http-key", url=f"http://127.0.0.1:{model.server_port}/v1"
     )
 
-    def prepare(config, **kwargs):
-        return prepare_pi_agent(
-            config,
-            runtime=PiRuntime(Path(os.environ["SHINSEKAI_TEST_PI_BINARY"])),
-            **kwargs,
-        )
+    preparations = []
+
+    def prepare(self, **kwargs):
+        preparations.append(self.root)
+        return PiRuntime(Path(os.environ["SHINSEKAI_TEST_PI_BINARY"]))
+
+    monkeypatch.setattr(PiRuntimeManager, "ensure", prepare)
 
     bridge = ThreadingHTTPServer(("127.0.0.1", 0), FrontendBridgeHandler)
     tools = (
@@ -273,7 +283,7 @@ def test_official_pi_through_application_lifecycle_and_http(
                 {"name": "HTTP 人物", "character_setting": "unrequested-setting-marker"}
             ],
         )
-    runtime = AgentRuntime(config, tmp_path, prepare=prepare, tools=tools)
+    runtime = AgentRuntime(config, tmp_path, tools=tools)
     runtime.start()
     wait_for(lambda: runtime.snapshot()["status"] == "ready")
     bridge.state = SimpleNamespace(
@@ -302,7 +312,13 @@ def test_official_pi_through_application_lifecycle_and_http(
         return payload
 
     try:
+        if behavior == "continuation":
+            from test.unit.application.agent.test_task_continuation import check_pi_history
+
+            check_pi_history(runtime, config, tmp_path, requests)
+            return
         session = request("POST", "/sessions", {})
+        assert session["executorId"] == "builtin" and not preparations
         for index in range(2 if behavior == "restart" else 1):
             receipt = request(
                 "POST",
@@ -317,21 +333,38 @@ def test_official_pi_through_application_lifecycle_and_http(
                 assert process.poll() is not None
                 assert runtime._service._closed
                 break
-            task = wait_for(
-                lambda: (
-                    (value if value["status"] in {"succeeded", "failed"} else None)
-                    if (value := request("GET", task_path))
-                    else None
-                ),
-                timeout=45 if behavior == "native-skills" else 25,
-            )
+            def completed():
+                value = request("GET", task_path)
+                if value["status"] == "waiting_input":
+                    assert behavior == "native-skills"
+                    events = request("GET", task_path + "/events?afterSeq=0&limit=1000")["events"]
+                    question = next(
+                        event["payload"] for event in reversed(events) if event["type"] == "input.requested"
+                    )
+                    assert question["kind"] == "confirmation"
+                    key, args = question["messageKey"], question["messageParams"]
+                    if key == "agent.confirm.execute":
+                        assert args["command"] in {
+                            "Get-Content -LiteralPath 'native-tool-check.txt'", "cat native-tool-check.txt"
+                        }
+                    elif key == "agent.confirm.readOutside":
+                        assert Path(args["path"]).name == "SKILL.md"
+                    else:
+                        assert key in {"agent.confirm.createFile", "agent.confirm.overwrite", "agent.confirm.writeOutside"}
+                        path = Path(args["path"]).resolve()
+                        assert path.is_relative_to(tmp_path.resolve()) and path.name == "native-tool-check.txt"
+                    request("POST", task_path + "/input", {"inputRequestId": question["inputRequestId"], "value": True})
+                    return None
+                return value if value["status"] in {"succeeded", "failed", "interrupted", "cancelled"} else None
+
+            task = wait_for(completed, timeout=45 if behavior == "native-skills" else 25)
             assert task["status"] == "succeeded", task["error"]
             assert task["result"]["summary"] == "真实 Pi HTTP 验证完成。"
             page = request("GET", task_path + "/events?afterSeq=0&limit=1000")
             assert any(event["type"] == "message.delta" for event in page["events"])
             if index == 0:
                 runtime.close()
-                runtime = AgentRuntime(config, tmp_path, prepare=prepare, tools=tools)
+                runtime = AgentRuntime(config, tmp_path, tools=tools)
                 runtime.start()
                 wait_for(lambda: runtime.snapshot()["status"] == "ready")
                 bridge.state.services.agent = runtime

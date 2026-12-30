@@ -71,6 +71,41 @@ def test_usage_without_counts_is_ignored():
     assert usage_counts({}) is None
 
 
+@pytest.mark.parametrize(
+    ("usage", "output", "thinking"),
+    [
+        ({"prompt_tokens": 15, "completion_tokens": 18, "total_tokens": 175}, 160, 142),
+        ({"prompt_tokens": 15, "completion_tokens": 0, "total_tokens": 22}, 7, 7),
+        ({"prompt_tokens": 15, "completion_tokens": 18, "total_tokens": 13}, 18, 0),
+        ({"prompt_tokens": 15, "completion_tokens": 18}, 18, 0),
+        ({"completion_tokens": 18, "total_tokens": 175}, 18, 0),
+        ({"prompt_tokens": 15, "total_tokens": 175}, 0, 0),
+        ({"prompt_tokens": 15, "completion_tokens": 18, "total_tokens": 33,
+          "completion_tokens_details": {"reasoning_tokens": 6}}, 18, 6),
+        ({"prompt_tokens": 15, "completion_tokens": 18, "total_tokens": 39,
+          "completion_tokens_details": {"reasoning_tokens": 6}}, 24, 6),
+    ],
+)
+def test_gemini_output_includes_hidden_thinking_only_once(events, usage, output, thinking):
+    adapter = _Adapter(SimpleNamespace(usage=SimpleNamespace(**usage)))
+    adapter.provider = "Gemini"
+    meter_llm_adapter(adapter, base_url="https://generativelanguage.googleapis.com/v1beta/openai")
+    adapter.chat([])
+    (event,) = events
+    assert (event.output_tokens, event.reasoning_tokens) == (output, thinking)
+
+
+@pytest.mark.parametrize("provider", ["Gemini", "ChatGPT", "OpenRouter"])
+def test_other_endpoints_keep_their_own_completion_semantics(events, provider):
+    usage = {"prompt_tokens": 15, "completion_tokens": 18, "total_tokens": 175}
+    adapter = _Adapter(SimpleNamespace(usage=usage))
+    adapter.provider = provider
+    meter_llm_adapter(adapter, base_url="https://proxy.example/v1")
+    adapter.chat([])
+    (event,) = events
+    assert (event.output_tokens, event.reasoning_tokens) == (18, 0)
+
+
 def test_non_stream_response_is_reported_with_the_tier_actually_used(events):
     response = SimpleNamespace(usage={"prompt_tokens": 12, "completion_tokens": 3}, service_tier="default")
     adapter = _Adapter(response)

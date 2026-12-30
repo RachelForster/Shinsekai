@@ -243,6 +243,23 @@ def test_prefilled_balance_is_reduced_by_later_spending_in_its_own_currency(tmp_
     assert balance["spent"] == pytest.approx(35.0)  # 5 USD at 7 CNY
     assert balance["remaining"] == pytest.approx(35.0) and balance["currency"] == "CNY"
 
+    assert balance["totalSpent"] == pytest.approx(52.5)
+    now[0] = 1200.0
+    (balance,) = service.set_prefilled_balance("ChatGPT", 100.0, "CNY")
+    assert (balance["remaining"], balance["spent"]) == (100.0, 0.0)
+    assert balance["totalSpent"] == pytest.approx(52.5)
+    assert service.summary()["requests"] == 3
+    store.record(UsageEvent(kind="llm", provider="ChatGPT", model="gpt-4o", input_tokens=1_000_000, created_at=1300.0))
+    (balance,) = service.prefilled_balances()
+    assert balance["remaining"] == pytest.approx(82.5)
+    assert balance["totalSpent"] == pytest.approx(70.0)
+    # Cached balances must follow prunes and must not share mutable results with the UI.
+    balance["totalSpent"] = -1
+    assert service.prefilled_balances()[0]["totalSpent"] == pytest.approx(70.0)
+    assert store.prune(older_than=950) == 1
+    assert service.prefilled_balances()[0]["totalSpent"] == pytest.approx(52.5)
+    assert service.prefilled_balances()[0]["remaining"] == pytest.approx(82.5)
+
     rates = service.summary()["exchangeRates"]["rates"]
     assert (rates["CNY"], rates["JPY"], rates["USD"], rates["HKD"]) == (7.0, 150.0, 1.0, 7.8)
     with pytest.raises(ValueError):

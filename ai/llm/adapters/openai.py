@@ -14,6 +14,7 @@ from ai.llm.adapters.common import (
     send_with_stream_usage,
 )
 from ai.llm.adapters.service_tier import send_with_service_tier, service_tier_timeout_seconds
+from ai.llm.usage_metering import note_standard_send
 from ai.vision.message_content import normalize_openai_messages
 from core.adapters import builtin_adapter
 from sdk.adapters import LLMAdapter
@@ -192,14 +193,20 @@ class OpenAIAdapter(LLMAdapter):
             return with_options(timeout=timeout).chat.completions.create
         return self.client.chat.completions.create
 
+    def _create_standard(self, **kwargs: Any) -> Any:
+        response = self.client.chat.completions.create(**kwargs)
+        # A failed attempt (e.g. unsupported stream_options) may be retried on Flex.
+        note_standard_send(self)
+        return response
+
     def _create_with_tier_fallback(self, create_kwargs: dict[str, Any]) -> Any:
         tier = getattr(self, "service_tier", None)
         if not tier:
-            return self.client.chat.completions.create(**create_kwargs)
+            return self._create_standard(**create_kwargs)
         response, tier_supported = send_with_service_tier(
             self._tier_completions_create(tier),
             create_kwargs,
-            fallback_create=self.client.chat.completions.create,
+            fallback_create=self._create_standard,
             tier=tier,
             provider=str(getattr(self, "provider", "") or ""),
             standard_fallback=bool(getattr(self, "flex_standard_fallback", False)),

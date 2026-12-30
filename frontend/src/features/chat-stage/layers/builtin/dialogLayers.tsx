@@ -1,6 +1,8 @@
 import type { TranslateFn } from "../../../../shared/i18n";
+import { canConnectRemotePc, isDesktopOnlyFeaturesHidden } from "../../../../shared/platform/runtimeTarget";
 import { layerClassName } from "../../chatStageUtils";
 import { DialogStageControls } from "../../components/DialogStageControls";
+import { parseNovelHud } from "../../components/NovelChapterDrawer";
 import { DialogLayer, OptionsLayer, ToolConfirmationLayer } from "../../components/StageLayers";
 import type { ChatStagePageController } from "../../controllers/useChatStagePageController";
 import { runtimeSpriteFraming } from "../../runtimeConfig";
@@ -15,6 +17,7 @@ function renderDialogToolbar(controller: ChatStagePageController, t: TranslateFn
     composer,
     desktop,
     historyReplay,
+    layers,
     modals,
     pluginOverlay,
     runtime,
@@ -35,7 +38,7 @@ function renderDialogToolbar(controller: ChatStagePageController, t: TranslateFn
       closeLabel={t(desktop.standaloneDesktopWindow ? "desktop.titlebar.close" : "chat.toolbar.close")}
       configOpen={modals.toolbarConfigOpen}
       effectVolume={runtime.runtimeConfig.effectVolume}
-      hidden={!stage.dialogSurfaceVisible}
+      hidden={!stage.phoneLayoutActive && !stage.dialogSurfaceVisible}
       hideCloseButton={desktop.standaloneDesktopWindow}
       locked={modals.dialogControlsLocked}
       longPressTalk={runtime.runtimeConfig.longPressTalk}
@@ -67,9 +70,23 @@ function renderDialogToolbar(controller: ChatStagePageController, t: TranslateFn
       phoneBar={
         stage.phoneLayoutActive
           ? {
-              disabled: viewModel.inputDisabled,
-              onPickAttachments: attachments.pickAttachments,
-              onTakePhoto: modals.openCameraCapture,
+              agentWork: isDesktopOnlyFeaturesHidden() ? undefined : modals.agentWork,
+              attachments: {
+                disabled: Boolean(historyReplay.activeReplay) || historyReplay.replaying || viewModel.inputDisabled,
+                onPick: attachments.pickAttachments,
+                onTakePhoto: modals.openCameraCapture,
+              },
+              floatingDisabled: historyReplay.replaying,
+              onEnterFloating: desktop.androidFloatingAvailable ? desktop.enterMiniAvatarMode : undefined,
+              onOpenLayers: layers.managedPluginLayers.length ? () => layers.setLayerManagerOpen(true) : undefined,
+              onOpenNovelChapters: parseNovelHud(viewModel.behavior)
+                ? () => modals.setNovelDrawerOpen(true)
+                : undefined,
+              onOpenRuntimeMode:
+                !desktop.desktopApp && canConnectRemotePc() ? () => modals.setRuntimeModeOpen(true) : undefined,
+              onOpenThemes: () => modals.setThemePickerOpen(true),
+              onToggleUsage: () => modals.setTokenUsageOpen(!modals.tokenUsageOpen),
+              usageOpen: modals.tokenUsageOpen,
               voice: !stage.standalone,
             }
           : undefined
@@ -101,10 +118,24 @@ export const stageLayers = defineBuiltinStageLayers(({ controller, speakerPortra
       pointerMode: "hitbox",
       render: ({ hidden }) => {
         const dialogToolbar = renderDialogToolbar(controller, t);
+        const phone = stage.phoneLayoutActive;
+        const toolbarOnDialog = !phone && !runtime.dialogToolbarDetached && !historyReplay.activeReplay;
         return (
           <div aria-hidden={hidden} className={layerClassName("dialog-stack", hidden)} hidden={hidden}>
             {stage.miniAvatarActive ? null : viewModel.layers.options ? (
               <>
+                {/* A phone keeps the line the choices answer in view, in the box under them. */}
+                {phone && !viewModel.toolConfirmation && viewModel.dialogText.trim() ? (
+                  <DialogLayer
+                    canAdvance={false}
+                    characterName={viewModel.dialogCharacterName}
+                    hidden={false}
+                    readOnly
+                    text={viewModel.dialogText}
+                    textDirection={runtime.dialogTextDirection}
+                    typing={false}
+                  />
+                ) : null}
                 {viewModel.toolConfirmation ? (
                   <ToolConfirmationLayer
                     confirmation={viewModel.toolConfirmation}
@@ -119,9 +150,7 @@ export const stageLayers = defineBuiltinStageLayers(({ controller, speakerPortra
                     selectedIndex={state.replaySelectedIndex}
                   />
                 )}
-                {!runtime.dialogToolbarDetached && !historyReplay.activeReplay ? (
-                  <div className="dialog-layer__toolbar">{dialogToolbar}</div>
-                ) : null}
+                {toolbarOnDialog ? <div className="dialog-layer__toolbar">{dialogToolbar}</div> : null}
               </>
             ) : (
               <DialogLayer
@@ -169,7 +198,7 @@ export const stageLayers = defineBuiltinStageLayers(({ controller, speakerPortra
                 }
                 text={dialogPlayback.typingDialog ? dialogPlayback.displayedDialog.text : viewModel.dialogText}
                 textDirection={runtime.dialogTextDirection}
-                toolbar={runtime.dialogToolbarDetached || historyReplay.activeReplay ? undefined : dialogToolbar}
+                toolbar={toolbarOnDialog ? dialogToolbar : undefined}
                 typing={dialogPlayback.typingDialog}
               />
             )}
@@ -186,28 +215,33 @@ export const stageLayers = defineBuiltinStageLayers(({ controller, speakerPortra
       modes: { miniAvatar: false },
       order: 70,
       pointerMode: "hitbox",
-      render: ({ hidden }) => (
-        <div
-          aria-hidden={hidden}
-          className={layerClassName("dialog-toolbar-layer", hidden)}
-          data-chat-stage-hitbox="true"
-          data-locked={modals.dialogControlsLocked ? "true" : "false"}
-          data-placement={runtime.dialogToolbarPlacement}
-          data-reveal={runtime.dialogToolbarReveal}
-          hidden={hidden}
-          ref={stage.dialogToolbarLayerRef}
-        >
-          {renderDialogToolbar(controller, t)}
-        </div>
-      ),
+      render: ({ hidden }) =>
+        // On a phone the toolbar is the row under the input, whatever else is on the stage.
+        stage.phoneLayoutActive ? (
+          <div aria-hidden={hidden} className={layerClassName("phone-stage-controls-layer", hidden)} hidden={hidden}>
+            {renderDialogToolbar(controller, t)}
+          </div>
+        ) : (
+          <div
+            aria-hidden={hidden}
+            className={layerClassName("dialog-toolbar-layer", hidden)}
+            data-chat-stage-hitbox="true"
+            data-locked={modals.dialogControlsLocked ? "true" : "false"}
+            data-placement={runtime.dialogToolbarPlacement}
+            data-reveal={runtime.dialogToolbarReveal}
+            hidden={hidden}
+            ref={stage.dialogToolbarLayerRef}
+          >
+            {renderDialogToolbar(controller, t)}
+          </div>
+        ),
       slot: "dialog",
       source: "builtin",
       visible: ({ miniAvatarActive }) =>
         !miniAvatarActive &&
         !hideChatForVideoCall &&
-        runtime.dialogToolbarDetached &&
         !historyReplay.activeReplay &&
-        stage.dialogSurfaceVisible,
+        (stage.phoneLayoutActive || (runtime.dialogToolbarDetached && stage.dialogSurfaceVisible)),
     },
   ];
 });

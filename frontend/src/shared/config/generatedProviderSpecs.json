@@ -651,6 +651,39 @@
       "modelProbe": false
     },
     {
+      "id": "moss-tts",
+      "transportKind": "managed_cloud",
+      "workPathMode": "unsupported",
+      "isCloud": true,
+      "isBackendCloud": true,
+      "isManagedCloud": true,
+      "usesSharedServer": false,
+      "requiresWorkPath": false,
+      "supportsWorkPath": false,
+      "labelKey": "domain.ttsProvider.moss-tts",
+      "inSelectOptions": true,
+      "aliases": [
+        "moss",
+        "mosi-tts"
+      ],
+      "defaultServerUrl": "",
+      "defaultCloudBaseUrl": "https://api.moss.cn/v1",
+      "defaultModel": "moss-tts-2.0-pro-preview",
+      "llmProvider": "",
+      "llmKeyAliases": [],
+      "inheritsLlmBaseUrl": false,
+      "allowLoopbackWithoutApiKey": false,
+      "serverCopyPrefix": "",
+      "pathDisabledReasonKey": "",
+      "knownModels": [
+        "moss-tts-2.0-pro-preview",
+        "moss-tts-2.0-flash-preview",
+        "moss-tts-1.5-flash",
+        "moss-tts-1.0-pro"
+      ],
+      "modelProbe": false
+    },
+    {
       "id": "fish-audio-cloud",
       "transportKind": "managed_cloud",
       "workPathMode": "unsupported",
@@ -1014,6 +1047,9 @@
     "llama-tts": "qwen3-tts-gguf",
     "minimax": "minimax-tts",
     "minimax-tts": "minimax-tts",
+    "mosi-tts": "moss-tts",
+    "moss": "moss-tts",
+    "moss-tts": "moss-tts",
     "openai": "openai-tts",
     "openai-speech": "siliconflow-tts",
     "openai-tts": "openai-tts",

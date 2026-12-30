@@ -1,3 +1,4 @@
+import { ListTree, PenLine } from "lucide-react";
 import { useState } from "react";
 
 import { useI18n } from "../../../shared/i18n";
@@ -12,40 +13,40 @@ import {
   usagePriceKey,
   usageRowKey,
 } from "./usageCostFormat";
-import { usageFeatureLabel, usageSourceLabel } from "./usageLabels";
+import { usageCostNote, usageFeatureLabel } from "./usageLabels";
 
-type UsageRowsTableProps = {
+export type UsageRowsProps = {
   summary: UsageSummary;
   currency: string;
   saving: boolean;
-  onSavePrice: (target: UsagePriceTarget, price: UsageUserPrice | null) => Promise<void>;
+  /** Resolves to whether the price was saved. */
+  onSavePrice: (target: UsagePriceTarget, price: UsageUserPrice | null) => Promise<boolean>;
 };
 
 /** Every API that was called, grouped by category, with what each row used and cost. */
-export function UsageRowsTable({ summary, currency, saving, onSavePrice }: UsageRowsTableProps) {
+export function UsageRowsTable({ summary, currency, saving, onSavePrice }: UsageRowsProps) {
   const { t } = useI18n();
   const [editing, setEditing] = useState<string | null>(null);
   const rates = summary.exchangeRates.rates;
 
   const costCell = (row: UsageRow) => {
     const shown = row.cost == null ? null : convertAmount(row.cost, row.currency, currency, rates);
-    const source = usageSourceLabel(
-      t,
-      row.sources.find((item) => item !== "none"),
-    );
-    const original =
-      row.cost != null && row.currency !== currency
-        ? ` · ${t("chat.usage.converted", { original: formatMoney(row.cost, row.currency) })}`
-        : "";
     return (
       <button
         className="usage-cost__cost"
         data-unpriced={shown == null ? "true" : "false"}
         onClick={() => setEditing(editing === usageRowKey(row) ? null : usageRowKey(row))}
-        title={`${source}${original} · ${t("chat.usage.price.edit")}`}
+        title={`${usageCostNote(t, row, currency)} · ${t("chat.usage.price.edit")}`}
         type="button"
       >
-        {shown == null ? t("chat.usage.unpriced") : formatMoney(shown, currency)}
+        {shown == null ? (
+          <>
+            <PenLine aria-hidden />
+            {t("chat.usage.unpriced")}
+          </>
+        ) : (
+          formatMoney(shown, currency)
+        )}
         {shown != null && row.estimated ? <small>{t("chat.usage.estimated")}</small> : null}
       </button>
     );
@@ -53,7 +54,10 @@ export function UsageRowsTable({ summary, currency, saving, onSavePrice }: Usage
 
   return (
     <section className="usage-cost__section">
-      <h4 className="usage-cost__heading">{t("chat.usage.rows.title")}</h4>
+      <h4 className="usage-cost__heading">
+        <ListTree aria-hidden />
+        {t("chat.usage.rows.title")}
+      </h4>
       <table className="usage-cost__table">
         <thead>
           <tr>
@@ -94,7 +98,9 @@ export function UsageRowsTable({ summary, currency, saving, onSavePrice }: Usage
                         <UsagePriceForm
                           busy={saving}
                           onSave={(price) => {
-                            void onSavePrice(row, price).then(() => setEditing(null));
+                            void onSavePrice(row, price).then((saved) => {
+                              if (saved) setEditing(null);
+                            });
                           }}
                           price={summary.userPrices[usagePriceKey(row)]}
                           row={row}

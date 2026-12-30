@@ -19,7 +19,8 @@ export const chatThemeGuideZhCNMessages = {
   "chat.theme.guide.s03.item3": "toolbar / send / typewriter：工具栏位置与出现方式、发送按钮、打字机速度与音效。",
   "chat.theme.guide.s03.item4":
     "topTools：右上角连接标签。status：右侧状态提示条，含各类提示的颜色、是否流光（flow）、状态文案口吻（wording）。",
-  "chat.theme.guide.s03.item5": "panel：从舞台打开的面板（历史、设置等）的底色、边框、文字。",
+  "chat.theme.guide.s03.item5":
+    "panel：从舞台打开的所有窗口（菜单、历史、设置、Token、任务卡、状态卡）的底色、边框、圆角、标题栏和按钮。",
   "chat.theme.guide.s03.item6": "tiers：按窗口大小单独覆盖，见下一节。",
   "chat.theme.guide.s04.title": "尺寸档位",
   "chat.theme.guide.s04.intro":
@@ -62,8 +63,9 @@ export const chatThemeGuideZhCNMessages = {
   "chat.theme.guide.s09.item1":
     "工具栏是贴在对白框上沿右侧的一个标签，和名牌等高，鼠标移到底座上才出现（reveal: hover）。",
   "chat.theme.guide.s09.item2":
-    "顺序固定：锁定、历史、自动、服装排最前，这四个优先级最高；后面是重试、语音、共享屏幕、视频通话、聊天设置、界面设置、关闭。",
-  "chat.theme.guide.s09.item3": "放不下整排时先去掉文字只留图标；还放不下，就只留前四个图标，其余收进“更多”菜单。",
+    "顺序固定，每个操作都有优先级：锁定、历史、自动、服装、重试、聊天设置、界面设置优先级较高，语音、共享屏幕、视频通话、关闭和插件扩展次之。",
+  "chat.theme.guide.s09.item3":
+    "工具栏会自动检测可用宽度与名牌等相邻元素的边界：不会挤压其他元素时全部展开；空间不足时按优先级渐进把放不下的低优先级操作收进“更多”菜单，极窄时再切为纯图标。",
   "chat.theme.guide.s09.item4": "出选项时全部收成一个“更多”按钮，贴在输入栏上沿靠右。",
   "chat.theme.guide.s09.item5":
     "按下会保持的按钮（锁定、自动、共享屏幕、视频通话、打开中的面板）按下后要明显发亮：主色渐变填充、亮边、底部一条亮线。预览里和真实窗口里必须是同一个样子。",

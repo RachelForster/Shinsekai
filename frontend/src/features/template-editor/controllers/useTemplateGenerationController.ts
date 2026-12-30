@@ -15,7 +15,7 @@ import { buildSystemSyncKey } from "../templateContext";
 import type { SystemPromptCommit, SystemPromptRulesDraft } from "../SystemPromptDialog";
 import type { UserPromptCommit } from "../UserPromptPresetsDialog";
 import { buildTemplateGenerateInput, normalizeTemplateSummary, templateGenerationKey } from "../templateFlow";
-import { composeScenarioWithPresets, toAppliedPresets } from "../userPromptPresets";
+import { composeScenarioWithPresets } from "../userPromptPresets";
 import type { TemplateSessionState } from "./useTemplateSessionState";
 
 export function useTemplateGenerationController(state: TemplateSessionState) {
@@ -58,9 +58,13 @@ export function useTemplateGenerationController(state: TemplateSessionState) {
     });
   };
   const latestGenerationInput = useRef(generationInput);
+  const latestState = useRef(state);
   useLayoutEffect(() => {
     latestGenerationInput.current = generationInput;
+    latestState.current = state;
   });
+  /** Counts the templates chosen on this page. Each one comes with a system prompt of its own. */
+  const templateChoicesRef = useRef(0);
 
   const applyResolvedCharactersFromGeneration = (resolvedCharacters: string[]) => {
     const resolvedCharactersKey = resolvedCharacters.join("\n");
@@ -114,12 +118,12 @@ export function useTemplateGenerationController(state: TemplateSessionState) {
       input: ReturnType<typeof buildTemplateGenerateInput>;
       silent?: boolean;
       previewOnly?: boolean;
-      meta?: {
-        baseScenario: string;
-        selectedPresetIds: string[];
-        appliedPresets: ReturnType<typeof toAppliedPresets>;
-      };
+      behaviorId?: string;
     }) => generateTemplate(input),
+    onMutate: () => ({
+      startIsWaiting: state.deferredLaunchRef.current !== null,
+      templateChoices: templateChoicesRef.current,
+    }),
     onError(error, options) {
       const wasPreparingLaunch = state.deferredLaunchRef.current !== null;
       state.deferredLaunchRef.current = null;
@@ -137,8 +141,13 @@ export function useTemplateGenerationController(state: TemplateSessionState) {
         title: t("template.error.generateFailed"),
       });
     },
-    onSuccess(template, options) {
-      if (Array.isArray(template.resolvedCharacters)) {
+    onSuccess(template, options, asked) {
+      if (options?.behaviorId && options.behaviorId !== state.behaviorId) {
+        // Written for a plugin mode the user has left; the page holds other options now.
+        return;
+      }
+      const castAsSent = options.input.characters.join("\n") === latestState.current.selectedCharactersKey;
+      if (castAsSent && Array.isArray(template.resolvedCharacters)) {
         applyResolvedCharactersFromGeneration(template.resolvedCharacters);
       }
       if (options?.previewOnly) {
@@ -147,16 +156,28 @@ export function useTemplateGenerationController(state: TemplateSessionState) {
         }
         return;
       }
-      const normalized = normalizeTemplateSummary({
-        ...template,
-        appliedPresets: options.meta?.appliedPresets ?? [],
-        baseScenario: options.meta?.baseScenario ?? template.scenario ?? options.input.scenario ?? "",
-        scenario: template.scenario || options.input.scenario || "",
-        selectedPresetIds: options.meta?.selectedPresetIds ?? [],
-      });
+      if (!castAsSent || asked.templateChoices !== templateChoicesRef.current) {
+        // Somebody joined or left while the prompt was being written, and the effect below asks again for this cast; or
+        // a template was chosen, and brought its own. A start that waited for this prompt was meant for the page before.
+        if (asked.startIsWaiting) {
+          state.deferredLaunchRef.current = null;
+        }
+        return;
+      }
       state.setIsCreating(true);
       state.setSessionDraftActive(true);
-      state.setDraft(normalized);
+      // Only the prompt is new. The rest may have been edited while it was being written, and stays as it is now.
+      state.setDraft((current) =>
+        normalizeTemplateSummary({
+          ...template,
+          appliedPresets: current.appliedPresets,
+          baseScenario: current.baseScenario,
+          name: current.name,
+          scenario: current.scenario,
+          selectedPresetIds: current.selectedPresetIds,
+          system: latestState.current.systemManuallyEdited ? current.system : template.system,
+        }),
+      );
       if (!options?.silent) {
         showToast({ kind: "success", message: template.generationMessage, title: t("template.toast.generated") });
       }
@@ -203,27 +224,25 @@ export function useTemplateGenerationController(state: TemplateSessionState) {
       return;
     }
     const scheduledKey = state.fullSystemSyncKey;
-    const presetMeta = {
-      appliedPresets: state.appliedPresetsSnapshot,
-      baseScenario: nextBase,
-      selectedPresetIds: state.effectiveSelectedPresetIds,
-    };
     const timer = window.setTimeout(() => {
       state.lastAutoGeneratedKeyRef.current = scheduledKey;
       generateMutation.mutate({
+        behaviorId: state.behaviorId,
         input: latestGenerationInput.current(nextBase),
-        meta: presetMeta,
         silent: true,
       });
     }, 160);
     return () => window.clearTimeout(timer);
   }, [
+    // A change made while a prompt was being written gets its own once that one is done.
+    generateMutation.isPending,
     state.fullSystemSyncKey,
     state.sessionRestored,
     state.setup.hasSystemPromptBlock,
     state.systemManuallyEdited,
     state.selectedCharacters.length,
     state.characterPromptMode,
+    state.behaviorId,
   ]);
 
   const savePresetsMutation = useMutation({
@@ -358,6 +377,10 @@ export function useTemplateGenerationController(state: TemplateSessionState) {
     handleConfirmSystemPrompt,
     handleConfirmUserPrompt,
     handleRegenerateFromDialog,
+    /** Leaves the chosen template its own system prompt when one that was asked for before comes in. */
+    keepTemplatePrompt: () => {
+      templateChoicesRef.current += 1;
+    },
     savePresetsMutation,
   };
 }

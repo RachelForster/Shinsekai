@@ -79,17 +79,18 @@ def test_decor_and_panel_are_validated():
         "tokens": {
             "dialog": {"overlayImage": "petals.svg", "overlayImage2": "../x.svg", "overlayOpacity": 3},
             "input": {"topLine": "linear-gradient(90deg, transparent, #fff)"},
-            "panel": {"background": "rgba(1, 2, 3, 0.9)", "bogus": 1},
+            "panel": {"background": "rgba(1, 2, 3, 0.9)", "controlRadius": "3px", "headerColor": "url(x)", "bogus": 1},
         },
     }
     result = validate_manifest(manifest)
     assert not result.ok
     assert any("overlayImage2" in error for error in result.errors)
     assert any("tokens.panel.bogus" in error for error in result.errors)
+    assert any("tokens.panel.headerColor" in error for error in result.errors)
     tokens = result.normalized["tokens"]
     assert tokens["dialog"] == {"overlayImage": "petals.svg", "overlayOpacity": 1.0}
     assert tokens["input"]["topLine"].startswith("linear-gradient")
-    assert tokens["panel"] == {"background": "rgba(1, 2, 3, 0.9)"}
+    assert tokens["panel"] == {"background": "rgba(1, 2, 3, 0.9)", "controlRadius": "3px"}
 
 
 def test_speaker_portrait_and_bracketed_name_are_kept() -> None:

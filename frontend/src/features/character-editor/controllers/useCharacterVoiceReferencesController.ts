@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useMemo, useState, type FocusEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { cancelCharacterVoiceReferenceTask } from "../../../entities/character/repository";
 import type { VoiceReference } from "../../../entities/config/types";
 import { useI18n } from "../../../shared/i18n";
 import type { TaskSnapshot, VoiceReferenceUpdateItem } from "../../../shared/platform/types";
+import { findCatalogCharacter } from "../characterCatalogCache";
 import type { CharacterPageContext } from "../characterContext";
+import { characterNameKey } from "../characterSelection";
+import { characterWorkOf } from "../characterWork";
 import { useCharacterVoiceReferenceMutations } from "./useCharacterVoiceReferenceMutations";
 import {
   VOICE_LANG_CODES,
@@ -13,6 +17,7 @@ import {
   collectDirtyVoiceRefItems,
   computeVoiceRefTagErrors,
   rowDraftFromSaved,
+  unsavedVoiceRows,
   type VoiceRefRowDraft,
 } from "./voiceReferenceValidation";
 
@@ -20,8 +25,13 @@ export { VOICE_LANG_CODES, VOICE_REF_EXTENSIONS, cleanTriggerTagInput, type Voic
 
 export function useCharacterVoiceReferencesController(ctx: CharacterPageContext) {
   const { t } = useI18n();
+  const queryClient = useQueryClient();
+  const { voiceRows } = characterWorkOf(queryClient);
+  // A character that has received its id since was left under its name.
+  const formerKey = ctx.selected ? characterNameKey(ctx.selected) : "";
+  const leftRows = () => voiceRows.get(ctx.selectedCharacterKey) ?? voiceRows.get(formerKey) ?? {};
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
-  const [draftEdits, setDraftEdits] = useState<Record<string, VoiceRefRowDraft>>({});
+  const [draftEdits, setDraftEdits] = useState<Record<string, VoiceRefRowDraft>>(leftRows);
   const [uploadPickerOpen, setUploadPickerOpen] = useState(false);
   const [smartPickDialogOpen, setSmartPickDialogOpen] = useState(false);
   const [smartPickFolderPath, setSmartPickFolderPath] = useState("");
@@ -34,7 +44,7 @@ export function useCharacterVoiceReferencesController(ctx: CharacterPageContext)
 
   useEffect(() => {
     setSelectedIds(new Set());
-    setDraftEdits({});
+    setDraftEdits(leftRows());
     setUploadPickerOpen(false);
     setSmartPickDialogOpen(false);
     setPendingDeleteIds(null);
@@ -53,14 +63,12 @@ export function useCharacterVoiceReferencesController(ctx: CharacterPageContext)
       }
       return changed ? next : current;
     });
+    // Only the rows that are exactly as they are saved: a space at the end may be the start of the next word.
     setDraftEdits((current) => {
-      let changed = false;
-      const next: Record<string, VoiceRefRowDraft> = {};
-      for (const [id, value] of Object.entries(current)) {
-        if (validIds.has(id)) next[id] = value;
-        else changed = true;
-      }
-      return changed ? next : current;
+      const savedRows = new Map(voiceReferences.map((ref) => [ref.id, JSON.stringify(rowDraftFromSaved(ref))]));
+      return Object.fromEntries(
+        Object.entries(current).filter(([id, row]) => savedRows.get(id) !== JSON.stringify(row)),
+      );
     });
   }, [voiceReferences]);
 
@@ -120,59 +128,51 @@ export function useCharacterVoiceReferencesController(ctx: CharacterPageContext)
     });
   }, []);
 
-  const saveAllDirty = useCallback(() => {
-    const validDirty = dirtyItems.filter((item) => !tagErrors[item.id]);
-    if (!validDirty.length || ctx.voiceReferenceReadOnly || !ctx.isSavedCharacter) return;
+  const saveRows = (items: VoiceReferenceUpdateItem[]) =>
     updateMutation.mutate({
       characterName: ctx.currentCharacterName,
-      items: validDirty,
+      items,
+      // Counted at once, for the character the rows belong to: a moment later another one may be open.
+      lease: ctx.beginSectionBusy("character-voice-references", ctx.selectedCharacterKey),
       sourceKey: ctx.selectedCharacterKey,
       wasCreating: ctx.isCreating,
     });
-  }, [
-    ctx.currentCharacterName,
-    ctx.isCreating,
-    ctx.isSavedCharacter,
-    ctx.selectedCharacterKey,
-    ctx.voiceReferenceReadOnly,
-    dirtyItems,
-    tagErrors,
-    updateMutation,
-  ]);
 
-  const handleRowBlur = useCallback(
-    (refId: string, event: FocusEvent<HTMLElement>) => {
-      const nextFocused = event.relatedTarget as HTMLElement | null;
-      if (nextFocused && event.currentTarget.contains(nextFocused)) return;
-      if (nextFocused?.closest("[data-voice-refs-save]")) return;
-      const item = dirtyItems.find((entry) => entry.id === refId);
-      if (
-        !item ||
-        tagErrors[refId] ||
-        updateMutation.isPending ||
-        ctx.voiceReferenceReadOnly ||
-        !ctx.isSavedCharacter
-      ) {
+  const saveAllDirty = () => {
+    const validDirty = dirtyItems.filter((item) => !tagErrors[item.id]);
+    if (!validDirty.length || ctx.voiceReferenceReadOnly || !ctx.isSavedCharacter) return;
+    saveRows(validDirty);
+  };
+
+  // A row is saved when it loses the focus. The Android back button takes the rows away without that. What the server
+  // does not have yet is kept for the next time the character is opened.
+  const saveLeftRowsRef = useRef(() => {});
+  useEffect(() => {
+    saveLeftRowsRef.current = () => {
+      voiceRows.delete(formerKey);
+      voiceRows.delete(ctx.selectedCharacterKey);
+      if (!findCatalogCharacter(queryClient, ctx.selectedCharacterKey)) {
         return;
       }
-      updateMutation.mutate({
-        characterName: ctx.currentCharacterName,
-        items: [item],
-        sourceKey: ctx.selectedCharacterKey,
-        wasCreating: ctx.isCreating,
-      });
-    },
-    [
-      ctx.currentCharacterName,
-      ctx.isCreating,
-      ctx.isSavedCharacter,
-      ctx.selectedCharacterKey,
-      ctx.voiceReferenceReadOnly,
-      dirtyItems,
-      tagErrors,
-      updateMutation,
-    ],
-  );
+      voiceRows.set(ctx.selectedCharacterKey, unsavedVoiceRows(voiceReferences, draftEdits));
+      const sent = updateMutation.isPending ? JSON.stringify(updateMutation.variables.items) : "";
+      if (sent !== JSON.stringify(dirtyItems.filter((item) => !tagErrors[item.id]))) {
+        saveAllDirty();
+      }
+    };
+  });
+  useEffect(() => () => saveLeftRowsRef.current(), [ctx.selectedCharacterKey]);
+
+  const handleRowBlur = (refId: string, event: FocusEvent<HTMLElement>) => {
+    const nextFocused = event.relatedTarget as HTMLElement | null;
+    if (nextFocused && event.currentTarget.contains(nextFocused)) return;
+    if (nextFocused?.closest("[data-voice-refs-save]")) return;
+    const item = dirtyItems.find((entry) => entry.id === refId);
+    if (!item || tagErrors[refId] || updateMutation.isPending || ctx.voiceReferenceReadOnly || !ctx.isSavedCharacter) {
+      return;
+    }
+    saveRows([item]);
+  };
 
   const handleSmartAnnotate = useCallback(() => {
     if (!ctx.isSavedCharacter || !voiceReferences.length || ctx.voiceReferenceReadOnly) return;

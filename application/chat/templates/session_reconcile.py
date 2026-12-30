@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from ai.llm.template_generator import (
@@ -20,12 +21,23 @@ from config.models import is_self_persona, is_self_persona_name
 from .serialization import _safe_session_int, _session_string_list
 
 
+PersistRepair = Callable[[BridgeState, dict[str, Any]], None]
+
+
 def _persist_template_session_repair(
     state: BridgeState, raw: dict[str, Any]
 ) -> None:
     from application.chat.history.session_store import save_template_session
 
     save_template_session(state.template_dir_path, raw)
+
+
+def _persist_template_setup_draft_repair(
+    state: BridgeState, raw: dict[str, Any]
+) -> None:
+    from application.chat.history.session_store import save_template_setup_draft
+
+    save_template_setup_draft(state.template_dir_path, raw)
 
 
 def _regenerate_template_session_system(
@@ -113,6 +125,7 @@ def _regenerate_template_session_system(
 def _reconcile_template_session_characters(
     state: BridgeState,
     raw: dict[str, Any] | None,
+    persist: PersistRepair | None = None,
 ) -> dict[str, Any] | None:
     """Remove stale names and canonicalize restored template selections."""
     if not raw:
@@ -172,14 +185,14 @@ def _reconcile_template_session_characters(
     if (
         (saved_player != resolved_player or system_stale)
         and not bool(repaired.get("system_manually_edited"))
-        and str(repaired.get("system_template_text") or "").strip()
+        and (system_stale or str(repaired.get("system_template_text") or "").strip())
     ):
         regenerated = _regenerate_template_session_system(state, repaired)
         if regenerated:
             repaired["system_template_text"] = regenerated
     repaired.pop("system_stale", None)
     try:
-        _persist_template_session_repair(state, repaired)
+        (persist or _persist_template_session_repair)(state, repaired)
     except OSError:
         pass
     return repaired
@@ -190,15 +203,32 @@ def _rename_template_session_character(
     original_name: str,
     saved_name: str,
 ) -> None:
-    """Carry a character rename into the persisted template selection."""
-    original_key = character_name_key(original_name)
-    if not original_key or original_key == character_name_key(saved_name):
+    """Carry a character rename into both persisted template selections."""
+    if not character_name_key(original_name) or character_name_key(
+        original_name
+    ) == character_name_key(saved_name):
         return
-    from application.chat.history.session_store import load_template_session
+    from application.chat.history.session_store import (
+        load_template_session,
+        load_template_setup_draft,
+    )
 
-    raw = load_template_session(state.template_dir_path)
-    if not raw:
-        return
+    for raw, persist in (
+        (load_template_session(state.template_dir_path), _persist_template_session_repair),
+        (load_template_setup_draft(state.template_dir_path), _persist_template_setup_draft_repair),
+    ):
+        if raw:
+            _rename_character_in_snapshot(state, raw, original_name, saved_name, persist)
+
+
+def _rename_character_in_snapshot(
+    state: BridgeState,
+    raw: dict[str, Any],
+    original_name: str,
+    saved_name: str,
+    persist: PersistRepair,
+) -> None:
+    original_key = character_name_key(original_name)
     selected = _session_string_list(raw.get("selected_characters"))
     renamed = [
         saved_name if character_name_key(name) == original_key else name
@@ -235,6 +265,6 @@ def _rename_template_session_character(
         if regenerated:
             repaired["system_template_text"] = regenerated
     repaired.pop("system_stale", None)
-    reconciled = _reconcile_template_session_characters(state, repaired)
+    reconciled = _reconcile_template_session_characters(state, repaired, persist)
     if reconciled is repaired:
-        _persist_template_session_repair(state, repaired)
+        persist(state, repaired)

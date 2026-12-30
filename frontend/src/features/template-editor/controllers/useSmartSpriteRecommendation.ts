@@ -256,11 +256,6 @@ export function useSmartSpriteRecommendation({
                   : {}),
                 characters: targetCharacters,
               },
-              meta: {
-                appliedPresets: state.appliedPresetsSnapshot,
-                baseScenario: nextBase,
-                selectedPresetIds: state.effectiveSelectedPresetIds,
-              },
               previewOnly: true,
               silent: true,
             });
@@ -284,13 +279,9 @@ export function useSmartSpriteRecommendation({
 
       if (shouldRegeneratePrompt) {
         state.deferredLaunchRef.current = pending.resetHistory;
+        if (nextBase !== state.baseScenario) state.updateDraft({ baseScenario: nextBase });
         generation.generateMutation.mutate({
           input: generation.generationInput(nextBase, { mediaSelectionMode: "semantic" }),
-          meta: {
-            appliedPresets: state.appliedPresetsSnapshot,
-            baseScenario: nextBase,
-            selectedPresetIds: state.effectiveSelectedPresetIds,
-          },
           silent: true,
         });
         return;

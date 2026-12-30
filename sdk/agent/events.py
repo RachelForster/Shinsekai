@@ -59,6 +59,8 @@ class AgentActivityUpdated(AgentContract):
     name: Annotated[str, StringConstraints(strict=True, min_length=1, max_length=128)]
     status: Literal["running", "succeeded", "failed"]
     target: Annotated[str, StringConstraints(strict=True, max_length=512)] = ""
+    operation_id: _Identifier | None = None
+    """A confirmed native operation with the same ID as its optional permission checks."""
 
 
 class AgentInputResolved(AgentContract):
@@ -79,6 +81,7 @@ class AgentEventType(str, Enum):
     TASK_STATUS = "task.status"
     MESSAGE_DELTA = "message.delta"
     MESSAGE_COMPLETED = "message.completed"
+    THINKING_DELTA = "thinking.delta"
     TOOL_STARTED = "tool.started"
     TOOL_COMPLETED = "tool.completed"
     ACTIVITY_UPDATED = "activity.updated"
@@ -109,6 +112,7 @@ _EVENT_PAYLOAD_TYPES: dict[AgentEventType, type[AgentContract]] = {
     AgentEventType.TASK_STATUS: AgentStatusPayload,
     AgentEventType.MESSAGE_DELTA: AgentMessageDelta,
     AgentEventType.MESSAGE_COMPLETED: AgentMessageCompleted,
+    AgentEventType.THINKING_DELTA: AgentMessageDelta,
     AgentEventType.TOOL_STARTED: AgentToolStarted,
     AgentEventType.TOOL_COMPLETED: AgentToolCompleted,
     AgentEventType.ACTIVITY_UPDATED: AgentActivityUpdated,

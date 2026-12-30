@@ -172,7 +172,7 @@ export function buildStandaloneDialogSystemPrompt(ctx: StandalonePromptContext):
   const selfAsPlayer = isSelfRef(playerCharacter);
   const selfAsNpcCast = hasSelfInCast && !selfAsPlayer;
   const selfLabel = selfCharName || SELF_PERSONA_NAME;
-  if (hadPersistedSystem && (hasSelfInCast || selfAsPlayer)) {
+  if (hadPersistedSystem) {
     const strippedSystem = stripStandaloneSelfPersonaBlock(systemTemplate);
     if (strippedSystem !== systemTemplate) {
       systemTemplate = strippedSystem;

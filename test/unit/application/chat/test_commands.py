@@ -363,7 +363,7 @@ def test_changes_voice_language_and_persists_config(command_runtime) -> None:
     assert runtime.config.config.system_config.voice_language == "ja"
     runtime.config.save_system_config.assert_called_once_with()
     assert runtime.notifications == [
-        "desktop.menu.notify_voice_language:template.voice_lang_ja:"
+        "desktop.notify_voice_language:desktop.voice_lang.ja:"
     ]
 
 
@@ -377,8 +377,21 @@ def test_changes_voice_language_to_auto_and_persists(command_runtime) -> None:
     assert runtime.config.config.system_config.voice_language == "auto"
     runtime.config.save_system_config.assert_called_once_with()
     assert runtime.notifications == [
-        "desktop.menu.notify_voice_language:template.voice_lang_auto:"
+        "desktop.notify_voice_language:desktop.voice_lang.auto:"
     ]
+
+
+@pytest.mark.parametrize("locale", ("zh_CN", "en", "ja"))
+def test_voice_language_notification_resolves_in_all_locales(locale: str) -> None:
+    from i18n import tr_in_bundle
+
+    for code in ("auto", "en", "zh", "ja", "yue"):
+        label_key = f"desktop.voice_lang.{code}"
+        label = tr_in_bundle(label_key, locale)
+        assert label != label_key
+        notice = tr_in_bundle("desktop.notify_voice_language", locale, lang=label)
+        assert notice != "desktop.notify_voice_language"
+        assert label in notice
 
 
 def test_reverts_history_inside_application(monkeypatch, command_runtime) -> None:

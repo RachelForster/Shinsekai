@@ -21,6 +21,7 @@ const SPLIT_HOOK_AND_HELPER_PATHS = [
   "src/features/chat-stage/components/MiniAvatarRadialControls.tsx",
   "src/features/chat-stage/components/MiniAvatarSpeechBubble.tsx",
   "src/features/chat-stage/components/MiniAvatarInputBar.tsx",
+  "src/features/chat-stage/hooks/useMiniAvatarBubbleContent.ts",
   "src/features/chat-stage/hooks/useMiniAvatarHoverState.ts",
   "src/features/chat-stage/hooks/useMiniAvatarDrag.ts",
   "src/features/chat-stage/hooks/useMiniAvatarInputPinning.ts",

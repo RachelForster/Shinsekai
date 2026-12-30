@@ -80,6 +80,7 @@ vi.mock("../../../entities/template/repository", () => ({
   listTemplates: () => mocks.listTemplates(),
   saveTemplate: vi.fn(),
   saveTemplateSession: (session: unknown) => mocks.saveTemplateSession(session),
+  saveTemplateSetupDraft: async (session: unknown) => session,
   saveUserPromptPresets: vi.fn(),
   templatesQueryKey: ["templates"],
   userPromptPresetsQueryKey: ["templates", "presets"],

@@ -1,5 +1,6 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 
+import { useReactionTiming } from "../hooks/useReactionTiming";
 import {
   CHAT_STAGE_SPRITE_SLOT_COUNT,
   chatStageSpriteAxisCenter,
@@ -18,23 +19,9 @@ export function ReactionBubble({
   slotCount?: number;
   sprites: readonly ChatStageSprite[];
 }) {
-  const [timing, setTiming] = useState<{ elapsed: number; seq: number } | null>(null);
+  const timing = useReactionTiming(reaction);
 
-  useEffect(() => {
-    const remaining = (reaction?.deadline ?? 0) - performance.now();
-    if (!reaction?.text || remaining <= 0) {
-      setTiming(null);
-      return;
-    }
-    setTiming({
-      elapsed: Math.max(0, reaction.durationMs - remaining),
-      seq: reaction.seq,
-    });
-    const timer = window.setTimeout(() => setTiming(null), remaining);
-    return () => window.clearTimeout(timer);
-  }, [reaction?.deadline, reaction?.durationMs, reaction?.seq, reaction?.text]);
-
-  if (hidden || !reaction?.text || !timing || timing.seq !== reaction.seq) {
+  if (hidden || !reaction || !timing) {
     return null;
   }
 

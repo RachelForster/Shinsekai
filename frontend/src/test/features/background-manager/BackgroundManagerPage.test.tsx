@@ -72,6 +72,7 @@ vi.mock("../../../entities/files/repository", () => ({
   fileThumbnailBatch: vi.fn().mockResolvedValue({}),
   fileThumbnailUrl: (path: string) => `thumb://${path}`,
   fileUrl: (path: string) => `asset://${path}`,
+  openAssetFolder: vi.fn(),
   openExternal: (url: string) => mockOpenExternal(url),
 }));
 

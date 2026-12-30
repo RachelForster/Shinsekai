@@ -116,6 +116,7 @@ def toggle_live_channel(coord: Any, channel: str, active: bool) -> dict[str, Any
                 coord.rp_input_cache.reset_working_window_preserving_episodes()
                 coord.rp_input_cache.set_video_call_active(channel == "video_call")
                 coord._warned_unreachable = False
+                coord._service_unreachable = False
                 coord._last_infer_monotonic = 0.0
             else:
                 coord.rp_input_cache.archive_live_window_for_pause()

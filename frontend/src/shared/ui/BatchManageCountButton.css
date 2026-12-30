@@ -1,0 +1,39 @@
+.batch-manage-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.batch-manage-count-btn {
+  display: inline-flex;
+  min-width: 48px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  font: inherit;
+}
+
+.batch-manage-count-btn__icon {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+.batch-manage-count-btn:hover:not(:disabled) {
+  background: var(--m3-secondary-container, var(--color-surface-hover));
+  color: var(--m3-on-secondary-container, var(--color-text-primary));
+}
+
+.batch-manage-count-btn:focus-visible {
+  outline: 2px solid var(--color-accent-primary);
+  outline-offset: 2px;
+}
+
+.batch-manage-count-btn:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}

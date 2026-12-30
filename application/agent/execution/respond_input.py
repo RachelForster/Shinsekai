@@ -15,6 +15,20 @@ from sdk.agent import (
 from application.agent.execution.record_task_events import AgentTaskRecords, _now
 
 
+def _option_value(request: AgentInputRequest, answer: str) -> str:
+    """Preserve wire values and accept unambiguous button labels or 1-based positions."""
+    if not request.options or answer in {item.value for item in request.options}:
+        return answer
+    word = answer.strip().casefold()
+    matches = {
+        option.value for index, option in enumerate(request.options, 1)
+        if option.label.strip().casefold() == word or word == str(index)
+    }
+    if len(matches) != 1:
+        raise fault("INVALID_REQUEST", "Answer does not identify one offered option")
+    return matches.pop()
+
+
 class AgentInputExchange(AgentTaskRecords):
     """Blocks a worker input request until the real user answers or it expires."""
 
@@ -91,7 +105,9 @@ class AgentInputExchange(AgentTaskRecords):
                     "CONFIRMATION_REQUIRED",
                     "Only the user can approve this, on the task card",
                 )
-            value = AgentInputAnswer(input_request_id=question_id, value=answer)
+            value = AgentInputAnswer(
+                input_request_id=question_id, value=_option_value(request, answer)
+            )
             if record["answer"] is not None:
                 if record.get("answeredBy") == "roleplay" and record["answer"] == value.to_wire():
                     return task
@@ -99,8 +115,6 @@ class AgentInputExchange(AgentTaskRecords):
             pending = self._pending_input(task)
             if pending is None or pending.input_request_id != question_id:
                 raise fault("INPUT_STALE", "The task is not waiting on this question")
-            if request.options and answer not in [option.value for option in request.options]:
-                raise fault("INVALID_REQUEST", "Answer is not one of the offered options")
             self._store.put(
                 "input",
                 f"{task_id}:{question_id}",

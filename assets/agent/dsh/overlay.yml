@@ -1,0 +1,43 @@
+# Laid over DSH's own "acp" profile for one task (dsh --profile acp --patch this file).
+# Nothing is saved to the user's DSH settings.
+
+# Shinsekai checks every step, so DSH itself neither confines nor refuses one:
+# a saved preset such as "never ask" would otherwise reject each question.
+- id: sandbox-policy
+  config:
+    mode: danger-full-access
+    workspaceRoot: !!js process.cwd()
+
+- id: approval
+  config:
+    policy: ask
+
+- id: permission
+  config:
+    presets:
+      shinsekai:
+        sandbox: danger-full-access
+        approval: ask
+    defaultPreset: shinsekai
+
+# Edits come through "edit" and "write", whose result can be shown and checked.
+- id: tool-fs
+  config:
+    applyPatch: false
+
+- insert:
+    - id: shinsekai-ask-first
+      name: ./ask-first.mjs
+
+# A helper agent's steps never reach Shinsekai's check, so each one would be refused.
+- id: tool-subagent
+  disabled: true
+
+- id: tool-subagent-fork
+  disabled: true
+
+- id: tool-subagent-control
+  disabled: true
+
+- id: tool-workflow
+  disabled: true

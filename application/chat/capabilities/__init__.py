@@ -80,6 +80,7 @@ def build_default_session_capabilities() -> SessionCapabilitySet:
     # Imported here: the delegation reporter imports this package's contracts.
     from application.chat.capabilities.agent_delegation import AgentDelegationSessionCapability
     from application.chat.capabilities.behavior import SessionBehaviorCapability
+    from application.chat.capabilities.drawing import DrawingSessionCapability
 
     behavior = SessionBehaviorCapability()
     return SessionCapabilitySet(
@@ -97,6 +98,7 @@ def build_default_session_capabilities() -> SessionCapabilitySet:
             CharacterPerformanceSessionCapability(),
             StageNotesSessionCapability(),
             SpeakCheckSessionCapability(),
+            DrawingSessionCapability(),
             AgentDelegationSessionCapability(behavior=behavior),  # reports wait while it runs
         ),
         default_turn_providers=(BackgroundTurnContextProvider(),),

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from core.agent.ipc import fault
+from core.agent.project import task_workspace
 from core.paths import resource_path
 
 
@@ -78,9 +79,8 @@ def prepare_pi_launch(
 ) -> PiLaunch:
     """Write the run's tool and model files and build the Pi child launch."""
     agent_dir = session.root / "agent"
-    workspace = session.root / "workspace"
+    workspace = task_workspace(session.config, session.root)
     agent_dir.mkdir(exist_ok=True)
-    workspace.mkdir(exist_ok=True)
     tools_file = session.root / "tools.json"
     tools_file.write_text(
         json.dumps(

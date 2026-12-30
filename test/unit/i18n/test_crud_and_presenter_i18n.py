@@ -259,24 +259,21 @@ class TestCharacterCrudI18n:
                 )
 
     @pytest.mark.parametrize(
-        ("lang", "expected_into_self", "expected_prefix_lock", "expected_delete"),
+        ("lang", "expected_into_self", "expected_delete"),
         [
             (
                 "zh_CN",
                 "不能将其他角色重命名为「自设」！",
-                "内置自设人物的立绘目录名固定为「__self__」，不可修改！",
                 "内置「自设」人物不可删除！",
             ),
             (
                 "en",
                 'Cannot rename another character to "自设" (Self)!',
-                'The built-in persona\'s sprite directory is locked to "__self__" and cannot be changed!',
                 "The built-in Self character cannot be deleted!",
             ),
             (
                 "ja",
                 "他のキャラクターを「自设」にリネームすることはできません！",
-                "組み込み自設キャラクターの立ち絵ディレクトリは「__self__」に固定されており、変更できません！",
                 "組み込みの「Self（ユーザー設定）」キャラクターは削除できません！",
             ),
         ],
@@ -286,7 +283,6 @@ class TestCharacterCrudI18n:
         tmp_path: Path,
         lang: str,
         expected_into_self: str,
-        expected_prefix_lock: str,
         expected_delete: str,
     ) -> None:
         assert SELF_PERSONA_NAME == "自设"
@@ -310,13 +306,13 @@ class TestCharacterCrudI18n:
                 )
             assert str(exc_into_self.value) == expected_into_self
 
-            with pytest.raises(CharacterProfileError) as exc_prefix:
-                save_character_patch(
-                    target,
-                    {"name": SELF_PERSONA_NAME, "sprite_prefix": "custom_dir"},
-                    original_name=SELF_PERSONA_NAME,
-                )
-            assert str(exc_prefix.value) == expected_prefix_lock
+            moved, _, _ = save_character_patch(
+                target,
+                {"name": SELF_PERSONA_NAME, "sprite_prefix": "custom_dir"},
+                original_name=SELF_PERSONA_NAME,
+            )
+            assert (moved.id, moved.sprite_prefix) == ("__self__", "custom_dir")
+            target._items[0] = moved
 
             renamed, _, _ = save_character_patch(
                 target,

@@ -16,6 +16,7 @@ import { shellJaMessages } from "./ja/shell";
 import { spritesJaMessages } from "./ja/sprites";
 import { novelJaMessages } from "./ja/novel";
 import { storyJaMessages } from "./ja/story";
+import { subscriptionJaMessages } from "./ja/subscription";
 import { workspaceJaMessages } from "./ja/workspace";
 
 export const jaMessageSlices = {
@@ -31,6 +32,7 @@ export const jaMessageSlices = {
   story: storyJaMessages,
   knowledge: knowledgeJaMessages,
   agent: agentJaMessages,
+  subscription: subscriptionJaMessages,
   plugins: pluginsJaMessages,
   workspace: workspaceJaMessages,
   onboarding: onboardingJaMessages,
@@ -52,6 +54,7 @@ export const jaMessages: Record<MessageKey, string> = {
   ...storyJaMessages,
   ...knowledgeJaMessages,
   ...agentJaMessages,
+  ...subscriptionJaMessages,
   ...pluginsJaMessages,
   ...workspaceJaMessages,
   ...onboardingJaMessages,

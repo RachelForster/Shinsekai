@@ -1,6 +1,7 @@
 import { defaultCamera, parseCamera, type ModelCamera } from "../../modelCamera";
 
 export const blinkExpressions = ["blink", "blinkLeft", "blinkRight"];
+export const lookAtExpressions = ["lookLeft", "lookRight", "lookUp", "lookDown"] as const;
 export const pairedBlink = "blinkLeft+blinkRight";
 
 export interface VrmMotionTiming {
@@ -22,6 +23,8 @@ export interface VrmState {
 export interface VrmControls {
   expressions: string[];
   bones: string[];
+  /** VRM 0.x models face -Z and VRM 1.0 models +Z, which mirrors pitch and roll on their bones. */
+  metaVersion: "0" | "1";
 }
 export const emptyState = (): VrmState => ({ expressions: {}, bones: {}, motion: "", camera: defaultCamera() });
 export function parseState(value: unknown): VrmState {

@@ -351,34 +351,77 @@ describe("mobile dialog stage controls menu overflow", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
-  it("shows the six-icon bar under the input on a phone and restores full desktop controls when resized wide", async () => {
+  const phoneRow = (container: HTMLElement) =>
+    waitFor(() => {
+      const found = container.querySelector<HTMLElement>(".input-layer__phone-bar .phone-stage-controls__row");
+      expect(found).not.toBeNull();
+      return found!;
+    });
+
+  it("opens the assistant's work window and permission level from the phone's drawer", async () => {
+    setWindowSize(390, 844);
+    const { container } = renderWithProviders(<ChatStagePage />);
+    const choose = async (name: string) => {
+      const row = await phoneRow(container);
+      fireEvent.click(within(row).getByRole("button", { name: "More" }));
+      const drawer = screen.getByRole("dialog", { name: "More controls" });
+      fireEvent.click(within(drawer).getByRole("button", { name }));
+      expect(screen.queryByRole("dialog", { name: "More controls" })).not.toBeInTheDocument();
+    };
+
+    await choose("Assistant");
+    expect(await screen.findByRole("region", { name: "Assistant at work" })).toBeInTheDocument();
+    await choose("Assistant");
+    expect(screen.queryByRole("region", { name: "Assistant at work" })).not.toBeInTheDocument();
+
+    await choose("Permission level");
+    const page = screen.getByRole("dialog", { name: "Permission level" });
+    const levels = await within(page).findAllByRole("radio");
+    expect(levels).toHaveLength(3);
+    fireEvent.click(levels[1]);
+    await waitFor(() => expect(levels[1]).toBeChecked());
+    fireEvent.click(within(page).getByRole("button", { name: "Back" }));
+    expect(screen.queryByRole("dialog", { name: "Permission level" })).not.toBeInTheDocument();
+  });
+
+  it("shows a row of icons under the composer on a phone, one drawer for the rest, and restores full desktop controls when resized wide", async () => {
     setWindowSize(390, 844);
     const { container } = renderWithProviders(<ChatStagePage />);
 
     const stage = await waitFor(() => document.querySelector<HTMLElement>(".chat-stage")!);
     await waitFor(() => expect(stage.dataset.mobileStage).toBe("true"));
 
-    // The toolbar renders itself into the input bar's second row.
-    const phoneRail = await waitFor(() => {
-      const found = container.querySelector<HTMLElement>(".input-layer__phone-bar .dialog-stage-controls__rail");
-      expect(found).not.toBeNull();
-      return found!;
-    });
-    const mobileButtons = within(phoneRail).getAllByRole("button");
-    expect(mobileButtons.map((btn) => btn.getAttribute("aria-label"))).toEqual([
-      "Resume ASR",
-      "Image",
-      "Take photo",
-      "Open history",
-      "Auto-play",
-      "More controls",
-    ]);
+    // The toolbar renders itself into the composer, as the row under input and send: icons, named for screen readers.
+    const row = await phoneRow(container);
+    expect(
+      within(row)
+        .getAllByRole("button")
+        .map((btn) => btn.getAttribute("aria-label")),
+    ).toEqual(["Resume ASR", "Image", "Take photo", "History", "Auto-play", "More"]);
+    expect(row.textContent).toBe("");
+    expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
+    // Neither of the old menus is left: no tools toggle on the top bar, no icon rail, no menu.
+    expect(screen.queryByRole("button", { name: "Chat tools" })).not.toBeInTheDocument();
+    expect(container.querySelector(".dialog-stage-controls__rail")).toBeNull();
+    expect(container.querySelector(".top-stage-tools")).toBeNull();
 
-    fireEvent.click(within(phoneRail).getByRole("button", { name: "More controls" }));
-    const menu = screen.getByRole("menu", { name: "More controls" });
-    expect(within(menu).getByRole("menuitem", { name: "File" })).toBeInTheDocument();
-    expect(within(menu).getByRole("menuitem", { name: "Retry reply" })).toBeInTheDocument();
-    expect(within(menu).getByRole("menuitem", { name: "Close chat" })).toBeInTheDocument();
+    fireEvent.click(within(row).getByRole("button", { name: "More" }));
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    const drawer = screen.getByRole("dialog", { name: "More controls" });
+    for (const name of ["Retry reply", "Theme", "Usage", "File"]) {
+      expect(within(drawer).getByRole("button", { name })).toBeInTheDocument();
+    }
+    // Ending the chat is the drawer's last button, after everything else.
+    const drawerButtons = within(drawer).getAllByRole("button");
+    expect(drawerButtons[drawerButtons.length - 1]).toBe(within(drawer).getByRole("button", { name: "End chat" }));
+
+    // Chat settings on a phone leaves out the switch that is only about a keyboard key.
+    fireEvent.click(drawer.querySelector<HTMLElement>('[data-tile-id="chat-settings"]')!);
+    expect(screen.queryByRole("dialog", { name: "More controls" })).not.toBeInTheDocument();
+    const settings = stage.querySelector<HTMLElement>(".mobile-stage-page")!;
+    expect(settings.querySelector("#chat-turn-settings-batch")).not.toBeNull();
+    expect(settings.querySelector("#chat-turn-settings-hold-to-talk")).toBeNull();
+    fireEvent.click(within(settings).getByRole("button", { name: "Back" }));
 
     setWindowSize(1280, 820);
     act(() => {
@@ -388,7 +431,8 @@ describe("mobile dialog stage controls menu overflow", () => {
     await waitFor(() => expect(stage.dataset.mobileStage).toBe("false"));
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     const rail = await waitFor(() => {
-      expect(container.querySelector(".input-layer__phone-bar .dialog-stage-controls__rail")).toBeNull();
+      expect(container.querySelector(".phone-stage-controls__row")).toBeNull();
+      expect(container.querySelector(".phone-stage-top-bar")).toBeNull();
       const found = container.querySelector<HTMLElement>(".dialog-stage-controls__rail");
       expect(found).not.toBeNull();
       return found!;

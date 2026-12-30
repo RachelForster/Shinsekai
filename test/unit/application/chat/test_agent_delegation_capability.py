@@ -33,7 +33,8 @@ from test.unit.application.test_turn_schedule_workers import (  # noqa: F401 - a
 pytestmark = pytest.mark.unit
 
 TASKS_MARKER = "[Shinsekai:tasks]"
-AGENT_TOOLS = {"request_agent", "cancel_agent_task", "answer_agent_question"}
+SKILLS_MARKER = "[Shinsekai:skills]"
+AGENT_TOOLS = {"request_agent", "cancel_agent_task", "answer_agent_question", "read_skill"}
 
 
 class Tools:
@@ -89,7 +90,7 @@ class Session:
     def request(self, **kwargs):
         return self.llm_manager.hook_dispatcher, BeforeChatContext(
             messages=kwargs.get("messages", [{"role": "user", "content": "hi"}]),
-            tools=None, generation_kwargs={}, stream=False,
+            tools=kwargs.get("tools"), generation_kwargs={}, stream=False,
         )
 
     def queued(self) -> list:
@@ -173,6 +174,20 @@ def test_each_request_gets_one_fresh_tasks_block(session, host):
     blocks = [m["content"] for m in context.messages if TASKS_MARKER in str(m.get("content"))]
     assert len(blocks) == 1 and "old list" not in blocks[0] and "Sort the photos" in blocks[0]
     assert session.messages == []  # request-only: nothing reaches the stored history
+
+
+def test_each_request_lists_the_skills_once_and_only_while_they_can_be_read(session, host):
+    offered = [{"type": "function", "function": {"name": "read_skill"}}]
+    dispatcher, context = session.request(tools=offered)
+    dispatcher.dispatch_before_chat(context)
+    dispatcher.dispatch_before_chat(context)  # the tool loop asks again
+
+    blocks = [m["content"] for m in context.messages if SKILLS_MARKER in str(m.get("content"))]
+    assert len(blocks) == 1 and "handle_tasks" in blocks[0]
+
+    context.tools = None  # the tool budget of this turn is used up
+    dispatcher.dispatch_before_chat(context)
+    assert not any(SKILLS_MARKER in str(m.get("content")) for m in context.messages)
 
 
 def test_a_reported_result_runs_through_the_llm_worker_as_a_report_turn(session, host):

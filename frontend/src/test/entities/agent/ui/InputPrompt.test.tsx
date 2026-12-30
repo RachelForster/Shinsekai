@@ -94,4 +94,23 @@ describe("agent input prompt", () => {
     );
     expect(screen.getByRole("alert")).toHaveTextContent("paused, not handed over");
   });
+
+  it.each([
+    ["zh_CN", "没有「gone」这个执行器"],
+    ["en", "no executor named “gone”"],
+    ["ja", "実行プログラム「gone」"],
+  ] as const)("says in %s that this version lacks the task's executor", (language, text) => {
+    render(
+      <I18nProvider language={language}>
+        <TaskError
+          error={{
+            code: "CAPABILITY_UNSUPPORTED",
+            message: "No task adapter for executor 'gone'",
+            details: { reason: "executor_unknown", executor: "gone" },
+          }}
+        />
+      </I18nProvider>,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(text);
+  });
 });

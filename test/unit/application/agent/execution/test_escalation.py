@@ -133,10 +133,12 @@ def test_crash_after_write_hands_over_and_line_is_added_once(service, folders):
     assert parent.attempt_id and child.attempt_id and parent.attempt_id != child.attempt_id
 
 
-def test_unknown_outcome_pauses_for_the_user(service, folders):
+@pytest.mark.parametrize("interruption", ["crashAfterApply", "reportError"])
+def test_unknown_outcome_pauses_for_the_user(service, folders, interruption):
     a = folders.authorized / "a.txt"
-    torn = _edit("e1", a, "end\n", "end\nadded\n", crashAfterApply=True, writeInstead="half")
-    client, parent_id = start(service, "quick", {"native": [torn], "handoff": {}})
+    torn = _edit("e1", a, "end\n", "end\nadded\n", writeInstead="half", **{interruption: True})
+    plan = {"native": [torn], "summary": "ESCALATE: review existing changes", "handoff": {}}
+    client, parent_id = start(service, "quick", plan)
     with Approver(client) as approver:
         approver.task_ids.add(parent_id)
         parent = terminal(client, parent_id)

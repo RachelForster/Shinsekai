@@ -15,6 +15,12 @@ from pydantic import ConfigDict, Field, StrictBool
 from sdk.agent.types import AgentContract, AgentJsonObject, _Identifier, _NonNegativeInt
 
 
+EXTERNAL_STEP_TOOL = "external_step"
+"""Check of a step an installed coding agent's own settings want confirmed (an MCP
+tool, a web fetch...). Arguments: ``agent``, ``tool`` and ``target``, shown to the
+user; the permission level decides whether to ask. Never settled."""
+
+
 class AgentNativeToolCheck(AgentContract):
     model_config = ConfigDict(extra="forbid")
 
@@ -23,6 +29,10 @@ class AgentNativeToolCheck(AgentContract):
     arguments: AgentJsonObject = Field(default_factory=dict)
     process_id: _NonNegativeInt | None = None
     """Process that will execute the tool, so a handoff can confirm it exited."""
+    operation_id: _Identifier | None = None
+    """Original executor call shared by separately checked parts of a single operation."""
+    more_checks: StrictBool = False
+    """An all-or-nothing batch cannot run until its final check passes."""
 
 
 class AgentNativeToolVerdict(AgentContract):
@@ -51,6 +61,7 @@ class AgentNativeToolGate(Protocol):
 
 
 __all__ = [
+    "EXTERNAL_STEP_TOOL",
     "AgentNativeToolCheck",
     "AgentNativeToolGate",
     "AgentNativeToolSettlement",

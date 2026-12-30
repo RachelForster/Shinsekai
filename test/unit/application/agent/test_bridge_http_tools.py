@@ -318,7 +318,10 @@ def test_runtime_injects_tools_and_records_async_submission_once(bridge, tmp_pat
             lambda: runtime.snapshot()["status"] == "ready"
             and not runtime.snapshot()["configurationChanged"]
         )
-        assert set(runtime._service.tools) == {tool.definition.name for tool in tools}
+        assert set(runtime._service.tools) == {
+            "shinsekai.plan",  # The runtime's own step list, next to the app operations.
+            *(tool.definition.name for tool in tools),
+        }
     finally:
         runtime.close()
     assert b"private-bridge-token" not in (tmp_path / "agent.sqlite").read_bytes()

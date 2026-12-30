@@ -3,6 +3,9 @@ import { createConnection } from "node:net";
 import { Type } from "@earendil-works/pi-ai";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
+const THINKING_GEMINI =
+  /^(?:models\/)?gemini-(?:2\.5-(?:pro|flash(?!-lite|-image))|[3-9](?!.*image)|(?:pro|flash|flash-lite)-latest)/;
+
 // Add host definitions while preserving the native tools selected at startup.
 export default function (pi: ExtensionAPI) {
   const definitions = JSON.parse(
@@ -20,6 +23,25 @@ export default function (pi: ExtensionAPI) {
       activeTools: pi.getActiveTools(),
       gate: process.env.SHINSEKAI_PI_TOOL_GATE === "1",
     });
+  });
+  // Gemini reports its thinking only on request. Nothing else is set, so each
+  // model keeps its own thinking level; models that cannot think are left alone.
+  pi.on("before_provider_request", (event: any, ctx: any) => {
+    const model = ctx?.model;
+    if (
+      model?.api !== "google-generative-ai" ||
+      !THINKING_GEMINI.test(String(model.id)) ||
+      !event.payload?.config ||
+      event.payload.config.thinkingConfig
+    )
+      return undefined;
+    return {
+      ...event.payload,
+      config: {
+        ...event.payload.config,
+        thinkingConfig: { includeThoughts: true },
+      },
+    };
   });
   if (process.env.SHINSEKAI_PI_TOOL_GATE === "1") {
     // Built-in tools run only after the host checked (and pinned) their target.

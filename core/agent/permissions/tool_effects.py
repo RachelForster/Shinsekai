@@ -50,6 +50,25 @@ def decide_tool_call(effects: ToolEffects) -> PermissionDecision:
     return PermissionDecision("allow", "declared_harmless")
 
 
+# What runs at the 'auto' permission level without a further check, by what the
+# call is about: ordinary changes to the user's characters, stopping a job,
+# and handing a job to the assistant, whose own steps are still checked one by one.
+_ROUTINE: Mapping[str, frozenset[EffectKind]] = {
+    "app.characters": frozenset({"write"}),
+    "app.tasks": frozenset({"write"}),
+    "agent.tasks": frozenset({"write", "send", "cost"}),
+}
+
+
+def has_routine_effects(effects: ToolEffects) -> bool:
+    """Whether a call with these effects is safe to run by the host's own rules.
+
+    Plugins, MCP servers, installing, paid generation and unknown effects are not.
+    """
+    asking = effects.kinds & frozenset(CONFIRMING_KINDS)
+    return effects.known and asking <= _ROUTINE.get(effects.subject, frozenset())
+
+
 def may_need_confirmation(declared: DeclaredEffects | None) -> bool:
     """Whether any call of the tool can ask the user (its static risk)."""
     if declared is None:
@@ -129,6 +148,7 @@ __all__ = [
     "OperationEffects",
     "ToolEffects",
     "decide_tool_call",
+    "has_routine_effects",
     "may_need_confirmation",
     "mcp_tool_effects",
     "plugin_tool_effects",

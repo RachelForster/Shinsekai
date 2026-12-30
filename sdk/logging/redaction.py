@@ -18,12 +18,20 @@ _CONTENT_KEY_RE = re.compile(
     r"(?:arguments_json|body|content|payload|prompt|response|result|speech|text|user_input)",
     re.IGNORECASE,
 )
+SECRET_NAME = (
+    r"(?:[\w-]{0,40}[_-]|access|auth|client|refresh|session)?"
+    r"(?:api[ _-]?key|authorization|password|secret|token)"
+)
+"""A name in running text or JSON whose value is a secret (``password``, ``access_token``)."""
 _TEXT_PATTERNS = (
     re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+"),
     re.compile(r"(?i)\b(sk-[A-Za-z0-9_-]{8,})\b"),
     re.compile(
-        r"(?i)\b(api[ _-]?key|authorization|password|secret|token)\b"
-        r"(\s*(?::|=|\bis\b)\s*)([^\s,;]+)"
+        rf"(?i)\b({SECRET_NAME})\b"
+        # ``password: x``, ``{"password": "x y"}`` and the same JSON inside a JSON string.
+        r"(\\*[\"']?\s*(?::|=|\bis\b)\s*)"
+        r"(?:\\+\"(?:(?!\\+\").)*(?:\\+\")?|\"(?:[^\"\\]|\\.)*\"?|'(?:[^'\\]|\\.)*'?|[^\s,;]+)",
+        re.DOTALL,
     ),
 )
 

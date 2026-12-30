@@ -139,6 +139,7 @@ export function ChatStageScene({ controller }: ChatStageSceneProps) {
       {!stage.miniAvatarActive ? <StatLayer stats={viewModel.stats} /> : null}
       {!stage.miniAvatarActive ? <StoryDebugPanel story={viewModel.story} /> : null}
       <TokenUsageLayer
+        coversStage={stage.phoneLayoutActive}
         hidden={!stage.tokenUsageVisible || stage.miniAvatarActive}
         onClose={() => modals.setTokenUsageOpen(false)}
         text={viewModel.tokenUsageText}
@@ -149,10 +150,10 @@ export function ChatStageScene({ controller }: ChatStageSceneProps) {
         text={viewModel.busyText}
       />
       <NotificationLayer
-        hidden={!viewModel.layers.notification || stage.miniAvatarActive}
-        kind={viewModel.notificationKind}
+        hidden={!(viewModel.layers.notification || viewModel.watchingNotice) || stage.miniAvatarActive}
+        kind={viewModel.notificationText ? viewModel.notificationKind : "error"}
         spritesVisible={viewModel.layers.sprites && stage.stageSprites.length > 0}
-        text={viewModel.notificationText}
+        text={viewModel.notificationText || viewModel.watchingNotice}
       />
     </>
   );

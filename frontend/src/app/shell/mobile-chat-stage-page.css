@@ -32,10 +32,12 @@
   border-bottom: 1px solid color-mix(in oklch, currentColor 14%, transparent);
 }
 
-.mobile-stage-page__back.icon-button {
+.mobile-stage-page__bar .mobile-stage-page__back.icon-button {
   width: 48px;
   height: 48px;
+  border-color: transparent;
   color: inherit;
+  background: none;
 }
 
 .mobile-stage-page__title {
@@ -55,8 +57,9 @@
 }
 
 /* The content keeps its own rows and controls; only its floating box goes away. */
-.chat-stage[data-phone-layout="true"]
+.chat-stage
   .mobile-stage-page
+  .mobile-stage-page__body
   :is(.dialog-stage-controls__chat-settings, .dialog-stage-controls__overflow-menu) {
   position: static;
   width: 100%;
@@ -74,12 +77,19 @@
   backdrop-filter: none;
 }
 
+/* The page hangs outside the toolbar, so its buttons would fall back to the app's own white ones. */
+.mobile-stage-page .button {
+  border-color: color-mix(in oklch, currentColor 22%, transparent);
+  color: inherit;
+  background: color-mix(in oklch, currentColor 9%, transparent);
+}
+
 /* The page's own bar carries the title and the way back. */
 .mobile-stage-page .dialog-stage-controls__chat-settings-header {
   display: none;
 }
 
-.chat-stage[data-phone-layout="true"] .mobile-stage-page .dialog-stage-controls__overflow-item {
+.chat-stage .mobile-stage-page .mobile-stage-page__body .dialog-stage-controls__overflow-item {
   min-height: 52px;
   border-bottom: 1px solid color-mix(in oklch, currentColor 9%, transparent);
   border-radius: 0;

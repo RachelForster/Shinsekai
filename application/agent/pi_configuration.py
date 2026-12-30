@@ -20,7 +20,7 @@ import hmac
 import json
 import secrets
 import threading
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Callable, Mapping
 from urllib.parse import urlsplit
@@ -31,11 +31,12 @@ from config.providers.llm_features import (
     feature_follows_main,
     resolve_feature_llm_factory_kwargs,
 )
+from application.agent.executor_registry import ExecutorRegistry
 from core.agent.ipc import fault
 from core.agent.pi_runtime import PiRuntime, PiRuntimeManager, PI_VERSION
 from core.paths import project_root, resource_path
 from application.agent.skills import bundled_skill_paths
-from sdk.agent import AgentBackendConfig, AgentRequestError
+from sdk.agent import AgentBackendConfig, AgentError, AgentRequestError
 from sdk.logging import get_logger
 
 _logger = get_logger(__name__)
@@ -272,6 +273,7 @@ def _default_policies() -> dict[str, list[Path]]:
         "agent:default": [base],
         "agent:quick": [base, resource_path("assets/agent/policy-quick.md")],
         "agent:deep": [base, resource_path("assets/agent/policy-deep.md")],
+        "agent:external": [resource_path("assets/agent/policy-external.md")],
     }
 
 
@@ -285,8 +287,9 @@ def _policy_files(value) -> str | list[str]:
 @dataclass(frozen=True)
 class PiAgentSetup:
     backend: AgentBackendConfig
-    model_ref: str
+    model_ref: str | None
     worker_environment: Callable[[], Mapping[str, str]] = field(repr=False)
+    registry: ExecutorRegistry | None = None
     model_refs: Mapping[str, str] = field(default_factory=dict)
     """Profile id -> model reference; ``model_ref`` is the ``basic`` profile's."""
     credential_slots: Mapping[str, str] = field(default_factory=dict)
@@ -300,6 +303,7 @@ def prepare_pi_agent(
     *,
     root: str | Path | None = None,
     runtime: PiRuntime | None = None,
+    defer_runtime: bool = False,
     update_task: Callable[..., None] = lambda **_: None,
     is_interrupted: Callable[[], bool] = lambda: False,
     policy_paths: Mapping[str, str | Path | list] | None = None,
@@ -310,10 +314,11 @@ def prepare_pi_agent(
     profile_envs = credential_environments(bindings)
     key_envs = model_key_environments(bindings)
     root = Path(root or project_root() / "data" / "agent").resolve()
-    runtime = runtime or PiRuntimeManager(root / "runtimes" / "pi").ensure(
-        update_task=update_task, is_interrupted=is_interrupted
-    )
-    if runtime.version != PI_VERSION:
+    if not defer_runtime and runtime is None:
+        runtime = PiRuntimeManager(root / "runtimes" / "pi").ensure(
+            update_task=update_task, is_interrupted=is_interrupted
+        )
+    if runtime is not None and runtime.version != PI_VERSION:
         raise fault(
             "CAPABILITY_UNSUPPORTED",
             "Pi runtime version is not supported by this adapter",
@@ -364,7 +369,7 @@ def prepare_pi_agent(
         backend=AgentBackendConfig(
             backend_id="pi",
             backend_version="1",
-            runtime_ref=str(runtime.executable.resolve()),
+            runtime_ref=str(runtime.executable.resolve()) if runtime else None,
             state_ref=str(root / "pi-sessions"),
             credential_ref="config:llm:" + binding.provider,
             options={
@@ -396,3 +401,37 @@ def prepare_pi_agent(
         },
         credentials_stale=credentials_stale,
     )
+
+
+def prepare_executors(config_manager, *, root, update_task, is_interrupted) -> PiAgentSetup:
+    """Prepare the dispatcher without downloading or launching any program."""
+    root = Path(root).resolve()
+
+    def ensure(cancelled):
+        try:
+            runtime = PiRuntimeManager(root / "runtimes" / "pi").ensure(
+                update_task=update_task, is_interrupted=lambda: is_interrupted() or cancelled()
+            )
+        finally:
+            # The dispatcher is ready even when Pi fails or a cached install returns early.
+            update_task(phase="ready", progress=1.0)
+        if runtime.version != PI_VERSION:
+            raise fault("CAPABILITY_UNSUPPORTED", "Unsupported Pi runtime version")
+        return runtime.executable.resolve()
+
+    try:
+        setup = prepare_pi_agent(config_manager, root=root, defer_runtime=True)
+    except Exception as exc:
+        error = exc.error if isinstance(exc, AgentRequestError) else AgentError(
+            code="BACKEND_UNAVAILABLE", message="Could not read the built-in model configuration"
+        )
+        return PiAgentSetup(
+            backend=AgentBackendConfig(
+                backend_id="pi", backend_version="1", state_ref=str(root / "pi-sessions"),
+                options={"policies": {"agent:external": _policy_files(_default_policies()["agent:external"])}},
+            ),
+            model_ref=None,
+            worker_environment=lambda: {},
+            registry=ExecutorRegistry(config_manager, ensure, error),
+        )
+    return replace(setup, registry=ExecutorRegistry(config_manager, ensure))

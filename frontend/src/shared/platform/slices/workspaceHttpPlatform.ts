@@ -3,6 +3,7 @@ import { isTauriDesktop, openDesktopExternalUrl } from "../../desktop/desktopApi
 import { ExternalLinkUnsupportedError } from "../externalLink";
 import type { HttpTransport } from "../httpTransport";
 import type {
+  AssetFolderOpenRequest,
   DiagnosticBundleResult,
   FileBrowserSnapshot,
   FilesPlatform,
@@ -66,7 +67,7 @@ export function createBackgroundsHttpPlatform(transport: HttpTransport): Backgro
         body: JSON.stringify({ index, name }),
         method: "POST",
       }),
-    export: (name) => exportPackage("backgrounds", name),
+    export: (name, options) => exportPackage("backgrounds", name, options),
     import: (items) => {
       if (isFileList(items)) {
         return uploadFiles<Background[]>("/api/backgrounds/import-upload", items);
@@ -136,7 +137,7 @@ export function createEffectsHttpPlatform(transport: HttpTransport): EffectsPlat
         body: JSON.stringify({ index, name }),
         method: "POST",
       }),
-    export: (name) => exportPackage("effects", name),
+    export: (name, options) => exportPackage("effects", name, options),
     import: (items) => {
       if (isFileList(items)) {
         return uploadFiles<Effect[]>("/api/effects/import-upload", items);
@@ -213,6 +214,12 @@ export function createFilesHttpPlatform(transport: HttpTransport): FilesPlatform
   const { bridgeUrl, requestBlob, requestJson, uploadFiles } = transport;
 
   return {
+    openAssetFolder(request: AssetFolderOpenRequest) {
+      return requestJson<{ path: string }>("/api/files/asset-folder/open", {
+        body: JSON.stringify(request),
+        method: "POST",
+      });
+    },
     openT2iWorkflowFolder() {
       return requestJson<{ path: string }>("/api/files/t2i-workflows/open", { method: "POST" });
     },
@@ -364,8 +371,18 @@ export function createTemplatesHttpPlatform(transport: HttpTransport): Templates
         body: JSON.stringify(library),
         method: "POST",
       }),
+    saveLaunch: (session) =>
+      requestJson<TemplateLaunchSession>("/api/templates/session", {
+        body: JSON.stringify({ ...session, keepSetupDraft: true }),
+        method: "POST",
+      }),
     saveSession: (session) =>
       requestJson<TemplateLaunchSession>("/api/templates/session", {
+        body: JSON.stringify(session),
+        method: "POST",
+      }),
+    saveSetupDraft: (session) =>
+      requestJson<TemplateLaunchSession>("/api/templates/session/draft", {
         body: JSON.stringify(session),
         method: "POST",
       }),

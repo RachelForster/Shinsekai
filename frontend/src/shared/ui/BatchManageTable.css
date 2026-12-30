@@ -1,0 +1,106 @@
+/* One list inside the window: no second box and no coloured header. */
+
+.batch-manage-table-wrap {
+  min-height: 120px;
+  flex: 1 1 auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.batch-manage-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.batch-manage-table__col-check {
+  width: 48px;
+}
+
+.batch-manage-table th,
+.batch-manage-table td {
+  box-sizing: border-box;
+  min-width: 0;
+  height: 48px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--m3-card-border, var(--color-border));
+  overflow: hidden;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.batch-manage-table th {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  height: 40px;
+  background: var(--batch-manage-surface, var(--m3-card-bg, var(--color-surface)));
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.batch-manage-table .batch-manage-table__head-check,
+.batch-manage-table .batch-manage-table__cell--check {
+  padding: 4px 6px;
+  text-align: center;
+}
+
+.batch-manage-table__row {
+  cursor: pointer;
+}
+
+.batch-manage-table__row:last-child td {
+  border-bottom: 0;
+}
+
+.batch-manage-table__row:hover td {
+  background: var(--color-surface-hover);
+}
+
+.batch-manage-table__row[aria-selected="true"] td {
+  background: color-mix(in oklab, var(--m3-primary, var(--color-accent-primary)) 8%, transparent);
+}
+
+.batch-manage-table__cell-value {
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.batch-manage-table__cell--primary .batch-manage-table__cell-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.batch-manage-table .batch-manage-table__align-center {
+  text-align: center;
+}
+
+.batch-manage-table .batch-manage-table__align-right {
+  text-align: right;
+}
+
+.batch-manage-table__align-center .batch-manage-table__cell-value {
+  display: flex;
+  justify-content: center;
+}
+
+.batch-manage-table__align-right .batch-manage-table__cell-value {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.batch-manage-checkbox {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  margin: 0 auto;
+  place-items: center;
+  cursor: pointer;
+}

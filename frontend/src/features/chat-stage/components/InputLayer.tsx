@@ -70,7 +70,7 @@ export function InputLayer({
   locked?: boolean;
   hidden: boolean;
   inputLayout?: "default" | "pill";
-  /** Phone layout: input and send on one row, and under it a row the stage toolbar fills with icons. */
+  /** Phone layout: input and send on one row, and under it a row the stage toolbar fills. */
   phoneRow?: boolean;
   onChange: (value: string) => void;
   onCommand: (command: ChatCommand) => void | Promise<void>;

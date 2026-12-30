@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 import logging
+import math
 import threading
 import time
 from typing import Any
@@ -14,6 +15,8 @@ from ai.perception.text_reflex import generate_text_micro_reflex
 from core.perception.models import PerceptionConfig
 
 logger = logging.getLogger(__name__)
+# Bubbles are half a minute apart, so what she said is counted in lines, not in seconds.
+_REMEMBERED_BARKS = 6
 
 
 @dataclass
@@ -100,7 +103,9 @@ def maybe_schedule_text_micro_reflex(
             get_cached_style = getattr(coord.decision_client, "get_cached_voice_style", None)
             if callable(get_cached_style):
                 voice_style = get_cached_style(char_name, char_brief) or ""
-        recent_barks = coord._reflex_policy.recent_spoken_barks(char_name, now=now_mono)
+        recent_barks = coord._reflex_policy.recent_spoken_barks(
+            char_name, now=now_mono, max_age_sec=math.inf, limit=_REMEMBERED_BARKS
+        )
         locale = resolve_dynamic_locale(coord._locale)
 
     def _execute() -> None:
@@ -135,7 +140,6 @@ def maybe_schedule_text_micro_reflex(
                 config=cfg,
                 sprite_choices=sprite_choices,
                 now_mono=fire_mono,
-                allow_ambient=False,
             )
             if emitted is not None:
                 with coord._lock:

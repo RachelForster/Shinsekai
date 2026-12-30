@@ -154,7 +154,7 @@ def is_option_history_name(name: str) -> bool:
     t = normalize_character_name(name)
     if t in CHOICE_ALIASES:
         return True
-    if (name or "").strip() in ("Options", "选项"):
+    if (name or "").strip() in ("Options", "选项", "選択肢"):
         return True
     return False
 
@@ -167,6 +167,8 @@ def is_option_history_plain(plain: str) -> bool:
         (
             "选项：",
             "选项:",
+            "選択肢：",
+            "選択肢:",
             "CHOICE：",
             "CHOICE:",
             "Options：",

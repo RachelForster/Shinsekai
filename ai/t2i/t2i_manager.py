@@ -30,6 +30,8 @@ class T2IManager:
         self,
         t2i_adapter: Optional[T2IAdapter],
         image_cache_dir: str = ".\\cache\\images",
+        *,
+        provider: str = "",
     ) -> None:
         self.image_cache_dir = Path(image_cache_dir)
         self.cache_num = 10
@@ -37,14 +39,18 @@ class T2IManager:
 
         self.image_cache_dir.mkdir(exist_ok=True, parents=True)
         self.t2i_adapter: Optional[T2IAdapter] = t2i_adapter
+        # The name the adapter in use was created under, so callers can tell what
+        # this manager really sends pictures to; empty when it was not given.
+        self.provider = str(provider or "").strip()
 
         self.task_queue: queue.Queue[dict[str, Any] | None] = queue.Queue()
         self.worker_thread = threading.Thread(target=self._process_queue, daemon=True)
         self.worker_thread.start()
 
-    def set_t2i_adapter(self, adapter: T2IAdapter) -> None:
-        """Allow switching the T2I adapter at runtime."""
+    def set_t2i_adapter(self, adapter: T2IAdapter, *, provider: str = "") -> None:
+        """Allow switching the T2I adapter at runtime; ``provider`` names the new one."""
         self.t2i_adapter = adapter
+        self.provider = str(provider or "").strip()
 
     def t2i(
         self,

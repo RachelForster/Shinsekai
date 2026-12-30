@@ -29,6 +29,7 @@ from config.character_ops.relations import (
     rename_relation_graph_owner,
     update_character_relation_graph,
 )
+from config.character_ops.self_persona_reset import reset_self_persona
 from config.character_ops.sprites import (
     delete_all_character_sprites,
     delete_single_character_sprite,
@@ -88,6 +89,7 @@ __all__ = [
     "publish_character_voice_references",
     "relocate_prefix_directories",
     "rename_relation_graph_owner",
+    "reset_self_persona",
     "resolve_mutable_character",
     "rewrite_character_prefix_paths",
     "rollback_prefix_directory_renames",

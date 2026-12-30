@@ -155,7 +155,8 @@ def test_xml_opening_schema_tracks_prompt_switches(monkeypatch, language: str) -
         ({"use_llm_translation": True}, "<tr>", ("<cot>", "<scene ", "<bgm ", "<narr>", "<stat>", "<cg>", "<choice>", 'effect="')),
         ({"use_narration": True}, "<narr>", ("<cot>", "<scene ", "<bgm ", "<stat>", "<cg>", "<choice>", 'effect="', "<tr>")),
         ({"use_stat": True}, "<stat>", ("<cot>", "<scene ", "<bgm ", "<narr>", "<cg>", "<choice>", 'effect="', "<tr>")),
-        ({"use_cg": True}, "<cg>", ("<cot>", "<scene ", "<bgm ", "<narr>", "<stat>", "<choice>", 'effect="', "<tr>")),
+        # No CG lines in the reply any more: the role draws with its draw_picture tool.
+        ({"use_cg": True}, "<say ", ("<cot>", "<scene ", "<bgm ", "<narr>", "<stat>", "<cg>", "<choice>", 'effect="')),
         ({"use_choice": True}, "<choice>", ("<cot>", "<scene ", "<bgm ", "<narr>", "<stat>", "<cg>", 'effect="', "<tr>")),
     ]
     base_kwargs = {

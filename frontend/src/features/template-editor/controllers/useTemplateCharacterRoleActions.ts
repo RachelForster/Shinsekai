@@ -5,6 +5,7 @@ import { useI18n } from "../../../shared/i18n";
 import { useToast } from "../../../shared/ui";
 import { compatibleInitialSpritePath } from "../../chat-startup/initialSpriteSelection";
 import type { CharacterConfigCommit } from "../CharacterConfigDialog";
+import { rememberPlayer } from "./playerPreference";
 import type { TemplateSessionState } from "./useTemplateSessionState";
 
 export function useTemplateCharacterRoleActions(state: TemplateSessionState) {
@@ -58,6 +59,7 @@ export function useTemplateCharacterRoleActions(state: TemplateSessionState) {
     state.setSelectedCharacters(next.selectedCharacters);
     state.setCharacterPromptMode(resolvedMode);
     state.setPrimaryCharacters(resolvedPrimary);
+    if (state.setup.characterConstraints.allowPlayerCharacter) rememberPlayer(state.characters, effectivePlayer);
     state.setPlayerCharacter(effectivePlayer);
     state.setReadPlayerSpeech(Boolean(effectivePlayer && next.readPlayerSpeech));
     state.setAllowPlayerDialogue(next.allowPlayerDialogue);

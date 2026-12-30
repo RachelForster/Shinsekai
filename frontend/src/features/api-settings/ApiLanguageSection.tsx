@@ -1,20 +1,8 @@
-import { useEffect, useState } from "react";
 import type { SystemConfig } from "../../entities/config/types";
 import { UI_LANGUAGE_OPTIONS } from "../../shared/constants";
 import { useI18n } from "../../shared/i18n";
-import { Select, Switch } from "../../shared/ui";
+import { AppearancePicker, Select } from "../../shared/ui";
 import { normalizeUiLanguage, type UiLanguage } from "./apiSettingsUtils";
-
-function readColorScheme(): "light" | "dark" {
-  const stored = localStorage.getItem("shinsekai-color-scheme");
-  if (stored === "light" || stored === "dark") return stored;
-  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-}
-
-function applyColorScheme(scheme: "light" | "dark") {
-  document.documentElement.setAttribute("data-color-scheme", scheme);
-  localStorage.setItem("shinsekai-color-scheme", scheme);
-}
 
 interface ApiLanguageSectionProps {
   disabled: boolean;
@@ -25,11 +13,6 @@ interface ApiLanguageSectionProps {
 
 export function ApiLanguageSection({ disabled, id, onChange, systemDraft }: ApiLanguageSectionProps) {
   const { t } = useI18n();
-  const [darkMode, setDarkMode] = useState(() => readColorScheme() === "dark");
-
-  useEffect(() => {
-    applyColorScheme(darkMode ? "dark" : "light");
-  }, [darkMode]);
 
   return (
     <details className="section schema-section page-section-anchor" id={id} open>
@@ -51,12 +34,12 @@ export function ApiLanguageSection({ disabled, id, onChange, systemDraft }: ApiL
             </Select>
           </span>
         </label>
-        <label className="field-row">
-          <span className="field-row__label">{t("api.language.darkMode")}</span>
-          <span className="field-row__control">
-            <Switch checked={darkMode} onChange={(e) => setDarkMode(e.target.checked)} />
-          </span>
-        </label>
+        <div className="field-row">
+          <span className="field-row__label">{t("appearance.title")}</span>
+          <div className="field-row__control">
+            <AppearancePicker />
+          </div>
+        </div>
       </div>
     </details>
   );

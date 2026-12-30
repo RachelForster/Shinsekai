@@ -169,8 +169,9 @@ describe("chat stage immersive styles", () => {
     expect(attachedToolbarBlock).toContain("width: fit-content;");
     expect(detachedToolbarBlock).toContain("width: fit-content;");
     expect(controlsCss).toContain('.dialog-stage-controls[data-density="tight"]');
-    // Icon-only buttons: the compact density, and the priority controls left when the rest folds away.
-    expect(controlsCss).toContain('.dialog-stage-controls:is([data-density="compact"], [data-folded="rest"])');
+    // Icon-only buttons apply in compact density; folded rows keep labels until compact is needed.
+    expect(controlsCss).toContain('.dialog-stage-controls[data-density="compact"]');
+    expect(controlsCss).toContain('.dialog-stage-controls[data-measuring="true"]');
   });
 
   it("lets framed stage sprites expand beyond their unscaled box while keeping viewport and mini-avatar clipping", () => {

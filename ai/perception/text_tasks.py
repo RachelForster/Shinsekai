@@ -26,8 +26,13 @@ _DEFAULT_VOICE_STYLE_CACHE = (
 TextCompletionFn = Callable[[list[dict[str, Any]], PerceptionConfig, int, float | None], str]
 
 
+# Part of the cache key: raise it when the extraction prompt changes, so old results are redone.
+_EXTRACTION_VERSION = "2"
+
+
 def _voice_style_cache_key(character_name: str, character_brief: str) -> str:
-    digest = hashlib.sha1(character_brief.strip().encode("utf-8")).hexdigest()[:16]
+    source = f"{_EXTRACTION_VERSION}\n{character_brief.strip()}"
+    digest = hashlib.sha1(source.encode("utf-8")).hexdigest()[:16]
     return f"{character_name.strip()}:{digest}"
 
 

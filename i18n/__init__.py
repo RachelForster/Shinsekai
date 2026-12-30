@@ -1,11 +1,11 @@
 """
-运行时界面文案（英语 / 简体中文 / 日语）。
+后端进程直出三语文案（英语 / 简体中文 / 日语）。
 
 用法:
-    from i18n import tr, init_i18n
+    from i18n import tr, tr_in_bundle, init_i18n
     init_i18n("zh_CN")  # 应用启动时从 system_config.ui_language 读取
-    label.setText(tr("main.window_title"))
-    tr("greeting.hello", name="User")  # 文案中可用 {name}
+    tr("main.notify_chat")
+    tr_in_bundle("main.notify_tool_calling", "en", name="search")  # 文案中可用 {name}
 """
 
 from __future__ import annotations

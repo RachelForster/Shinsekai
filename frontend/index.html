@@ -3,6 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- The saved colours from the very first frame on: the build's styles paint before the app's own script runs.
+         src/shared/theme/colorScheme.ts says what these values and hours are; its test holds the two together. -->
+    <script>
+      try {
+        let scheme = localStorage.getItem("shinsekai-color-scheme");
+        if (scheme === "clock") {
+          const hour = new Date().getHours();
+          scheme = hour < 6 || hour >= 21 ? "dark" : hour >= 17 ? "dusk" : "light";
+        }
+        if (scheme === "light" || scheme === "dusk" || scheme === "dark") {
+          document.documentElement.setAttribute("data-color-scheme", scheme === "light" ? "light" : "dark");
+          if (scheme === "dusk") document.documentElement.setAttribute("data-color-palette", "dusk");
+        }
+      } catch {
+        // Without storage there is no saved choice.
+      }
+    </script>
     <title>Shinsekai</title>
     <link rel="icon" type="image/png" href="./favicon.png" />
   </head>

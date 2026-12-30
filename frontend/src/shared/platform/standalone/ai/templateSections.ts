@@ -1,6 +1,6 @@
 import type { Character } from "../../slices/characterTypes";
 import { createStandaloneTemplateTranslator } from "./standaloneTemplateLocales";
-import { isSelfPersonaCharacter, isSelfPersonaName } from "./templateResolution";
+import { isSelfPersonaCharacter } from "./templateResolution";
 
 export type StandaloneTranslator = ReturnType<typeof createStandaloneTemplateTranslator>;
 
@@ -15,40 +15,19 @@ export function withStandaloneSelfPersonaNote(t: StandaloneTranslator, body: str
   return body ? `${note}\n${body}` : note;
 }
 
-export function formatStandaloneSelfPersonaPrompt(setting: string, t: StandaloneTranslator, name = ""): string {
-  const cleaned = setting.trim();
-  if (!cleaned) return "";
-  const cleanedName = name.trim();
-  if (cleanedName && !isSelfPersonaName(cleanedName)) {
-    return t("self_persona_block_named", { name: cleanedName, setting: cleaned });
-  }
-  return t("self_persona_block", { setting: cleaned });
-}
-
 export function buildStandalonePlayerSection(options: {
   allowPlayerDialogue: boolean;
   playerCharacter: string;
   playerObj: Character | undefined;
   readPlayerSpeech: boolean;
-  selfPersonaName: string;
-  selfPersonaSetting: string;
   t: StandaloneTranslator;
   targetVoiceDisplay: string;
   usesVibe: boolean;
 }): string {
-  const {
-    allowPlayerDialogue,
-    playerCharacter,
-    playerObj,
-    readPlayerSpeech,
-    selfPersonaName,
-    selfPersonaSetting,
-    t,
-    targetVoiceDisplay,
-    usesVibe,
-  } = options;
+  const { allowPlayerDialogue, playerCharacter, playerObj, readPlayerSpeech, t, targetVoiceDisplay, usesVibe } =
+    options;
   if (!playerCharacter || !playerObj) {
-    return formatStandaloneSelfPersonaPrompt(selfPersonaSetting, t, selfPersonaName);
+    return "";
   }
   const setting = withStandaloneSelfPersonaNote(t, String(playerObj.character_setting ?? "").trim(), playerObj);
   const portraitField = usesVibe ? "vibe" : "sprite";

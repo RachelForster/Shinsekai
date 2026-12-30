@@ -21,6 +21,7 @@ from application.chat.presentation.effect_resolution import (
     should_skip_for_timing,
 )
 from application.chat.presentation.sprite_controller import StageSpriteController
+from application.chat.presentation.voice_controller import StageVoiceController
 from core.effects import AmbientEffectAsset, ImageEffectAsset
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -288,6 +289,42 @@ def test_stage_dialog_controller_portrait_deferral_and_history_sync() -> None:
     assert [e["type"] for e in events] == ["dialog.end", "dialog.end", "history.replace"]
 
 
+def test_stage_voice_controller_resolves_volume_and_normalizes_clip_urls() -> None:
+    events: list[dict] = []
+    characters = {"Mio": SimpleNamespace(speech_volume=1.6), "Ren": SimpleNamespace(speech_volume=0.4)}
+
+    def lookup(name: str):
+        if name == "Broken":
+            raise RuntimeError("catalog unavailable")
+        return characters.get(name)
+
+    voice = StageVoiceController(emit=events.append, media_url=lambda path: f"media://{path}", character_lookup=lookup)
+
+    voice.play("Mio", "a.wav", playback_id="p1")
+    voice.play("Ren", "b.wav")
+    voice.play("Broken", "c.wav")
+    voice.play("Ren", "d.wav", volume=-0.5)
+    assert [(e["url"], e["volume"]) for e in events] == [
+        ("media://a.wav", 1.0),
+        ("media://b.wav", 0.4),
+        ("media://c.wav", 1.0),
+        ("media://d.wav", 0.0),
+    ]
+    assert events[0]["playbackId"] == "p1"
+    assert "playbackId" not in events[1]
+
+    events.clear()
+    voice.prefetch(str(Path("cache") / "audio" / "3.wav"))
+    voice.prefetch("")
+    voice.skip()
+    voice.skip(playback_id="p1")
+    assert events == [
+        {"type": "tts.prefetch", "url": "media://cache/audio/3.wav"},
+        {"type": "tts.skip"},
+        {"type": "tts.skip", "playbackId": "p1"},
+    ]
+
+
 def test_split_presentation_modules_stay_compact() -> None:
     updates_lines = len((PRESENTATION_DIR / "updates.py").read_text(encoding="utf-8").splitlines())
     assert updates_lines <= 350
@@ -301,6 +338,7 @@ def test_split_presentation_modules_stay_compact() -> None:
         "formatting.py",
         "headless.py",
         "sprite_controller.py",
+        "voice_controller.py",
     ):
         line_count = len((PRESENTATION_DIR / filename).read_text(encoding="utf-8").splitlines())
         assert line_count <= 250, f"{filename} unexpectedly grew to {line_count} lines"

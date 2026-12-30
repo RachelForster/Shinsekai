@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import type { StoryDocument, StoryEditInput } from "../src/shared/platform/storyEditorTypes";
 
+test.setTimeout(90_000);
+
 for (const width of [1280, 760, 390]) {
   test(`story graph editing and proposal review at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 960 });
@@ -46,7 +48,8 @@ for (const width of [1280, 760, 390]) {
       summary: "加入对质场景，并将调查与结局通过新节点连接。",
       validation: { valid: true, issues: [] },
     };
-    await page.route("**/api/**", async (route) => {
+    await page.route("https://api.github.com/**", (route) => route.fulfill({ json: { stargazers_count: 12 } }));
+    await page.route("http://127.0.0.1:58787/api/**", async (route) => {
       const path = new URL(route.request().url()).pathname;
       let body: unknown = [];
       if (["/api/config", "/api/chat/theme", "/api/chat/snapshot"].includes(path)) {
@@ -71,6 +74,7 @@ for (const width of [1280, 760, 390]) {
         body = [original, ...(saved ? [saved] : [])].map((doc) => ({
           ...doc,
           id: "mystery",
+          canEditGraph: true,
           characters: ["小玲"],
           backgrounds: ["旧校舍"],
           historyPath: "",
@@ -92,7 +96,7 @@ for (const width of [1280, 760, 390]) {
       }
       await route.fulfill({ json: body });
     });
-    await page.goto("/?shinsekai_bridge=http%3A%2F%2F127.0.0.1%3A8787#/settings/templates?mode=story&view=library", {
+    await page.goto("/?shinsekai_bridge=http%3A%2F%2F127.0.0.1%3A58787#/settings/templates?mode=story&view=library", {
       waitUntil: "domcontentloaded",
     });
     // Reproduce the desktop titlebar ownership boundary without a native host.
@@ -106,7 +110,14 @@ for (const width of [1280, 760, 390]) {
       titlebar.textContent = "Shinsekai";
       document.body.append(titlebar);
     });
-    await page.getByRole("button", { name: "编辑节点图" }).click();
+    if (width <= 760) {
+      // The phone keeps its scripts behind the second step of a new chat.
+      await expect(page.getByRole("radio", { name: /^剧本聊天/ })).toBeChecked({ timeout: 60_000 });
+      await page.getByRole("button", { name: "下一步", exact: true }).click();
+      await page.getByRole("button", { name: "创作或管理剧本" }).click();
+      await page.getByRole("tab", { name: "已有剧本" }).click();
+    }
+    await page.getByRole("button", { name: "编辑节点图" }).click({ timeout: 60_000 });
     await expect(page.getByRole("heading", { name: "剧本编辑器" })).toBeVisible();
     const studio = page.getByRole("region", { name: "剧本编辑器", exact: true });
     expect((await page.getByRole("heading", { name: "剧本编辑器" }).boundingBox())!.y).toBeGreaterThanOrEqual(38);

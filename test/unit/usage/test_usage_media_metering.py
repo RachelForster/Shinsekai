@@ -53,6 +53,15 @@ def test_vision_usage_is_filed_under_the_llm_provider(events):
     assert (event.input_tokens, event.output_tokens) == (300, 40)
 
 
+def test_gemini_vision_bills_thinking_as_part_of_output(events):
+    adapter = SimpleNamespace(
+        provider="gemini", model="gemini-4-hydrogen", base_url="https://generativelanguage.googleapis.com/v1beta/openai",
+    )
+    report_vision_usage(adapter, {"usage": {"prompt_tokens": 300, "completion_tokens": 40, "total_tokens": 380}})
+    (event,) = events
+    assert (event.kind, event.input_tokens, event.output_tokens, event.reasoning_tokens) == ("vision", 300, 80, 40)
+
+
 def test_local_vision_models_are_not_counted(events):
     ollama = SimpleNamespace(provider="ollama", model="llava", base_url="http://127.0.0.1:11434/v1")
     report_vision_usage(ollama, SimpleNamespace(usage={"prompt_tokens": 300, "completion_tokens": 40}))

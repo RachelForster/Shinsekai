@@ -26,6 +26,12 @@ const PANEL_FIELDS = [
   ["borderRadius", "--chat-panel-border-radius"],
   ["boxShadow", "--chat-panel-box-shadow"],
   ["color", "--chat-panel-color"],
+  ["accentColor", "--chat-panel-accent"],
+  ["headerBackground", "--chat-panel-header-background"],
+  ["headerColor", "--chat-panel-header-color"],
+  ["titleFontFamily", "--chat-panel-title-font-family"],
+  ["controlBackground", "--chat-panel-control-background"],
+  ["controlRadius", "--chat-panel-control-radius"],
 ] as const;
 
 export const CHAT_THEME_TIER_KEYS: readonly ChatThemeTierKey[] = ["roomy", "standard", "compact", "tiny", "phone"];
@@ -134,6 +140,10 @@ export function resolveDecorTokens(style: ChatStageStyle, tokens: ChatThemeToken
       if (isSafeCssValue(value)) {
         style[variable] = value.trim();
       }
+    }
+    // The colour styles/panel-skin.css falls back to, for the phone's cards, which stand on the panel's background.
+    if (style["--chat-panel-background"] && !style["--chat-panel-color"]) {
+      style["--chat-panel-default-color"] = "#f7f1f0";
     }
   }
 }

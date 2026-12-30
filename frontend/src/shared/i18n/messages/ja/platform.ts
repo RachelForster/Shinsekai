@@ -4,6 +4,10 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "error.llm_flex_capacity_exhausted":
     "Flex 処理枠が混雑しています。Flex で {attempts} 回試行しましたが失敗したため、通常料金では送信していません。時間をおいて再試行するか、AI サービス → LLM で「容量不足時は通常料金を許可」をオンにしてください。",
   "error.agent_report_replay_unavailable": "このタスクには、キャラクターがもう一度話せる結果がありません。",
+  "error.asset_folder_entity_not_found": "対象の項目が見つかりません：{name}。",
+  "error.asset_folder_invalid_request": "無効な素材フォルダのリクエストです。",
+  "error.asset_folder_open_failed": "素材フォルダを開けませんでした：{error}",
+  "error.asset_folder_prefix_missing": "「{name}」には有効な保存先プレフィックスが設定されていません。",
   "error.character_card_charx_invalid": "CHARX キャラクターカードアーカイブが無効です：{filename}。",
   "error.character_card_charx_missing_card": "CHARX アーカイブ内に card.json がありません：{filename}。",
   "error.character_card_invalid_payload": "キャラクターカードのメタデータ形式が無効です：{filename}。",
@@ -15,6 +19,7 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "error.chat_already_running": "チャットプロセスは既に実行中です。",
   "error.chat_closing": "チャットセッションを終了中です。しばらくしてから再試行してください。",
   "error.chat_history_missing": "チャット履歴（*.json）が見つかりません。先に会話を行ってください。",
+  "error.character_talk_failed": "返事が届きませんでした：{reason}",
   "error.chat_message_empty": "メッセージ内容を空にすることはできません。",
   "error.chat_no_history_file": "関連付けられたチャット履歴ファイルがありません。",
   "error.chat_not_ready":
@@ -100,6 +105,9 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "plat.http.taskCancelled": "タスクがキャンセルされました。",
   "plat.http.taskEmptyResult": "タスクは完了しましたが結果が返されませんでした。",
   "plat.http.taskFailed": "タスクが失敗しました。",
+  "plat.preview.talk.reply": "プレビューなので、言葉をくり返すだけです：{text}",
+  "plat.preview.talk.handedOver": "見てみます。結果はここに出ます。",
+  "plat.preview.talk.result": "確認が終わりました。プレビューなので、実際には調べていません。",
   "plat.preview.agent.reply":
     "これはアシスタントチャットのブラウザプレビューです。Shinsekai アプリに接続すると設定済みモデルで会話できます。",
   "plat.preview.bg.defaultTag": "室内、柔らかな光、静かな雰囲気",
@@ -334,6 +342,7 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "plat.standalone.tts.speedRate": "話速倍率",
   "plat.standalone.tts.textLang": "合成テキストの言語",
   "plat.standalone.turnFailed": "会話リクエスト失敗：{error}",
+  "plat.standalone.folderMoveFailed": "空き容量が足りず、素材を移動できませんでした。ディレクトリ名は元のままです。",
   "plat.standalone.vfsMissingUpload": "アップロードされたアセットが見つかりません: {path}",
   "plat.standalone.voiceSmartPickUnsupported":
     "スタンドアロンモードではローカルフォルダからの音声スマート選定に対応していません。音声ファイルを手動アップロードするかデスクトップ/バックエンド版をご利用ください。",

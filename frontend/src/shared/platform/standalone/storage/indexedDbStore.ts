@@ -259,9 +259,10 @@ export type IdbBatchOp =
   | { type: "put"; storeName: StandaloneStoreName; record: object }
   | { type: "delete"; storeName: StandaloneStoreName; key: string };
 
-export async function idbBatchWrite(ops: IdbBatchOp[]): Promise<void> {
+/** Runs all operations in one transaction; returns false when the browser refused them, for example for space. */
+export async function idbBatchWrite(ops: IdbBatchOp[]): Promise<boolean> {
   if (!ops.length) {
-    return;
+    return true;
   }
   const storeNames: StandaloneStoreName[] = [];
   for (const op of ops) {
@@ -281,9 +282,9 @@ export async function idbBatchWrite(ops: IdbBatchOp[]): Promise<void> {
 
   const db = await openStandaloneDb();
   if (!db) {
-    return;
+    return true;
   }
-  await new Promise<void>((resolve) => {
+  return new Promise<boolean>((resolve) => {
     try {
       const tx = db.transaction(storeNames, "readwrite");
       const stores = new Map<StandaloneStoreName, IDBObjectStore>(
@@ -298,11 +299,11 @@ export async function idbBatchWrite(ops: IdbBatchOp[]): Promise<void> {
           store.delete(op.key);
         }
       }
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-      tx.onabort = () => resolve();
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
     } catch {
-      resolve();
+      resolve(false);
     }
   });
 }

@@ -26,6 +26,7 @@ from core.chat_history.models import is_real_user_turn_message
 from core.chat_history.storage import chat_history_active_path, chat_history_db_path, legacy_active_history_branch
 from core.chat_history.text import strip_local_time_prefix
 from core.messaging.dialog_tokens import is_option_history_name
+from application.chat.presentation.character_lookup import find_line_speaker
 from application.chat.presentation.replay import PRESENTATION_KEYS
 
 
@@ -142,7 +143,7 @@ class ChatReplayService:
                 recorded_instruct = ""
             voice_instruct = str(instruct_by_id.get(dialog_id) or instruct_by_text.get((speaker, body)) or recorded_instruct or "").strip()
             speech_key = _replay_speech_key(speech, voice_instruct)
-            character = copy.deepcopy(config.get_character_by_name(speaker)) if raw.get("role") == "assistant" else None
+            character = copy.deepcopy(find_line_speaker(config, speaker)) if raw.get("role") == "assistant" else None
             has_ref_audio = bool(
                 str(getattr(character, "refer_audio_path", "") or "").strip()
                 or any(

@@ -16,6 +16,8 @@ export function createUsageHttpPlatform(transport: HttpTransport): UsagePlatform
       const params = new URLSearchParams();
       if (options?.since) params.set("since", String(options.since));
       if (options?.until) params.set("until", String(options.until));
+      if (options?.scope) params.set("scope", options.scope);
+      if (options?.cast) params.set("cast", options.cast);
       const query = params.toString();
       return requestJson<UsageSummary>(query ? `/api/usage/summary?${query}` : "/api/usage/summary");
     },

@@ -2,8 +2,8 @@
 
 While the director picks the expressions (``DirectorMode.directed_lines``), the request's copy of her
 past lines is shown the way she should write now, in the format each reply was written in: a
-bracket in front of a line becomes a short ``act`` note, and a character line loses its sprite number
-and motion. The player's lines keep theirs. Models copy the form of their own earlier lines much more
+bracket in front of a line becomes a short ``act`` note, and a character line loses its sprite (a number
+or a made-up name) and motion. The player's lines keep theirs. Models copy the form of their own earlier lines much more
 closely than they follow a rule, so without this the brackets and the old numbers keep coming back.
 The stored history is never changed (hooks get a copy). When the system prompt does not ask for this
 itself (edited by hand, or saved before), every request also carries one ``[Shinsekai:stage_notes]``
@@ -52,7 +52,8 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 _NOT_CHARACTERS = SYSTEM_HISTORY_NAMES | CHOICE_ALIASES
-_SPRITE_NUMBER_RE = re.compile(r"\s*-?\d+\s*")
+_LEAVE = "LEAVE"
+"""The sprite value of a character who leaves the stage; it stays in her past lines."""
 _XML_SAY_RE = re.compile(
     r"""<say(?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*\s*>.*?</say\s*>""",
     re.IGNORECASE | re.DOTALL,
@@ -98,8 +99,8 @@ def _restaged_line(item: LLMDialogMessage, player_name: str) -> LLMDialogMessage
     update: dict[str, Any] = {"motion": "", "stage_note": short_note(item.stage_note) or short_note(note)}
     if note:
         update["text"] = words
-    if item.asset_id is not None and _SPRITE_NUMBER_RE.fullmatch(str(item.asset_id)):
-        update["asset_id"] = None  # leaving (``LEAVE``) stays
+    if item.asset_id is not None and str(item.asset_id).strip().upper() != _LEAVE:
+        update["asset_id"] = None
     return item.model_copy(update=update)
 
 

@@ -306,8 +306,8 @@ describe("standalone template generation & dialog protocol", () => {
       backgrounds: [],
       systemConfig: { ui_language: "zh_CN" },
     });
-    expect(selfInjected.system).toContain("【用户自设设定】");
-    expect(selfInjected.system).toContain("喜欢夜间喝热可可");
+    expect(selfInjected.system).not.toContain("【用户自设设定】");
+    expect(selfInjected.system).not.toContain("喜欢夜间喝热可可");
 
     const selfExplicitInCast = generateStandaloneDialogSystemTemplate({
       input: {
@@ -670,7 +670,8 @@ describe("standalone template generation & dialog protocol", () => {
           { icon: "zap", label: "MP", value: 40 },
         ],
       });
-      expect(prompt).toContain(c.personaHeader);
+      expect(prompt).not.toContain(c.personaHeader);
+      expect(prompt).not.toContain("Traveler carrying a pocket watch.");
       expect(prompt).toContain(c.playerMarker);
       expect(prompt).toContain(c.outfitMarker);
       expect(prompt).toContain(c.statsMarker);
@@ -710,6 +711,22 @@ describe("standalone template generation & dialog protocol", () => {
       "",
       "必须以规定的 JSON 格式回复。",
     ].join("\n");
+
+    const withoutPlayer = buildStandaloneDialogSystemPrompt({
+      characters: [heroine, selfPersona],
+      systemConfig: { ui_language: "zh_CN", voice_language: "ja" },
+      payload: {
+        templateId: "legacy",
+        characters: ["星奈"],
+        backgroundName: "",
+        historyPath: "./data/history/legacy.json",
+        playerCharacter: "",
+        scenario: "",
+        system: legacySystem,
+      },
+    });
+    expect(withoutPlayer).not.toContain("Traveler carrying a pocket watch.");
+    expect(withoutPlayer).toContain("必须以规定的 JSON 格式回复。");
 
     for (const playerCharacter of ["", "星奈"]) {
       const prompt = buildStandaloneDialogSystemPrompt({

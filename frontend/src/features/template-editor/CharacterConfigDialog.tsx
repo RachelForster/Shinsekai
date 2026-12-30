@@ -190,9 +190,12 @@ export function CharacterConfigDialog({
   };
 
   const handleSelectPlayer = (nextPlayer: string) => {
-    if (nextPlayer && !draftSelected.includes(nextPlayer)) {
-      setDraftSelected((current) => [...current, nextPlayer]);
-    }
+    // Releasing the persona must not silently turn it into an AI-controlled speaker.
+    const wasSelf = draftPlayer && isSelfPersonaCharacter(characters.find((c) => c.name === draftPlayer));
+    const next =
+      wasSelf && nextPlayer !== draftPlayer ? draftSelected.filter((name) => name !== draftPlayer) : draftSelected;
+    if (nextPlayer && !next.includes(nextPlayer)) applySelectionChange([...next, nextPlayer]);
+    else if (next !== draftSelected) applySelectionChange(next);
     setDraftPlayer(nextPlayer);
   };
 

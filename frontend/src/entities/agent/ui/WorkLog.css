@@ -1,0 +1,101 @@
+/* Colors are inherited, so the log fits the app as well as any chat theme. */
+.agent-work-log {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  gap: 12px;
+  list-style: none;
+}
+
+.agent-work-log > li {
+  min-width: 0;
+}
+
+.agent-work-log svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+}
+
+.agent-work-log__thinking {
+  padding-left: 11px;
+  border-left: 2px solid color-mix(in oklch, currentColor 22%, transparent);
+  font-size: 12px;
+  line-height: 1.6;
+  opacity: 0.8;
+}
+
+.agent-work-log__thinking > small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 3px;
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+/* A thinking note's own headings and paragraphs stay as quiet as the note. */
+.agent-work-log :is(.agent-work-log__thinking, .agent-work-log__message) :is(h1, h2, h3, h4, h5, h6) {
+  margin: 0 0 4px;
+  font-size: 1em;
+}
+
+.agent-work-log__thinking p {
+  margin: 0 0 6px;
+}
+
+.agent-work-log pre {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.agent-work-log :is(.agent-work-log__step, .agent-work-log__live) {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.agent-work-log :is(.agent-work-log__step, .agent-work-log__live) svg {
+  margin-top: 3px;
+}
+
+.agent-work-log__step > div {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+
+.agent-work-log__step strong {
+  font-weight: 600;
+}
+
+.agent-work-log__step span {
+  min-width: 0;
+  opacity: 0.72;
+  overflow-wrap: anywhere;
+}
+
+.agent-work-log :is([data-state="running"], .agent-work-log__live) svg {
+  animation: agent-work-log-spin 1.2s linear infinite;
+}
+
+.agent-work-log__live small {
+  margin-left: auto;
+  opacity: 0.72;
+}
+
+@keyframes agent-work-log-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-work-log :is([data-state="running"], .agent-work-log__live) svg {
+    animation: none;
+  }
+}

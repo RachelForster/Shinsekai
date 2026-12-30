@@ -1,3 +1,5 @@
+import type { Subscription } from "../../modules/subscription-usage";
+
 export type AgentTaskStatus =
   | "queued"
   | "running"
@@ -15,6 +17,12 @@ export interface AgentError {
 }
 export interface AgentSession {
   sessionId: string;
+  executorId?: string;
+  executorRef?: string;
+  projectDir?: string;
+  projectIdentity?: string;
+  executorModel?: string;
+  reasoningEffort?: string;
   backendId: string;
   backendVersion: string;
   profileId: string;
@@ -67,6 +75,8 @@ export interface AgentTask {
   error: AgentError | null;
   /** Set on a task that continues an escalated attempt. */
   parentTaskId?: string | null;
+  /** An explicit follow-up has a new consent scope and keeps the native session. */
+  continueFrom?: string;
   rootTaskId?: string | null;
   /** Set on an attempt that handed its work to a successor task. */
   escalatedTo?: string | null;
@@ -114,6 +124,29 @@ export interface AgentEventPage {
   events: AgentEvent[];
   nextSeq: number;
 }
+/**
+ * How much the assistant may do without asking: ``manual`` only reads, ``auto`` lets the fast model
+ * judge what is not clearly safe, ``full`` never asks.
+ */
+export type AgentApprovalLevel = "manual" | "auto" | "full";
+export interface AgentExecutorState {
+  id: string;
+  name: string;
+  adapter: boolean;
+  enabled: boolean;
+  installation: "deferred" | "preparing" | "verified" | "unavailable" | "installed" | "missing" | "unknown";
+  executable?: string | null;
+  checkedAt?: string | null;
+  authSource: "model_config" | "program";
+  authentication: "unknown" | "required";
+  lastObserved?: "succeeded" | "auth_required" | null;
+  lastObservedAt?: string | null;
+  appTools: boolean;
+  nativePermissionScope: string | null;
+  capabilities: AgentBackendDescriptor["capabilities"] | null;
+  configured?: boolean;
+  error?: AgentError | null;
+}
 export interface AgentRuntimeSnapshot {
   preview?: boolean;
   status: "idle" | "preparing" | "ready" | "error" | "stopped";
@@ -123,20 +156,64 @@ export interface AgentRuntimeSnapshot {
   modelRef: string | null;
   configurationChanged: boolean;
   queuePaused: boolean;
+  queueNeedsBuiltin?: boolean;
+  executors?: AgentExecutorState[];
+  /** Missing on an older host. */
+  approvalLevel?: AgentApprovalLevel;
   error: AgentError | null;
 }
 export interface AgentBackendDescriptor {
   backendId: string;
+  executorId?: string | null;
   version: string;
   availability: string;
   unavailableReason: string;
-  capabilities: Record<string, boolean>;
+  capabilities: Record<string, boolean | string | string[] | null>;
 }
+export interface ExecutorProfile {
+  model: string;
+  effort: string;
+}
+export interface ExecutorPreferences {
+  primary: string;
+  defaults: Record<string, ExecutorProfile>;
+}
+export interface ExecutorSettings {
+  settings: ExecutorPreferences;
+  revision: string;
+  busy: string[];
+  catalogs: Record<
+    string,
+    {
+      version: string;
+      login: string;
+      plan: string;
+      checked: number;
+      models: Array<{ id: string; name: string; efforts: Record<string, string>; variants: Record<string, string> }>;
+    }
+  >;
+}
+/** Plans and quotas of the command-line assistants on the computer that runs the bridge. */
+export interface AgentSubscriptions {
+  subscriptions: Subscription[];
+}
+
 export interface AgentPlatform {
+  executorSettings?: (
+    request?: { refresh: true } | { settings: ExecutorPreferences; revision: string },
+  ) => Promise<ExecutorSettings | { error: string }>;
   describeImage?: (imageBase64: string, prompt: string) => Promise<{ description: string }>;
   runtime: (signal?: AbortSignal) => Promise<AgentRuntimeSnapshot>;
   start: () => Promise<AgentRuntimeSnapshot>;
   resumeQueue: () => Promise<AgentRuntimeSnapshot>;
+  /** The host takes ``full`` only with ``confirmed``: the user accepted its warning. */
+  setApprovalLevel: (level: AgentApprovalLevel, confirmed?: boolean) => Promise<AgentRuntimeSnapshot>;
+  listSubscriptions: (signal?: AbortSignal) => Promise<AgentSubscriptions>;
+  /** Asks one program again, or all of them; the answer does not wait for it. */
+  refreshSubscriptions: (kind?: string) => Promise<AgentSubscriptions>;
+  /** Opens the program's own sign-in on the screen of the computer that runs the bridge. */
+  signInSubscription: (kind: string) => Promise<AgentSubscriptions>;
+  signOutSubscription: (kind: string) => Promise<AgentSubscriptions>;
   listBackends: () => Promise<{ backends: AgentBackendDescriptor[] }>;
   listSessions: (
     cursor?: string,
@@ -158,6 +235,14 @@ export interface AgentPlatform {
   listChatTasks: (signal?: AbortSignal) => Promise<AgentChatTaskList>;
   /** The user asks the running chat's character to tell this finished task's result again. */
   replayChatTask: (taskId: string) => Promise<{ accepted: boolean }>;
+  /** One line to the small window's character; `fresh` starts a new conversation. Empty when it only handed over. */
+  talkToCharacter: (input: { name: string; text: string; typed: string; fresh: boolean }) => Promise<{ reply: string }>;
+  /** The character tells how this finished job of the small window went, once. */
+  tellTalkResult: (taskId: string) => Promise<{ reply: string }>;
+  /** Ends the small window's conversation: an answer on its way is dropped and its jobs stop. */
+  leaveTalk: () => Promise<unknown>;
+  /** `listChatTasks` for the small window's conversation. */
+  listTalkTasks: (signal?: AbortSignal) => Promise<AgentChatTaskList>;
   readEvents: (taskId: string, afterSeq: number, signal?: AbortSignal) => Promise<AgentEventPage>;
   cancelTask: (taskId: string) => Promise<{ task: AgentTask; accepted: boolean }>;
   respondInput: (taskId: string, input: { inputRequestId: string; value: unknown }) => Promise<AgentTask>;

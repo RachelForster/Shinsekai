@@ -21,6 +21,7 @@ import {
   resolveStageAutoScale,
   shouldApplyVnDialogAdaptation,
 } from "../dialogViewportLayout";
+import { useAgentWorkWindow } from "../hooks/useAgentWorkWindow";
 import { useAndroidFloatingSync } from "../hooks/useAndroidFloatingSync";
 import { useChatStageCommands } from "../hooks/useChatStageCommands";
 import { useStageDockMetrics } from "../hooks/useStageDockMetrics";
@@ -68,6 +69,7 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
   const [dialogControlsLocked, setDialogControlsLocked] = useState(false);
   const [themePickerOpen, setThemePickerOpen] = useState(false);
   const [tokenUsageOpen, setTokenUsageOpen] = useState(false);
+  const agentWork = useAgentWorkWindow();
   const [toolbarConfigOpen, setToolbarConfigOpen] = useState(false);
   const dialogToolbarLayerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLElement>(null);
@@ -427,6 +429,7 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
       setLayerManagerOpen,
     },
     modals: {
+      agentWork,
       cameraCaptureOpen: captureModals.cameraCaptureOpen,
       closeCameraCapture: captureModals.closeCameraCapture,
       closeScreenshotCapture: captureModals.closeScreenshotCapture,

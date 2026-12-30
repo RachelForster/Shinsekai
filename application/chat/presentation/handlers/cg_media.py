@@ -2,7 +2,7 @@
 
 Two paths, chosen per item:
 
-* The stage director is off (``ApiConfig.stage_director_enabled``), or the item is a Novel
+* The stage director is off for the session (``session_director_enabled``), or the item is a Novel
   Theater script line: exactly as before. The reply's text is the image prompt and the media
   pipeline waits for the picture.
 * The director is on: the reply's text describes the picture. The item is handed to a background
@@ -28,7 +28,7 @@ import threading
 from typing import Any
 
 from application.chat.dialog_media.cg_prompt_director import CgPromptDirector
-from application.chat.dialog_media.stage_director import stage_director_enabled
+from application.chat.dialog_media.stage_director import session_director_enabled
 from application.chat.presentation.handlers.character_media import (
     _hide_media_busy,
     _post_media_busy,
@@ -240,7 +240,7 @@ class CgMediaHandler(MessageHandler):
         if (
             msg.scripted
             or getattr(runtime, "t2i_manager", None) is None
-            or not stage_director_enabled(getattr(runtime, "config", None))
+            or not session_director_enabled(runtime)
         ):
             # As before the director wrote CG prompts: the reply's text is the prompt, and we wait.
             _post_media_busy(tr_i18n("desktop.tts_busy_cg"), kind="media")

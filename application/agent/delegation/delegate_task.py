@@ -94,6 +94,21 @@ class AgentDelegations:
         origin = service.bind_delegation_origin(grant.conversation_id, grant.branch_id)
         return service.bind(origin, profile_ids=DELEGATION_PROFILES)
 
+    def executor_ids(self, grant: DelegationGrant) -> list[str]:
+        """Only publish candidate ids to chats. Account details and paths stay local."""
+        snapshot = self._runtime.snapshot()
+        if snapshot["status"] != "ready":
+            return []
+        self._runtime.warm_executor_options()
+        candidates = []
+        if snapshot["modelRef"] and not snapshot["configurationChanged"]:
+            candidates.append("builtin")
+        candidates.extend(
+            row["id"] for row in snapshot["executors"]
+            if row["adapter"] and row["enabled"] and row["installation"] == "installed"
+        )
+        return candidates
+
     def submit(self, grant: DelegationGrant, request: AgentDelegationRequest) -> AgentTaskReceipt:
         return self._runtime.delegate_task(grant.conversation_id, grant.branch_id, request)
 

@@ -17,7 +17,9 @@ export function TaskError({ error }: { error: AgentError }) {
       ? t("agent.escalated")
       : error.code === "HANDOFF_BLOCKED"
         ? t("agent.handoffBlocked")
-        : error.message;
+        : error.details?.reason === "executor_unknown"
+          ? t("agent.executorUnknown", { executor: String(error.details.executor) })
+          : error.message;
   return (
     <p className="agent-error" role="alert">
       {message} <span className="agent-error__code">{error.code}</span>

@@ -2,6 +2,10 @@ export const platformZhCNMessages = {
   "error.llm_flex_capacity_exhausted":
     "Flex 节能档位暂时容量不足：已用 Flex 重试 {attempts} 次仍失败，本次请求未按原价发送。请稍后重试，或在 AI 服务 → LLM 中开启「容量不足时允许按原价」。",
   "error.agent_report_replay_unavailable": "这个任务没有角色可以再说一遍的结果。",
+  "error.asset_folder_entity_not_found": "未找到对应条目：{name}。",
+  "error.asset_folder_invalid_request": "无效的素材目录请求。",
+  "error.asset_folder_open_failed": "无法打开素材目录：{error}",
+  "error.asset_folder_prefix_missing": "「{name}」尚未配置有效的目录前缀，无法定位素材目录。",
   "error.character_card_charx_invalid": "CHARX 角色卡压缩包无效：{filename}。",
   "error.character_card_charx_missing_card": "CHARX 角色卡缺少 card.json：{filename}。",
   "error.character_card_invalid_payload": "角色卡元数据不是有效的 Character Card 格式：{filename}。",
@@ -12,6 +16,7 @@ export const platformZhCNMessages = {
   "error.chat_already_running": "进程已经在运行中。",
   "error.chat_closing": "聊天会话正在关闭，请稍后再启动。",
   "error.chat_history_missing": "未找到聊天记录（*.json）。请先在主窗口进行过对话。",
+  "error.character_talk_failed": "没有收到回答：{reason}",
   "error.chat_message_empty": "消息内容不能为空。",
   "error.chat_no_history_file": "没有已关联的聊天历史文件。",
   "error.chat_not_ready": "启动失败: 实时聊天会话未就绪，请稍后重试。",
@@ -82,6 +87,9 @@ export const platformZhCNMessages = {
   "plat.http.taskCancelled": "任务已取消。",
   "plat.http.taskEmptyResult": "任务完成但没有返回结果。",
   "plat.http.taskFailed": "任务失败。",
+  "plat.preview.talk.reply": "这里是预览，我只会重复你的话：{text}",
+  "plat.preview.talk.handedOver": "我去看看，结果会显示在这里。",
+  "plat.preview.talk.result": "看完了。这里是预览，没有真的检查。",
   "plat.preview.agent.reply":
     "这是助手聊天的浏览器预览。连接新世界应用后，可以使用已配置的模型与助手对话。\n\nThis is a browser preview. Connect to the Shinsekai app to chat with your configured model.",
   "plat.preview.bg.defaultTag": "室内，柔和光线，安静氛围",
@@ -301,6 +309,7 @@ export const platformZhCNMessages = {
   "plat.standalone.tts.speedRate": "语速倍率",
   "plat.standalone.tts.textLang": "合成文本语种",
   "plat.standalone.turnFailed": "对话请求失败：{error}",
+  "plat.standalone.folderMoveFailed": "存储空间不足，素材没能搬到新目录。目录名保持原样。",
   "plat.standalone.vfsMissingUpload": "未找到上传资源: {path}",
   "plat.standalone.voiceSmartPickUnsupported":
     "离线网页模式暂不支持从本地文件夹智能挑选参考语音，请手动上传音频或使用桌面端/后端运行时。",

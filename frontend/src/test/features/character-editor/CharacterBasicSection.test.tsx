@@ -20,6 +20,7 @@ function renderSection() {
     onDelete: vi.fn(),
     onPickColor: vi.fn(),
     onPronunciationTextChange: vi.fn(),
+    onResetPersona: vi.fn(),
     pronunciationText: "Mio=mio",
   };
 
@@ -69,6 +70,7 @@ describe("CharacterBasicSection", () => {
       onDelete: vi.fn(),
       onPickColor: vi.fn(),
       onPronunciationTextChange: vi.fn(),
+      onResetPersona: vi.fn(),
       pronunciationText: "Mio=mio",
     };
 

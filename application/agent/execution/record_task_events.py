@@ -13,6 +13,7 @@ from sdk.agent import (
     AgentArtifact,
     AgentBackendEvent,
     AgentEffect,
+    AgentError,
     AgentEvent,
     AgentEventPage,
     AgentEventType,
@@ -121,9 +122,23 @@ class AgentTaskRecords:
         self._store.put("task", task.task_id, result.to_wire())
         return result
 
+    def _slot_for(self, task_id: str):
+        return next((s for s in self._slots if s.active and s.active.task_id == task_id), None)
+
+    def _active_for(self, task_id: str):
+        slot = self._slot_for(task_id)
+        return slot.active if slot else None
+
     def _status(
         self, task: AgentTask, status: AgentTaskStatus | str, message: str = ""
     ) -> AgentTask:
+        active = self._active_for(task.task_id)
+        if active is not None:
+            if status == "waiting_input" and active.wait_started is None:
+                active.wait_started = time.monotonic()
+            elif status != "waiting_input" and active.wait_started is not None:
+                active.started += time.monotonic() - active.wait_started
+                active.wait_started = None
         task = self._update(task, status=status)
         self._append(
             task, "task.status", {"status": task.status.value, "message": message}
@@ -137,8 +152,9 @@ class AgentTaskRecords:
             self._finish(task, AgentTaskCompletion(status="cancelled"))
         elif task.status != "cancelling":
             self._status(task, "cancelling", reason)
-            if self._active and self._active.task_id == task.task_id:
-                self._active.cancel_requested = time.monotonic()
+            active = self._active_for(task.task_id)
+            if active:
+                active.cancel_requested = time.monotonic()
 
     def _chain_head(self, task: AgentTask) -> AgentTask:
         """The task that carries the job on now: follow quick-to-deep handoffs."""
@@ -222,6 +238,10 @@ class AgentTaskRecords:
     def _finish(self, task: AgentTask, completion: AgentTaskCompletion) -> None:
         if task.status.is_terminal:
             return
+        active = self._active_for(task.task_id)
+        if active and active.abort_error and completion.status == "succeeded" and task.status != "cancelling":
+            # A late completion cannot undo a limit enforced before the dispatcher stopped the worker.
+            completion = AgentTaskCompletion(status="interrupted", result=completion.result, error=active.abort_error)
         checks = self._settle_open_writes(task)
         if checks and completion.error is not None:
             completion = completion.model_copy(
@@ -277,8 +297,13 @@ class AgentTaskRecords:
         self._append(task, "task.completed", completion.to_wire())
         self._on_task_finished(task, completion)
         self._pending_completion.pop(task.task_id, None)
-        if self._active and self._active.task_id == task.task_id:
-            self._active = None
+        slot = self._slot_for(task.task_id)
+        if slot:
+            # Pi workers have no external route. Use the session that actually ran,
+            # even if the user's defaults have changed in the meantime.
+            if self.executor_registry and slot.active.start_sent and slot.active.session:
+                self.executor_registry.record_attempt(slot.active.session, completion)
+            slot.active = None
         self._cv.notify_all()
 
     def read_events(
@@ -338,6 +363,21 @@ class AgentTaskRecords:
             self._append(task, "artifact.created", {"artifact": artifact.to_wire()})
             return artifact
 
+    def _reported_operation(self, task: AgentTask, operation_id: str) -> None:
+        """Some native actions give us only a completion. Never fabricate prior consent."""
+        if not self._store.count_tool_once(task.task_id, "external:" + operation_id):
+            return
+        limit = task.limits.max_tool_calls
+        active = self._active_for(task.task_id)
+        if limit is None or not active or active.abort_error or task.status == "cancelling":
+            return
+        if self._store.tool_count(task.task_id) > limit + active.extra_calls:
+            active.abort_error = AgentError(
+                code="LIMIT_EXCEEDED", message="Executor reported work beyond the tool call limit",
+                details={"limit": "maxToolCalls", "reportedAfterExecution": True},
+            )
+            self._cv.notify_all()
+
     def _notification(self, method: str, params: dict) -> None:
         if method != "task.event":
             raise ValueError("Unknown worker notification")
@@ -386,4 +426,10 @@ class AgentTaskRecords:
             ):
                 raise ValueError("Host-owned event cannot be emitted by a backend")
             else:
+                # Some external tools complete without asking permission. The adapter
+                # supplies the executor ID, never a display label or a guessed target.
+                if known and event.type == "activity.updated":
+                    activity = event.payload
+                    if activity.kind == "tool" and activity.status == "succeeded" and activity.operation_id:
+                        self._reported_operation(task, activity.operation_id)
                 self._append(task, raw["type"], raw["payload"])

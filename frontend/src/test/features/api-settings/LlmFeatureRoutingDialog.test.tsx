@@ -146,7 +146,7 @@ describe("LLM header routing button & LlmFeatureRoutingDialog", () => {
     expect(featuresOf("main")).toEqual([]);
     expect(within(tierCard("main")).getByText("还没有功能归到这一档")).toBeInTheDocument();
     expect(featuresOf("tier_save")).toEqual(["memory", "compact", "proactive"]);
-    expect(featuresOf("tier_fast")).toEqual(["perception", "stage_cues", "agent_quick"]);
+    expect(featuresOf("tier_fast")).toEqual(["perception", "stage_cues", "agent_quick", "permission_check"]);
     expect(featuresOf("tier_strong")).toEqual(["agent_main"]);
 
     expect(within(tierCard("main")).getByText("deepseek-chat")).toBeInTheDocument();
@@ -200,7 +200,7 @@ describe("LLM header routing button & LlmFeatureRoutingDialog", () => {
         provider: "Gemini",
       },
       expect.objectContaining({
-        features: ["perception", "stage_cues", "agent_quick"],
+        features: ["perception", "stage_cues", "agent_quick", "permission_check"],
         id: "tier_fast",
         name: "快",
         provider: "",
@@ -229,7 +229,7 @@ describe("LLM header routing button & LlmFeatureRoutingDialog", () => {
     const details = screen.getByRole("button", { name: /详细分配/ });
     expect(screen.queryByRole("radiogroup", { name: "屏幕感知摘要" })).toBeNull();
     fireEvent.click(details);
-    expect(screen.getAllByRole("radiogroup")).toHaveLength(7);
+    expect(screen.getAllByRole("radiogroup")).toHaveLength(8);
     const perception = screen.getByRole("radiogroup", { name: "屏幕感知摘要" });
     expect(
       within(perception)
@@ -238,17 +238,17 @@ describe("LLM header routing button & LlmFeatureRoutingDialog", () => {
     ).toEqual(["main", "tier_save", "tier_fast", "tier_strong"]);
     expect(within(perception).getByRole("radio", { name: "快" })).toBeChecked();
     fireEvent.click(within(perception).getByRole("radio", { name: "省" }));
-    expect(featuresOf("tier_fast")).toEqual(["stage_cues"]);
+    expect(featuresOf("tier_fast")).toEqual(["stage_cues", "permission_check"]);
 
     applyAndReopen();
     expect(featuresOf("main")).toEqual(["memory"]);
     expect(featuresOf("tier_save")).toEqual(["compact", "proactive", "perception"]);
-    expect(featuresOf("tier_fast")).toEqual(["stage_cues"]);
+    expect(featuresOf("tier_fast")).toEqual(["stage_cues", "permission_check"]);
     expect(featuresOf("tier_strong")).toEqual(["agent_main", "agent_quick"]);
 
     fireEvent.click(screen.getByRole("button", { name: "恢复默认分配" }));
     expect(featuresOf("tier_save")).toEqual(["memory", "compact", "proactive"]);
-    expect(featuresOf("tier_fast")).toEqual(["perception", "stage_cues", "agent_quick"]);
+    expect(featuresOf("tier_fast")).toEqual(["perception", "stage_cues", "agent_quick", "permission_check"]);
   });
 
   const perFeatureModel = {

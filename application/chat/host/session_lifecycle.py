@@ -305,6 +305,9 @@ class ChatSessionLifecycle:
                     self.state.chat_session = {
                         **(getattr(self.state, "chat_session", {}) or {}),
                         "sessionId": "",
+                        "usageCast": [],
+                        "usageCastKey": "",
+                        "usageCastLabel": "",
                     }
 
     def _ready_effects(self, *, mobile: bool = True, history: bool = True) -> None:

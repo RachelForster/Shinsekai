@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import {
   Activity,
   BookOpen,
+  Bot,
   CircleUserRound,
   Laptop,
   LayoutGrid,
@@ -28,8 +29,10 @@ export function TopStageTools({
   layerManager,
   layerManagerOpen = false,
   miniAvatarDisabled = false,
+  agentWorkOpen = false,
   needsApiKeyBadge = false,
   novelProgressLabel,
+  onAgentWorkToggle,
   onCloseDesktopWindow,
   onEnterMiniAvatar,
   onOpenNovelChapters,
@@ -48,6 +51,7 @@ export function TopStageTools({
   transportMode,
   transportState,
 }: {
+  agentWorkOpen?: boolean;
   autoHide?: boolean;
   hidden: boolean;
   layerManager?: ReactNode;
@@ -55,6 +59,7 @@ export function TopStageTools({
   miniAvatarDisabled?: boolean;
   needsApiKeyBadge?: boolean;
   novelProgressLabel?: string;
+  onAgentWorkToggle?: () => void;
   onCloseDesktopWindow: () => Promise<void>;
   onEnterMiniAvatar?: () => void;
   onOpenNovelChapters?: () => void;
@@ -177,6 +182,17 @@ export function TopStageTools({
           slot="chat-top-toolbar"
         />
         {layerManager}
+        {onAgentWorkToggle ? (
+          <IconButton
+            aria-pressed={agentWorkOpen}
+            className="top-stage-tools__button"
+            data-active={agentWorkOpen ? "true" : "false"}
+            label={t(agentWorkOpen ? "agent.work.close" : "agent.work.open")}
+            onClick={onAgentWorkToggle}
+          >
+            <Bot aria-hidden className="icon-button__icon" />
+          </IconButton>
+        ) : null}
         {onOpenNovelChapters ? (
           <IconButton
             className="top-stage-tools__button"

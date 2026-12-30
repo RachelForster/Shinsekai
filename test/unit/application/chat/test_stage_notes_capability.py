@@ -74,6 +74,11 @@ def test_past_lines_are_restaged_and_nothing_else_changes() -> None:
     assert restage_reply(once, written_format="xml_v1") == once
 
 
+def test_a_made_up_sprite_name_is_not_shown_to_her_again() -> None:
+    past = '<narr>夜深了。</narr>\n<say char="Ruri" sprite="pajama_water">早点睡。</say>'
+    assert restage_reply(past) == '<narr>夜深了。</narr>\n<say char="Ruri">早点睡。</say>'
+
+
 def test_a_reply_of_nothing_but_a_note_and_text_that_is_no_reply_stay_as_written() -> None:
     only_note = '<say char="Ruri" sprite="3">（托着腮）</say>'
     assert restage_reply(only_note, written_format="xml_v1") == only_note

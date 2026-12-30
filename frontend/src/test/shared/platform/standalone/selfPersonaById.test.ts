@@ -163,7 +163,8 @@ describe("selfPersonaById standalone & preview workflows", () => {
         system_config: { ...structuredClone(sampleConfig.system_config), ui_language: "ja" },
       },
     );
-    expect(jaBg.system).toContain("キャラクター名：浅羽（この人物はユーザーの自設です。）");
+    expect(jaBg.system).not.toContain("キャラクター名：浅羽（この人物はユーザーの自設です。）");
+    expect(jaBg.system).not.toContain("Likes stargazing and black coffee.");
 
     const legacySystem = [
       "出场人物有：星奈",
@@ -233,7 +234,8 @@ describe("selfPersonaById standalone & preview workflows", () => {
     );
     expect(saved.id).toBe(SELF_PERSONA_ID);
     expect(saved.name).toBe("浅羽");
-    expect(saved.sprite_prefix).toBe(SELF_PERSONA_SPRITE_PREFIX);
+    // The folder is the user's choice now; the identity that memories hang on stays.
+    expect(saved.sprite_prefix).toBe("hacked_prefix");
     expect(saved.is_builtin).toBe(true);
     expect(saved.pinned).toBe(true);
     expect(saved.undeletable).toBe(true);
@@ -393,6 +395,31 @@ describe("selfPersonaById standalone persistence & rename cascade", () => {
     expect(nextStory?.payload.playerCharacter).toBe("浅羽");
     expect(nextStory?.payload.characters).toEqual(["浅羽", "Alice"]);
     expect(nextStory?.payload.system).toBe("STORY_SYSTEM");
+  });
+
+  it("persists the deletion lock separately and keeps the persona deleted after restarting", async () => {
+    const first = createStandalonePlatform({ target: "toy" });
+    await first.characters.list();
+    await first.characters.save(
+      makeCharacter({
+        id: SELF_PERSONA_ID,
+        name: SELF_PERSONA_NAME,
+        sprite_prefix: SELF_PERSONA_SPRITE_PREFIX,
+        is_builtin: true,
+      }),
+    );
+    const lock = await first.characters.deletionGuard(SELF_PERSONA_ID, "lock");
+    expect(lock).toEqual({ ok: true, locked: true });
+    const second = createStandalonePlatform({ target: "toy" });
+    const character = (await second.characters.list()).find((c) => c.id === SELF_PERSONA_ID)!;
+    expect(JSON.stringify(character)).not.toContain("lock");
+    expect(await second.characters.deletionGuard(SELF_PERSONA_ID, "status")).toEqual({ ok: true, locked: true });
+    await expect(second.characters.delete(character.name, character.id)).rejects.toThrow();
+    await expect(second.characters.resetSelfPersona()).rejects.toThrow();
+    expect(await second.characters.deletionGuard(SELF_PERSONA_ID, "unlock")).toEqual({ ok: true, locked: false });
+    await second.characters.delete(character.name, character.id);
+    const third = createStandalonePlatform({ target: "toy" });
+    expect((await third.characters.list()).some((c) => c.id === SELF_PERSONA_ID)).toBe(false);
   });
 
   it("persists self-persona rename, regenerated templateSession prompt, and cleared non-manual session prompt across reload", async () => {

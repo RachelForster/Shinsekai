@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -11,6 +11,7 @@ import { ModelStateEditor } from "../../../features/character-editor/ModelStateE
 import { I18nProvider } from "../../../shared/i18n";
 import { sampleConfig } from "../../../shared/platform/sampleData";
 import type { ShinsekaiPlatform } from "../../../shared/platform/types";
+import { ToastProvider } from "../../../shared/ui";
 
 const pickPath = vi.hoisted(() => vi.fn());
 vi.mock("../../../shared/desktop/desktopApi", () => ({
@@ -26,6 +27,8 @@ const importModel = vi.fn();
 const importModelStates = vi.fn();
 const saveModelState = vi.fn();
 const deleteModelStates = vi.fn();
+const releaseBusy = vi.fn();
+const beginBusy = vi.fn(() => ({ release: releaseBusy, settled: Promise.resolve() }));
 const modelUrl = vi.fn((_model: string, path: string) => `http://localhost/api/avatar/file?path=${path}`);
 const fetchState = vi.fn();
 
@@ -36,6 +39,7 @@ function view(draft = character, language: "en" | "zh_CN" = "en") {
     const [current, setCurrent] = useState(draft);
     return (
       <ModelStateEditor
+        beginBusy={beginBusy}
         character={current}
         onChange={(next) => {
           onChange(next);
@@ -50,7 +54,9 @@ function view(draft = character, language: "en" | "zh_CN" = "en") {
   }
   const rendered = render(
     <I18nProvider language={language}>
-      <Harness />
+      <ToastProvider>
+        <Harness />
+      </ToastProvider>
     </I18nProvider>,
   );
   return { ...rendered, onChange, onSaved };
@@ -298,13 +304,38 @@ describe("ModelStateEditor shared controls and repositories", () => {
     expect(pickPath).toHaveBeenCalledWith(
       expect.objectContaining({ extensions: [".model3.json"], mode: "file", multiple: false }),
     );
+    expect(beginBusy).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Import model" }));
+    expect(beginBusy).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(character));
     expect(importModel).toHaveBeenCalledWith({
       name: character.name,
       avatar_type: "l2d",
       source_path: "C:/models/haru.model3.json",
     });
+    await waitFor(() => expect(releaseBusy).toHaveBeenCalledTimes(1));
+  });
+
+  it("imports a model only after a save of the character that is still running", async () => {
+    let endSave = () => {};
+    const settled = new Promise<void>((resolve) => {
+      endSave = resolve;
+    });
+    beginBusy.mockReturnValueOnce({ release: releaseBusy, settled });
+    const { onSaved } = view();
+    fireEvent.change(screen.getByRole("textbox", { name: "Model entry" }), {
+      target: { value: "C:/models/haru.model3.json" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Import model" }));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(beginBusy).toHaveBeenCalledTimes(1);
+    expect(importModel).not.toHaveBeenCalled();
+
+    await act(async () => endSave());
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(character));
+    expect(importModel).toHaveBeenCalledTimes(1);
   });
 
   it("uses another format's filters instead of assuming Live2D", async () => {

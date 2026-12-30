@@ -13,6 +13,7 @@ export function Editor({ session, value, onChange }: AvatarEditorProps<VrmState,
   const expressions = session.controls.expressions;
   const splitBlink = expressions.includes("blinkLeft") && expressions.includes("blinkRight");
   const defaultBlink = expressions.includes("blink") ? "blink" : splitBlink ? pairedBlink : "";
+  const leftArmDown = Math.sin(session.controls.metaVersion === "0" ? 0.6 : -0.6);
   return (
     <fieldset className="model-editor">
       <legend>VRM</legend>
@@ -97,10 +98,10 @@ export function Editor({ session, value, onChange }: AvatarEditorProps<VrmState,
             bones: {
               ...value.bones,
               ...(session.controls.bones.includes("leftUpperArm")
-                ? { leftUpperArm: [0, 0, Math.sin(0.6), Math.cos(0.6)] as [number, number, number, number] }
+                ? { leftUpperArm: [0, 0, leftArmDown, Math.cos(0.6)] as [number, number, number, number] }
                 : {}),
               ...(session.controls.bones.includes("rightUpperArm")
-                ? { rightUpperArm: [0, 0, -Math.sin(0.6), Math.cos(0.6)] as [number, number, number, number] }
+                ? { rightUpperArm: [0, 0, -leftArmDown, Math.cos(0.6)] as [number, number, number, number] }
                 : {}),
             },
           })

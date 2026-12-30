@@ -187,6 +187,8 @@ class PerceptionCoordinator:
         self._server_verified = False
         self._last_error = ""
         self._warned_unreachable = False
+        self._service_unreachable = False
+        self._last_service_check = 0.0
 
     def current_config(self) -> PerceptionConfig:
         return PerceptionConfig.from_api_config(self._get_api_config())
@@ -342,11 +344,8 @@ class PerceptionCoordinator:
         config: PerceptionConfig,
         sprite_choices: Mapping[int, str] | None = None,
         allowed_indices: Collection[int] | None = None,
-        fallback_bark: str = "",
         now_mono: float | None = None,
         reflex_cooldown_sec: float | None = None,
-        ambient_cooldown_sec: float | None = None,
-        allow_ambient: bool = True,
     ) -> ReflexDecision | None:
         if self._capture_paused or not (
             reflex.act and character_name and config.reflex_enabled and self.current_config().reflex_enabled
@@ -367,11 +366,8 @@ class PerceptionCoordinator:
                 config=config,
                 sprite_choices=sprite_choices,
                 allowed_indices=allowed_indices,
-                fallback_bark=fallback_bark,
                 now=now,
                 reflex_cooldown_sec=reflex_cooldown_sec,
-                ambient_cooldown_sec=ambient_cooldown_sec,
-                allow_ambient=allow_ambient,
             )
         if emitted is None:
             logger.debug("Perception reaction suppressed by cooldown or deduplication")

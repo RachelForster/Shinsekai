@@ -162,4 +162,49 @@ describe("useSystemSettingsController", () => {
     });
     await waitFor(() => expect(result.current.ctx?.draft.live_room_id).toBe("3003"));
   });
+
+  describe("the theme colour", () => {
+    const shownColour = () => document.documentElement.style.getPropertyValue("--theme-accent");
+
+    async function tryColour(colour: string) {
+      mockGetAppConfig.mockResolvedValue(buildConfig({ theme_color: "#336699" }));
+      const rendered = renderController();
+      await waitFor(() => expect(shownColour()).toBe("#336699"));
+      act(() => {
+        rendered.result.current.ctx?.setDraft((current) => (current ? { ...current, theme_color: colour } : current));
+      });
+      expect(shownColour()).toBe(colour);
+      return rendered;
+    }
+
+    it("goes back to the saved one when the page is left without saving", async () => {
+      const { unmount } = await tryColour("#4f9d8f");
+      unmount();
+      expect(shownColour()).toBe("#336699");
+    });
+
+    it("stays when it was saved before the page was left", async () => {
+      const { result, unmount } = await tryColour("#4f9d8f");
+      mockGetAppConfig.mockResolvedValue(buildConfig({ theme_color: "#4f9d8f" }));
+      act(() => result.current.handleSave());
+      await waitFor(() => expect(mockSaveSystemConfig).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(result.current.ctx?.savePending).toBe(false));
+      unmount();
+      expect(shownColour()).toBe("#4f9d8f");
+    });
+
+    it("shows up again when the save ends after the page was left", async () => {
+      let finishSave = () => {};
+      mockSaveSystemConfig.mockImplementation(
+        (config) => new Promise((resolve) => (finishSave = () => resolve(config))),
+      );
+      const { result, unmount } = await tryColour("#4f9d8f");
+      act(() => result.current.handleSave());
+      await waitFor(() => expect(mockSaveSystemConfig).toHaveBeenCalledTimes(1));
+      unmount();
+      expect(shownColour()).toBe("#336699");
+      await act(async () => finishSave());
+      await waitFor(() => expect(shownColour()).toBe("#4f9d8f"));
+    });
+  });
 });

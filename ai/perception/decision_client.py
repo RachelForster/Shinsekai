@@ -80,6 +80,11 @@ def _models_url(base_url: str) -> str:
     return f"{clean}/v1/models"
 
 
+def is_connection_failure(error: BaseException) -> bool:
+    """Nothing was there to take the request; a slow or complaining one did answer."""
+    return isinstance(error, urllib.error.URLError) and not isinstance(error, urllib.error.HTTPError)
+
+
 class PerceptionDecisionClient:
     """HTTP/SSE transport client for local `Qwen3-VL-2B` inference and lightweight text tasks."""
 
@@ -190,6 +195,7 @@ class PerceptionDecisionClient:
                 "baseUrl": config.base_url,
                 "configuredModel": str(config.model or "").strip(),
                 "error": str(exc),
+                "connectionFailed": is_connection_failure(exc),
                 "models": [],
             }
 

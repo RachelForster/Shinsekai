@@ -220,7 +220,7 @@ class LLMManager:
             verdict = check(tool_name, args_text)
         except Exception:
             return "deny"
-        return verdict if verdict in ("allow", "confirm", "deny") else "deny"
+        return verdict if verdict in ("allow", "approved", "confirm", "deny") else "deny"
 
     def cancel_current_chat(self) -> None:
         self._cancel_requested = True

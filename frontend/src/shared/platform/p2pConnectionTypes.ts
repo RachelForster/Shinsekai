@@ -120,6 +120,22 @@ export function buildRevokedSnapshotPatch(
   };
 }
 
+export function buildConnectedSnapshotPatch(
+  status: P2pMobileConnectionStatus,
+  previous: Pick<P2pConnectionSnapshot, "pcEndpointId" | "pcName" | "relayUrl">,
+): Partial<P2pConnectionSnapshot> {
+  return {
+    ...IDLE_RESET_SNAPSHOT_PATCH,
+    state: "connected",
+    pathType: status.pathType,
+    rttMs: status.rttMs,
+    pcEndpointId: status.pcEndpointId ?? previous.pcEndpointId,
+    pcName: status.pcName ?? previous.pcName,
+    relayUrl: status.relayUrl ?? previous.relayUrl,
+    localBaseUrl: status.localBaseUrl ?? "",
+  };
+}
+
 export interface P2pConnectionSnapshot {
   state: P2pConnectionState;
   pathType: P2pPathType | "lan";

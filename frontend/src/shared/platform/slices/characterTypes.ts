@@ -42,7 +42,7 @@ import type {
   SpriteTransitionRecommendation,
 } from "./characterSpriteMediaTypes";
 import type { CharacterVoiceReferencesPlatform, VoiceReference } from "./characterVoiceTypes";
-import type { ImageAutoLabelResult, TaskProgressOptions } from "./taskTypes";
+import type { ImageAutoLabelResult, PackageExportOptions, TaskProgressOptions } from "./taskTypes";
 
 export type * from "./characterImportTypes";
 export type * from "./characterMemoryTypes";
@@ -231,6 +231,12 @@ export interface CharactersPlatform extends CharacterVoiceReferencesPlatform {
     source_paths: string[];
     state: unknown;
   }) => Promise<Character>;
+  bootstrapModelStates: (input: {
+    name: string;
+    avatar_type: string;
+    model_path: string;
+    fallback_states?: Array<{ state: unknown; tag?: string; tag_key?: string }>;
+  }) => Promise<Character>;
   deleteModelStates: (input: {
     name: string;
     avatar_type: string;
@@ -305,7 +311,13 @@ export interface CharactersPlatform extends CharacterVoiceReferencesPlatform {
     input: { name: string; taskId: string } & SpriteMattingOptions,
     options?: TaskProgressOptions<GeneratedCharacterSprite>,
   ) => Promise<GeneratedCharacterSprite>;
-  delete: (name: string) => Promise<void>;
+  delete: (name: string, id?: string) => Promise<void>;
+  /** A lock only stops deleting and restoring by accident: anyone can take it off again. */
+  deletionGuard: (id: string, action: "status" | "lock" | "unlock") => Promise<{ locked: boolean; ok: boolean }>;
+  /** Optional bulk lookup returning IDs of currently locked characters in a single round-trip. */
+  listDeletionLocks?: () => Promise<string[]>;
+  /** Clears the built-in persona's text, pictures and voices; its memories stay. */
+  resetSelfPersona: () => Promise<{ character: Character; filesRemain: boolean }>;
   deleteMemory: (name: string, memoryId: string, options?: { sessionId?: string }) => Promise<CharacterMemoryList>;
   deleteMemories: (
     name: string,
@@ -321,7 +333,7 @@ export interface CharactersPlatform extends CharacterVoiceReferencesPlatform {
   awakenMemory: (input: { name: string; memoryId: string; sessionId?: string }) => Promise<CharacterMemoryList>;
   deleteSpriteVoice: (name: string, spriteIndex: number) => Promise<Character>;
   ensureBriefs: (names: string[]) => Promise<CharacterBriefBatchResult>;
-  export: (name: string) => Promise<string>;
+  export: (name: string, options?: PackageExportOptions) => Promise<string>;
   generateBrief: (input: { name: string; setting: string }) => Promise<CharacterBriefResult>;
   generateSetting: (input: { name: string; setting: string }) => Promise<CharacterSettingResult>;
   import: (items: File[] | string[]) => Promise<ImportedCharacter[]>;

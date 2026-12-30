@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ExternalLink, FolderInput, FolderOutput, Plus, Save, X } from "lucide-react";
+import { ExternalLink, FolderInput, FolderOutput, ListChecks, Plus, Save, X } from "lucide-react";
 
 import { openExternal } from "../../entities/files/repository";
 import { useI18n } from "../../shared/i18n";
@@ -18,9 +18,10 @@ import { BACKGROUND_RESOURCES_URL, type BackgroundPageContext } from "./backgrou
 interface BackgroundPageHeaderProps {
   ctx: BackgroundPageContext;
   navItems: PageSectionNavItem[];
+  onOpenBatchManage?: () => void;
 }
 
-export function BackgroundPageHeader({ ctx, navItems }: BackgroundPageHeaderProps) {
+export function BackgroundPageHeader({ ctx, navItems, onOpenBatchManage }: BackgroundPageHeaderProps) {
   const { t } = useI18n();
   const [importPickerOpen, setImportPickerOpen] = useState(false);
 
@@ -80,6 +81,23 @@ export function BackgroundPageHeader({ ctx, navItems }: BackgroundPageHeaderProp
           >
             {t("common.new")}
           </Button>
+          {onOpenBatchManage ? (
+            <Button
+              className="button--header-icon"
+              data-tooltip={t("common.batchManage")}
+              disabled={
+                ctx.isLoading ||
+                ctx.data.length === 0 ||
+                ctx.identitySavingField !== null ||
+                Boolean(ctx.identityPending) ||
+                ctx.savePending
+              }
+              icon={<ListChecks aria-hidden className="button__icon" />}
+              onClick={onOpenBatchManage}
+            >
+              {t("common.batchManage")}
+            </Button>
+          ) : null}
           <AsyncButton
             className="button--header-icon"
             data-tooltip={t("common.import")}

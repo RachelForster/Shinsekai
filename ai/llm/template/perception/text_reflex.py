@@ -57,8 +57,11 @@ class _RecentBarksSection(Section[TextMicroReflexPromptContext]):
         barks = [b.strip() for b in context.recent_barks if b and b.strip()]
         if not barks:
             return ""
-        joined = " / ".join(json.dumps(b[:30], ensure_ascii=False) for b in barks[-2:])
-        return context.tr("perception.decision_user_recent_barks", barks=joined)
+        joined = " / ".join(json.dumps(b[:30], ensure_ascii=False) for b in barks)
+        lines = [context.tr("perception.text_reflex_user_recent_barks", barks=joined)]
+        if barks[-1].endswith(("？", "?")):
+            lines.append(context.tr("perception.text_reflex_user_no_question"))
+        return "\n".join(lines)
 
 
 def build_text_micro_reflex_system_section() -> Section[TextMicroReflexPromptContext]:

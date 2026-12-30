@@ -60,6 +60,7 @@ flowchart BT
 ### 2.2 响应式窗口档位、移动端与小桌宠模式
 
 - **自动缩放与 4+1 档位（`dialogViewportLayout.ts`、`stageTier.ts`）**：参考视觉小说画布 `1280×820`（自动缩放区间 `[0.76, 2.0]`）；桌面端通过带 `24px` 迟滞的 `useStageTier` 划分为 `roomy`（`>=1280×760`）、`standard`（`>=960×560`）、`compact`（`>=720×430`）与 `tiny`；移动端窄视口（`<=760px`）映射至主题档位 `phone`，动态收紧最大立绘槽位数，通过 `MobileStagePage` 将弹出面板转为全屏子页，经 `usePhoneKeyboardInset` 适配 Android 软键盘，并通过 `useAndroidFloatingSync` 驱动 Android 系统悬浮小桌宠。
+- **手机舞台（`data-phone-layout="true"`，`styles/phone-stage.css`）**：顶栏 `PhoneStageTopBar` 只有返回、名字与状态、数值；连接断开时状态处显示连接情况。台词单独一个框；输入框、下面一排图标和展开的「更多」是另一个框，画在同一块底上（`--phone-dock-plate-floor`），中间没有线。这排图标不带文字和底色，由 `dialog-toolbar` 图层渲染（`PhoneStageControls`），有输入框时移进输入框下方，没有输入框（小说、错误提示）时停在底部。最右边的「更多」打开 `PhoneStageDrawer`：它从底部展开，抬高 `--stage-dock-floor`，输入框、台词和选项随之上移；每页 8 个按钮，左右滑动翻页，插件按钮排在内置按钮之后，结束聊天在最后。屏幕高度不超过 580px（横屏、分屏）时面板不再抬高，它自己有一块底，占住台词和输入框的位置，这时两者都隐藏。台词框用主题面板（没有就用对话框）的底，设置里选的填充和不透明度只作用于它；输入框、图标和「更多」用面板（没有就用工具栏）的底，始终看得清字。盖住整个舞台的面板用 `useDismissOnBack` 或 `usePhoneStagePanel` 登记返回键。手机上没有自动隐藏输入框，沉浸相关开关不显示。
 - **桌面小图标挂件（`MiniAvatarStage.tsx`）**：开启 `miniAvatarMode`（且非回放/远端移动）时切换为紧凑圆形头像 + 气泡 + 环形控制 + 快捷输入栏，支持桌面贴边停靠（`DesktopMiniDockSide`）、悬停显隐与全局快捷键唤起。
 - **音频链路（`audio/`）**：`ChatSoundPlayer` 统一协调 BGM、环境音、独立 SFX、语音预取池（`voicePrefetchPool.ts`）与单轨语音通道（`voiceChannel.ts`）；`voiceAnalyser.ts` 实时提取振幅送入 `routeAvatarVoice()` 驱动静态/动态形象口型同步；`stageAudioMixer.ts` 将混音流输出给录屏导出器。
 
@@ -97,7 +98,7 @@ flowchart LR
 - **插件式输入/输出注册（`director/registry.py`）**：自动发现 `@director_input` 与 `@director_output` 子类按 `(order, id)` 装配：
   - **3 项输入**：`RecentDialogueInput`（10）、`CharacterStateInput`（20）、`PreviousPerformanceInput`（30）；
   - **4 项输出**：`ToneOutput`（10，按 `TONE_SEGMENTS -> INLINE_TAGS -> VOICE_INSTRUCTION -> NONE` 优先级决定语音情绪指令）、`MotionOutput`（50）、`ExpressionOutput`（52）、`MoodOutput`（60，搭便车产出不单独触发请求）。
-- **单句导演执行（`direct_line.py`）**：`LineDirector.direct()` 在 `CharacterMediaHandler` 合成 TTS 与定稿立绘前调用，经 `showable_sprite()` 校验目标立绘且绝不覆盖固定录音立绘。另由 `cg_prompt_director.py` 负责 CG 提示词改写与背景配图触发。
+- **单句导演执行（`direct_line.py`）**：`LineDirector.direct()` 在 `CharacterMediaHandler` 合成 TTS 与定稿立绘前调用，经 `showable_sprite()` 校验目标立绘且绝不覆盖固定录音立绘。另由 `cg_prompt_director.py` 负责 CG 提示词改写与背景配图触发。画图工具 `draw_picture` 的说明与 `CgMediaHandler` 依据同一判定（`session_director_enabled()`，会话开始时确定）：导演开启时角色用自然语言描述画面，由导演改写后在后台出图；关闭时角色直接写英文出图提示词，图片完成后才继续播放后面的台词。
 
 ---
 

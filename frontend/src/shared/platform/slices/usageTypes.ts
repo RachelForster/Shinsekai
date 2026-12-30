@@ -73,11 +73,17 @@ export type UsagePrefilledBalance = {
   currency: string;
   setAt: number;
   spent: number;
+  totalSpent?: number;
+  totalUnpricedRequests?: number;
   remaining: number;
   unpricedRequests: number;
 };
 
 export type UsageSummary = {
+  castKey?: string | null;
+  castLabel?: string;
+  casts?: { key: string; label: string }[];
+  prefilled?: UsagePrefilledBalance[];
   rows: UsageRow[];
   totals: UsageMoney[];
   features: UsageFeatureTotal[];
@@ -107,7 +113,7 @@ export type UsageBalance = {
 export type UsagePriceTarget = { kind: UsageKind; provider: string; model: string };
 
 export interface UsagePlatform {
-  summary: (options?: { since?: number; until?: number }) => Promise<UsageSummary>;
+  summary: (options?: { since?: number; until?: number; scope?: "chat"; cast?: string }) => Promise<UsageSummary>;
   balances: () => Promise<{ balances: UsageBalance[]; prefilled: UsagePrefilledBalance[] }>;
   /** `amount: null` removes the prefilled balance. */
   setPrefilledBalance: (

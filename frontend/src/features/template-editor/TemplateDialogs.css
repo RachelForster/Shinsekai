@@ -438,7 +438,7 @@
     width: auto;
     min-width: 0;
     max-width: 100%;
-    min-height: 42px;
+    min-height: 44px;
     padding: 6px 14px;
   }
 
@@ -448,29 +448,29 @@
   }
 
   .dialog.template-editor-dialog .template-preset-group-tab {
-    min-height: 38px;
+    min-height: 44px;
     padding: 6px 14px;
     font-size: 13px;
   }
 
   .dialog.template-editor-dialog .template-preset-edit-btn {
-    width: 40px;
-    min-height: 42px;
+    width: 44px;
+    min-height: 44px;
   }
 
   .dialog.template-editor-dialog .template-preset-order-item {
-    min-height: 40px;
+    min-height: 44px;
     padding: 4px 10px;
     font-size: 13px;
   }
 
   .dialog.template-editor-dialog .template-preset-order-item__btn {
-    width: 34px;
-    height: 34px;
+    width: 44px;
+    height: 44px;
   }
 
   .dialog.template-editor-dialog .template-preset-color-swatch {
-    width: 32px;
-    height: 32px;
+    width: 44px;
+    height: 44px;
   }
 }

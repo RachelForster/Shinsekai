@@ -123,8 +123,7 @@ class PlayerControlTests(unittest.TestCase):
             self_config, "", allow_dialogue=True, read_speech=False,
             media_selection_mode="indexed", character_names=["Mika"],
         )
-        self.assertIn("自设背景", bg_only_prompt)
-        self.assertIn("不要将「自设」作为独立台词角色输出", bg_only_prompt)
+        self.assertEqual(bg_only_prompt, "")
 
         cast_override = player_runtime_prompt(
             self_config, "", allow_dialogue=True, read_speech=False,

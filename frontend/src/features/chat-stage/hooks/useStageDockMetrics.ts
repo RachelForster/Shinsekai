@@ -28,8 +28,8 @@ const DOCK_TOP_SELECTORS = [
   '.dialog-layer .plugin-slot[data-plugin-slot="chat-output"]',
 ];
 
-/** The dock stands on the replay bar: it moves, without resizing, when the bar comes and goes. */
-const REPLAY_BAR_SELECTOR = ".chat-replay-player";
+/** The dock stands on the replay bar or the phone's drawer: it moves, without resizing, when they come and go. */
+const DOCK_BASE_SELECTOR = ".chat-replay-player, .phone-stage-drawer";
 
 /** Rectangles are in screen pixels; a stage shown scaled down (the theme preview) lays out in its own. */
 export function stageLayoutRatio(stage: HTMLElement, stageRect: DOMRect): number {
@@ -163,7 +163,7 @@ export function useStageDockMetrics(stageRef: RefObject<HTMLElement | null>) {
     const attach = () => {
       const targets = [
         stage,
-        ...stage.querySelectorAll([".input-layer", REPLAY_BAR_SELECTOR, ...DOCK_TOP_SELECTORS].join(",")),
+        ...stage.querySelectorAll([".input-layer", DOCK_BASE_SELECTOR, ...DOCK_TOP_SELECTORS].join(",")),
       ];
       const changed = targets.length !== observed.size || targets.some((target) => !observed.has(target));
       if (!changed) {

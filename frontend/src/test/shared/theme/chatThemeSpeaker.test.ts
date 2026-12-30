@@ -67,7 +67,8 @@ describe("speaker tokens", () => {
     const resolved = resolveChatTheme(builtinChatThemeManifests["kachou-fuugetsu"], (rel) => rel);
     expect(resolved.style["--chat-status-anchor"]).toBe("top-left");
     expect(resolved.style["--chat-dialog-speaker-portrait"]).toBe("on");
-    expect(resolved.tierStyles?.phone?.["--chat-status-anchor"]).toBe("top-right");
+    expect({ ...resolved.style, ...resolved.tierStyles?.phone }["--chat-status-anchor"]).toBe("top-left");
+    expect({ ...resolved.style, ...resolved.tierStyles?.phone }["--chat-top-tools-anchor"]).toBe("top-left");
     expect(resolved.tierStyles?.phone?.["--chat-dialog-speaker-portrait"]).toBe("initial");
   });
 });

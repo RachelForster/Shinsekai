@@ -30,15 +30,16 @@ export const stageLayers = defineBuiltinStageLayers(
       render: ({ hidden }) => (
         <NotificationLayer
           hidden={hidden}
-          kind={viewModel.notificationKind}
+          kind={viewModel.notificationText ? viewModel.notificationKind : "error"}
           spritesVisible={viewModel.layers.sprites && stage.stageSprites.length > 0}
-          text={viewModel.notificationText}
+          text={viewModel.notificationText || viewModel.watchingNotice}
         />
       ),
       slot: "hud",
       source: "builtin",
       visible: ({ miniAvatarActive }) =>
-        viewModel.layers.notification && !miniAvatarActive && Boolean(viewModel.notificationText),
+        !miniAvatarActive &&
+        ((viewModel.layers.notification && Boolean(viewModel.notificationText)) || Boolean(viewModel.watchingNotice)),
     },
     {
       builtinId: "stats",
@@ -49,7 +50,8 @@ export const stageLayers = defineBuiltinStageLayers(
       render: () => <StatLayer stats={viewModel.stats} />,
       slot: "hud",
       source: "builtin",
-      visible: ({ miniAvatarActive }) => !miniAvatarActive && viewModel.stats.length > 0,
+      // A phone shows the stats on its top bar's button, and in the panel that button opens.
+      visible: ({ miniAvatarActive }) => !miniAvatarActive && !stage.phoneLayoutActive && viewModel.stats.length > 0,
     },
     {
       builtinId: "token-usage",
@@ -59,6 +61,7 @@ export const stageLayers = defineBuiltinStageLayers(
       pointerMode: "hitbox",
       render: ({ hidden }) => (
         <TokenUsageLayer
+          coversStage={stage.phoneLayoutActive}
           hidden={hidden}
           onClose={() => modals.setTokenUsageOpen(false)}
           text={viewModel.tokenUsageText}

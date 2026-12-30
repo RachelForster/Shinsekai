@@ -68,6 +68,9 @@ export const llmRoutingZhCNMessages = {
   "api.schema.llmRouting.agentQuickTitle": "快速小任务",
   "api.schema.llmRouting.agentQuickDesc":
     "执行只读查询和简单修改等轻量任务的模型。建议选快速便宜的模型，默认不跟随主对话的 Flex。",
+  "api.schema.llmRouting.permissionCheckTitle": "权限判断",
+  "api.schema.llmRouting.permissionCheckDesc":
+    "权限等级为「自动」时，由此模型评估助手的操作可以直接执行，还是需要先请求确认。选用快速、低成本的模型即可，默认不跟随主对话的 Flex。",
   "api.schema.llmRouting.provider": "服务商",
   "api.schema.llmRouting.model": "模型",
   "api.schema.llmRouting.modelPlaceholder": "留空使用默认模型",

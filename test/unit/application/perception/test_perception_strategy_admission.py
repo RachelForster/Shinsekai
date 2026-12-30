@@ -486,3 +486,36 @@ def test_camera_call_low_importance_observation_triggers_proactive_checkin() -> 
         salience_threshold=threshold,
     )
     assert "粉色外套" in ctx
+
+
+def test_text_micro_reflex_sees_her_last_six_lines_however_old_they_are() -> None:
+    from application.perception.text_reflex_worker import maybe_schedule_text_micro_reflex
+
+    prompts: list[str] = []
+
+    def fake_cloud(messages: list[dict[str, str]]) -> str:
+        prompts.append("\n".join(message["content"] for message in messages))
+        return '{"sprite_id": null, "bark": null}'
+
+    coord = PerceptionCoordinator(
+        get_api_config=lambda: SimpleNamespace(perception_enabled=True, perception_reflex_enabled=True),
+        resolve_character=lambda: SimpleNamespace(name="狛枝凪斗", character_brief="", sprites=[], emotion_tags=""),
+        is_chat_busy=lambda: False,
+        apply_reflex=lambda *_args: None,
+        enqueue_proactive_turn=lambda _prompt: True,
+        cloud_complete=fake_cloud,
+    )
+    coord.set_pinned_scene("knowledge_video")
+    coord.set_screen_share_active(True)
+    lines = ["戴森球太费料了", "射电望远镜好忙", "外星人在装睡", "过滤器堵住了", "信号又断掉啦", "星图画歪了吧", "这颗星在逃跑？"]
+    coord._reflex_policy.recent_barks.extend((100.0 + i * 30.0, "狛枝凪斗", line) for i, line in enumerate(lines))
+    coord._reflex_policy.last_bark_monotonic = 280.0
+    for i, text in enumerate(("人们把望远镜对准了天空，", "但如果理论是真的，", "那没有外星人反而更危险。")):
+        coord.rp_input_cache.record_screen_text(text, captured_at=2000.0 + i)
+
+    assert maybe_schedule_text_micro_reflex(
+        coord, coord.current_config(), time_fn=lambda: 2002.0, monotonic_fn=lambda: 1000.0, run_sync=True
+    ) is True
+
+    assert lines[0] not in prompts[0]
+    assert all(line in prompts[0] for line in lines[1:])

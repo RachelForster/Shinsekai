@@ -66,6 +66,10 @@ from .session_reconcile import (
     _regenerate_template_session_system,
     _rename_template_session_character,
 )
+from .session_setup import (
+    _load_template_setup_payload,
+    _save_template_setup_draft_payload,
+)
 
 __all__ = [
     "DEFAULT_EMPTY_SCENARIO", "MARK_METADATA", "MARK_SCENARIO", "MARK_SYSTEM",
@@ -75,7 +79,8 @@ __all__ = [
     "_effective_user_scenario", "_fallback_preset_stores", "_fallback_presets_lock",
     "_generate_template_summary", "_has_untranslated_template_keys",
     "_history_id_from_scenario", "_latest_history_json", "_list_templates",
-    "_load_template_session_payload", "_load_user_prompt_presets",
+    "_load_template_session_payload", "_load_template_setup_payload",
+    "_load_user_prompt_presets",
     "_localized_user_scenario", "_normalize_applied_presets",
     "_normalize_hash_character_names", "_normalize_media_selection_mode",
     "_normalize_user_prompt_presets", "_parse_stored_template",
@@ -85,7 +90,8 @@ __all__ = [
     "_rename_template_session_character", "_repair_template_parts_from_session_if_needed",
     "_repair_template_session_if_needed", "_resolve_launch_primary_characters",
     "_resolve_template_character_names", "_resume_template_parts",
-    "_safe_session_int", "_save_template_session_payload", "_save_template_summary",
+    "_safe_session_int", "_save_template_session_payload",
+    "_save_template_setup_draft_payload", "_save_template_summary",
     "_save_user_prompt_presets", "_scenario_from_template_like", "_session_string_list",
     "_template_dir", "_template_id", "_template_session_to_frontend",
     "_user_prompt_presets_file", "json_format_reminder", "translate_template",

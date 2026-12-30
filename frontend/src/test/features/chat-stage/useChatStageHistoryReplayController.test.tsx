@@ -115,6 +115,31 @@ describe("useChatStageHistoryReplayController", () => {
     expect(result.current.historyDialogOpen).toBe(false);
   });
 
+  it("stays in the same visit to the history through a replay, and starts a new one when it is opened again", () => {
+    const options = createBaseOptions();
+    const { result, rerender } = renderHook((props) => useChatStageHistoryReplayController(props), {
+      initialProps: options,
+    });
+    act(() => result.current.openHistoryDialog());
+    const visit = result.current.historyVisit;
+
+    act(() => result.current.openHistoryDialog());
+    expect(result.current.historyVisit).toBe(visit);
+    act(() => result.current.startReplay(makeReplay("replay-1")));
+    // The chat may report the end of the replay before the button that ended it goes back to the history.
+    const replay = { id: "replay-1", index: 0, paused: false, ended: false } as ChatStageState["replay"];
+    rerender({ ...options, state: { ...options.state, replay } });
+    rerender(options);
+    expect(result.current.activeReplay).toBeNull();
+    act(() => result.current.exitReplay(true));
+    expect(result.current.historyDialogOpen).toBe(true);
+    expect(result.current.historyVisit).toBe(visit);
+
+    act(() => result.current.closeHistoryDialog());
+    act(() => result.current.openHistoryDialog());
+    expect(result.current.historyVisit).not.toBe(visit);
+  });
+
   it("replays voice segments sequentially, stops superseded audio, and toasts on failure", async () => {
     const audioInstances: Array<{
       onended: (() => void) | null;

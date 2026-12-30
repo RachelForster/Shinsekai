@@ -1,0 +1,58 @@
+.ui-checkbox {
+  display: inline-grid;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+  place-items: center;
+  border: 1.5px solid var(--color-border-hover);
+  border-radius: 5px;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ui-checkbox::after {
+  width: 5px;
+  height: 9px;
+  margin-top: -2px;
+  border-right: 2px solid var(--m3-on-filled, var(--m3-on-primary, #ffffff));
+  border-bottom: 2px solid var(--m3-on-filled, var(--m3-on-primary, #ffffff));
+  content: "";
+  opacity: 0;
+  transform: rotate(45deg);
+}
+
+.ui-checkbox:hover:not(:disabled) {
+  border-color: var(--m3-filled, var(--m3-primary, var(--color-accent-primary)));
+}
+
+.ui-checkbox:checked,
+.ui-checkbox:indeterminate {
+  border-color: var(--m3-filled, var(--m3-primary, var(--color-accent-primary)));
+  background: var(--m3-filled, var(--m3-primary, var(--color-accent-primary)));
+}
+
+.ui-checkbox:checked::after {
+  opacity: 1;
+}
+
+.ui-checkbox:indeterminate::after {
+  width: 9px;
+  height: 2px;
+  margin-top: 0;
+  border: 0;
+  background: var(--m3-on-filled, var(--m3-on-primary, #ffffff));
+  opacity: 1;
+  transform: none;
+}
+
+.ui-checkbox:focus-visible {
+  outline: 2px solid var(--m3-filled, var(--m3-primary, var(--color-accent-primary)));
+  outline-offset: 2px;
+}
+
+.ui-checkbox:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}

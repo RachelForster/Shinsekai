@@ -4,9 +4,10 @@ from application.chat.dialog_formats import list_dialog_formats
 from application.chat.templates import (
     _generate_template_summary,
     _list_templates,
-    _load_template_session_payload,
+    _load_template_setup_payload,
     _load_user_prompt_presets,
     _save_template_session_payload,
+    _save_template_setup_draft_payload,
     _save_template_summary,
     _save_user_prompt_presets,
 )
@@ -34,7 +35,7 @@ def _list_dialog_format_rows(request: ApiRequest) -> JsonResponse:
 
 
 def _load_template_session(request: ApiRequest) -> JsonResponse:
-    return JsonResponse(_load_template_session_payload(request.state))
+    return JsonResponse(_load_template_setup_payload(request.state))
 
 
 def _save_template(request: ApiRequest) -> JsonResponse:
@@ -43,6 +44,10 @@ def _save_template(request: ApiRequest) -> JsonResponse:
 
 def _save_template_session(request: ApiRequest) -> JsonResponse:
     return JsonResponse(_save_template_session_payload(request.state, request.body))
+
+
+def _save_template_setup_draft(request: ApiRequest) -> JsonResponse:
+    return JsonResponse(_save_template_setup_draft_payload(request.state, request.body))
 
 
 def _generate_template(request: ApiRequest) -> JsonResponse:
@@ -103,6 +108,12 @@ TEMPLATE_ROUTES = (
         pattern="/api/templates/session",
         handler=_save_template_session,
         name="templates.session.save",
+    ),
+    Route(
+        methods=frozenset({"POST"}),
+        pattern="/api/templates/session/draft",
+        handler=_save_template_setup_draft,
+        name="templates.session.draft.save",
     ),
     Route(
         methods=frozenset({"POST"}),

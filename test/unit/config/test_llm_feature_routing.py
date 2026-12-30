@@ -394,7 +394,7 @@ def test_stage_cues_with_its_own_model_uses_that_models_flex_switch() -> None:
     assert resolve_feature_llm_factory_kwargs(main_model_with_flex, "stage_cues")["service_tier"] == "flex"
 
 
-AGENT_FEATURES = ("agent_main", "agent_quick")
+AGENT_FEATURES = ("agent_main", "agent_quick", "permission_check")
 
 
 @pytest.mark.parametrize("feature", AGENT_FEATURES)

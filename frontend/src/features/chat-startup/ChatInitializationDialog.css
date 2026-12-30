@@ -54,6 +54,18 @@
   filter: drop-shadow(0 12px 18px color-mix(in srgb, var(--color-shadow) 72%, transparent));
 }
 
+/* Dusk's catgirl is a drawing, not a pixel animation: she only breathes. */
+.chat-initialization-dialog__mascot img[src$=".png"] {
+  image-rendering: auto;
+  animation: chat-initialization-breathe 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes chat-initialization-breathe {
+  to {
+    translate: 0 -6px;
+  }
+}
+
 .chat-initialization-dialog__copy {
   z-index: 1;
   display: grid;
@@ -99,11 +111,16 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chat-initialization-dialog__mascot img {
+  .chat-initialization-dialog__mascot img[src$=".png"] {
+    animation: none;
+  }
+
+  /* An animated picture cannot be held still. */
+  .chat-initialization-dialog__mascot img[src$=".gif"] {
     visibility: hidden;
   }
 
-  .chat-initialization-dialog__mascot::after {
+  .chat-initialization-dialog__mascot:has(img[src$=".gif"])::after {
     color: var(--color-accent-primary);
     content: "🐾";
     font-size: 42px;

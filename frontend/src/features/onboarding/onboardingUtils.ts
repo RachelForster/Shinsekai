@@ -102,29 +102,13 @@ export function llmAutoFetchKey(
   ]);
 }
 
-export function mergeLlmFieldsIntoConfig(base: ApiConfig, draft: ApiConfig): ApiConfig {
-  const provider = (draft.llm_provider || "").trim() || base.llm_provider;
-  const baseUrl = (draft.llm_base_url ?? "").trim();
-  const baseUrls = { ...(base.llm_base_urls ?? {}), ...(draft.llm_base_urls ?? {}) };
-  if (provider && baseUrl) {
-    baseUrls[provider] = baseUrl;
-  }
-  return {
-    ...base,
-    llm_api_key: { ...(base.llm_api_key ?? {}), ...(draft.llm_api_key ?? {}) },
-    llm_base_url: baseUrl,
-    llm_base_urls: baseUrls,
-    llm_model: { ...(base.llm_model ?? {}), ...(draft.llm_model ?? {}) },
-    llm_provider: provider,
-  };
-}
-
 const CLOUD_TTS_DISPLAY_NAMES: Record<string, string> = {
   "browser-speech": "Browser Speech",
   cosyvoice: "CosyVoice",
   "elevenlabs-tts": "ElevenLabs",
   "fish-audio-cloud": "Fish Audio Cloud",
   "minimax-tts": "MiniMax Speech",
+  "moss-tts": "MOSS-TTS",
   "openai-tts": "OpenAI Speech",
   "qwen-tts": "Qwen TTS",
   "siliconflow-tts": "SiliconFlow Speech",

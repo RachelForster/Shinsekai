@@ -230,6 +230,7 @@ describe("ScreenSharePreflight", () => {
     expect(statusSpy).toHaveBeenLastCalledWith({ probe: true });
     fireEvent.click(screen.getByRole("button", { name: "选择共享窗口" }));
     expect(onStartSharing).toHaveBeenCalledTimes(1);
+    expect(statusSpy).toHaveBeenCalledTimes(4); // only a timed-out check is looked up again
 
     startSpy.mockClear();
     statusSpy

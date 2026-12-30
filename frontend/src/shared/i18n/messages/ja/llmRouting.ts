@@ -73,6 +73,9 @@ export const llmRoutingJaMessages: Record<LlmRoutingMessageKey, string> = {
   "api.schema.llmRouting.agentQuickTitle": "簡単なタスク",
   "api.schema.llmRouting.agentQuickDesc":
     "読み取り専用の確認や簡単な修正など軽いタスクに使うモデルです。速くて安いモデルを選んでください。既定ではメイン会話の Flex に従いません。",
+  "api.schema.llmRouting.permissionCheckTitle": "権限の判断",
+  "api.schema.llmRouting.permissionCheckDesc":
+    "権限レベルが「自動」のとき、アシスタントの操作を直接実行できるか、先に承認が必要かをこのモデルが評価します。高速で低コストのモデルで十分です。既定ではメイン会話の Flex に従いません。",
   "api.schema.llmRouting.provider": "プロバイダー",
   "api.schema.llmRouting.model": "モデル",
   "api.schema.llmRouting.modelPlaceholder": "空欄で既定のモデルを使用",

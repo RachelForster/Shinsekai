@@ -129,6 +129,12 @@ class ConfigManagerCharacterTarget:
             return self._remember(ensure_fn())  # type: ignore[return-value]
         return self._remember(self._cm.get_character_by_name(SELF_PERSONA_NAME))  # type: ignore[return-value]
 
+    def restore_self_persona(self) -> Character:
+        restore = getattr(self._row_backend(), "restore_self_persona", None)
+        if callable(restore):
+            return self._remember(restore())  # type: ignore[return-value]
+        return self.ensure_self_persona()
+
     def _find_list_entry(self, chars: list[Character], character: Character) -> Character | None:
         target_id = getattr(character, "id", None)
         for item in chars:

@@ -1,0 +1,187 @@
+/* The phone's Settings tab. Only a phone-sized screen ever renders it. */
+.settings-hub {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settings-hub__connect {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--m3-card-border);
+  border-radius: 20px;
+  background: var(--m3-card-bg);
+}
+
+.settings-hub__connect-icon {
+  display: grid;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+}
+
+.settings-hub__connect-icon > svg {
+  width: 22px;
+  height: 22px;
+}
+
+.settings-hub__connect-text {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-hub__connect-title {
+  overflow: hidden;
+  color: var(--color-text-primary);
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-hub__connect-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+/* The dot says at a glance whether the computer is there. */
+.settings-hub__connect:not([data-status="unpaired"]) .settings-hub__connect-status::before {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--color-text-muted);
+  content: "";
+}
+
+.settings-hub__connect[data-status="connected"] .settings-hub__connect-status::before {
+  background: var(--color-success);
+}
+
+.settings-hub__connect[data-status="connecting"] .settings-hub__connect-status::before {
+  background: var(--m3-filled);
+}
+
+.settings-hub__connect[data-status="offline"] .settings-hub__connect-status::before {
+  background: var(--color-warning);
+}
+
+.settings-hub__connect-button {
+  flex: none;
+  height: 48px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--m3-filled);
+  color: var(--m3-on-filled);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.settings-hub__connect-button--tonal {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+}
+
+.settings-hub__group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-hub__group-title {
+  margin: 10px 4px 0;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.settings-hub__card {
+  overflow: hidden;
+  border: 1px solid var(--m3-card-border);
+  border-radius: 20px;
+  background: var(--m3-card-bg);
+}
+
+.settings-hub__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  padding: 6px 12px 6px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.settings-hub__row + .settings-hub__row {
+  border-top: 1px solid var(--m3-card-border);
+}
+
+.settings-hub__row:active:not(.settings-hub__row--static) {
+  background: var(--m3-surface-container-highest);
+}
+
+.settings-hub__row:focus-visible {
+  outline: 2px solid var(--color-accent-primary);
+  outline-offset: -2px;
+}
+
+.settings-hub__row--static {
+  padding-right: 16px;
+}
+
+.settings-hub__row-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.settings-hub__row-status {
+  flex: none;
+  max-width: 55%;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-hub__row-status--attention {
+  color: var(--color-warning-text, var(--color-warning));
+  font-weight: 600;
+}
+
+.settings-hub__row-chevron {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--color-text-muted);
+}
+
+/* The sheet stays open while the colours are tried out, so they show behind it too. */
+.settings-hub__appearance .appearance-picker {
+  padding: 8px 16px 0;
+}

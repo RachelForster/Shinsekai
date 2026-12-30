@@ -372,6 +372,8 @@ class ConfigManager:
                 self_char = char
             else:
                 others.append(char)
+        if self_char is None and getattr(self.active_backend, "self_persona_removed", False):
+            return others
         return [self_char or build_default_self_persona(), *others]
 
     def ensure_self_persona_persisted(self) -> Character:
@@ -392,7 +394,9 @@ class ConfigManager:
         for char in self.config.characters:
             if character_name_key(char.name) == name_key:
                 return char
-        return self.get_self_persona() if is_self_persona_name(name) else None
+        if is_self_persona_name(name) and not getattr(self.active_backend, "self_persona_removed", False):
+            return self.get_self_persona()
+        return None
 
     def get_llm_api_config(self):
         return extract_llm_api_credentials(self.config.api_config)

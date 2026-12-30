@@ -50,5 +50,6 @@
   min-height: 22px;
   padding: 0 9px;
   border-radius: 999px;
+  color: inherit;
   font-size: 11px;
 }

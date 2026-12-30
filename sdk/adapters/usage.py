@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import logging
 import threading
 import time
@@ -56,6 +56,8 @@ class UsageEvent:
     reported_cost: float | None = None
     reported_currency: str = ""
     created_at: float = field(default_factory=time.time)
+    cast_key: str = ""
+    cast_label: str = ""
 
 
 UsageSink = Callable[[UsageEvent], None]
@@ -63,6 +65,29 @@ UsageSink = Callable[[UsageEvent], None]
 _sink_lock = threading.Lock()
 _sink: UsageSink | None = None
 _feature: ContextVar[str] = ContextVar("usage_feature", default="")
+
+
+# One active chat per runtime. Media workers do not inherit ContextVars.
+_chat_cast: tuple[str, str] = ("", "")
+_CHAT_FEATURES = frozenset({
+    "chat", "compact", "memory", "proactive", "perception", "stage_cues", "speech",
+    "image", "vision", "behavior", "plugin",
+})
+
+
+@contextmanager
+def usage_cast(key: str, label: str) -> Iterator[None]:
+    """Share the running chat's cast with its workers until shutdown completes."""
+    global _chat_cast
+    active = (key, label)
+    with _sink_lock:
+        _chat_cast = active
+    try:
+        yield
+    finally:
+        with _sink_lock:
+            if _chat_cast is active:
+                _chat_cast = ("", "")
 
 
 def bind_usage_sink(sink: UsageSink | None) -> None:
@@ -78,6 +103,9 @@ def report_usage(event: UsageEvent) -> None:
     if sink is None:
         return
     try:
+        key, label = _chat_cast
+        if key and not event.cast_key and event.feature in _CHAT_FEATURES:
+            event = replace(event, cast_key=key, cast_label=label)
         sink(event)
     except Exception:
         logger.debug("Usage sink rejected an event", exc_info=True)
@@ -131,6 +159,7 @@ __all__ = [
     "current_usage_feature",
     "is_loopback_host",
     "report_usage",
+    "usage_cast",
     "usage_feature",
     "usage_host",
 ]

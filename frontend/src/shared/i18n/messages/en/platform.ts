@@ -4,6 +4,10 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "error.llm_flex_capacity_exhausted":
     'Flex processing is out of capacity: {attempts} attempts on Flex failed and the request was not sent at the standard price. Try again later, or turn on "Allow standard price when capacity is short" in AI services → LLM.',
   "error.agent_report_replay_unavailable": "This task has no result the character can say again.",
+  "error.asset_folder_entity_not_found": "Asset entry not found: {name}.",
+  "error.asset_folder_invalid_request": "Invalid asset folder request.",
+  "error.asset_folder_open_failed": "Could not open the asset folder: {error}",
+  "error.asset_folder_prefix_missing": '"{name}" does not have a valid storage prefix configured.',
   "error.character_card_charx_invalid": "Invalid CHARX character card archive: {filename}.",
   "error.character_card_charx_missing_card": "Missing card.json inside CHARX archive: {filename}.",
   "error.character_card_invalid_payload": "Invalid Character Card JSON payload in {filename}.",
@@ -15,6 +19,7 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "error.chat_already_running": "Chat process is already running.",
   "error.chat_closing": "Chat session is closing. Please try again in a moment.",
   "error.chat_history_missing": "No chat history (*.json) found. Start a conversation first.",
+  "error.character_talk_failed": "No answer came back: {reason}",
   "error.chat_message_empty": "Message content cannot be empty.",
   "error.chat_no_history_file": "No linked chat history file.",
   "error.chat_not_ready": "Launch failed: real-time chat session is not ready yet. Please retry shortly.",
@@ -91,6 +96,9 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "plat.http.taskCancelled": "Task was cancelled.",
   "plat.http.taskEmptyResult": "Task completed without returning a result.",
   "plat.http.taskFailed": "Task failed.",
+  "plat.preview.talk.reply": "This is a preview, so I only repeat what you say: {text}",
+  "plat.preview.talk.handedOver": "Let me have a look. The result will show up here.",
+  "plat.preview.talk.result": "Done. This is a preview, so nothing was really checked.",
   "plat.preview.agent.reply":
     "This is a browser preview of assistant chat. Connect to the Shinsekai app to chat with your configured model.",
   "plat.preview.bg.defaultTag": "indoors, soft lighting, quiet atmosphere",
@@ -327,6 +335,7 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "plat.standalone.tts.speedRate": "Speech speed",
   "plat.standalone.tts.textLang": "Target speech language",
   "plat.standalone.turnFailed": "Chat request failed: {error}",
+  "plat.standalone.folderMoveFailed": "Not enough storage to move the files. The directory name stays as it was.",
   "plat.standalone.vfsMissingUpload": "Uploaded asset not found: {path}",
   "plat.standalone.voiceSmartPickUnsupported":
     "Smart folder voice picking requires local ONNX models and the desktop/backend runtime.",

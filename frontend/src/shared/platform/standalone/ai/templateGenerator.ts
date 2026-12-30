@@ -119,16 +119,6 @@ export function generateStandaloneDialogSystemTemplate(options: GenerateTemplate
     throw new PlatformRequestError(t("err_no_characters"), 400, "no_valid_characters");
   }
 
-  let selfPersonaSetting = "";
-  let selfPersonaName = "";
-  if (!playerCharacter && !playerObj && !cast.some((c) => isSelfPersonaCharacter(c))) {
-    const selfChar = findSelfPersona(allCharacters);
-    if (selfChar) {
-      selfPersonaSetting = (selfChar.character_setting ?? "").trim();
-      selfPersonaName = (selfChar.name ?? "").trim();
-    }
-  }
-
   const promptMode = String(input.characterPromptMode ?? "")
     .trim()
     .toLowerCase();
@@ -244,8 +234,6 @@ export function generateStandaloneDialogSystemTemplate(options: GenerateTemplate
     playerCharacter,
     playerObj,
     readPlayerSpeech,
-    selfPersonaName,
-    selfPersonaSetting,
     t,
     targetVoiceDisplay,
     usesVibe,

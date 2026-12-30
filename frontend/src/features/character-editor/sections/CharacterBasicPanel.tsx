@@ -1,11 +1,13 @@
 import { useCallback, useRef } from "react";
 
 import { DEFAULT_CHARACTER_COLOR } from "../../../shared/constants";
+import { useIsPhoneViewport } from "../../../shared/hooks/useIsPhoneViewport";
 import { definePageSection, type PageSectionProps } from "../../../shared/ui";
 import { CharacterBasicSection } from "../CharacterBasicSection";
 import type { CharacterPageContext, CharacterSectionSlot } from "../characterContext";
 
 export function CharacterBasicPanel({ ctx, id }: PageSectionProps<CharacterPageContext>) {
+  const isPhone = useIsPhoneViewport();
   const colorInputRef = useRef<HTMLInputElement | null>(null);
   const colorPickerValue = /^#[0-9a-fA-F]{6}$/.test(ctx.draft.color || "") ? ctx.draft.color : DEFAULT_CHARACTER_COLOR;
   const setColorInputElement = useCallback((element: HTMLInputElement | null) => {
@@ -19,6 +21,7 @@ export function CharacterBasicPanel({ ctx, id }: PageSectionProps<CharacterPageC
     <CharacterBasicSection
       colorPickerValue={colorPickerValue}
       draft={ctx.draft}
+      savedId={ctx.selected ? ctx.selected.id : null}
       id={id}
       identityConfirmDisabled={ctx.aiActionPending}
       identitySavingField={ctx.identitySavingField}
@@ -33,7 +36,10 @@ export function CharacterBasicPanel({ ctx, id }: PageSectionProps<CharacterPageC
       onDelete={ctx.requestCharacterDelete}
       onPickColor={openColorPicker}
       onPronunciationTextChange={ctx.setPronunciationText}
+      onResetPersona={ctx.selfPersonaReset.request}
+      resetPersonaDisabled={ctx.selfPersonaReset.pending}
       pronunciationText={ctx.pronunciationText}
+      showDeletionActions={!isPhone}
       spritePrefixDirty={ctx.spritePrefixDirty}
       spritePrefixError={ctx.liveSpritePrefixError}
     />

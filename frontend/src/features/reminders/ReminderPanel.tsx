@@ -22,6 +22,7 @@ import {
 } from "../../shared/desktop/remindersApi";
 import { translateMessage, type FrontendLanguage, type MessageKey } from "../../shared/i18n";
 import { applyThemeColor } from "../../shared/theme/appTheme";
+import { restoreColorScheme } from "../../shared/theme/colorScheme";
 import { ReminderEditor } from "./ReminderEditor";
 import { CompactReminderCard } from "./CompactReminderCard";
 import { useReminderAudio } from "./useReminderAudio";
@@ -90,19 +91,10 @@ export function ReminderPanel() {
     let stopped = false;
     let unlisten: (() => void) | undefined;
     let unlistenUpdates: (() => void) | undefined;
-    const syncScheme = () => {
-      try {
-        const scheme = localStorage.getItem("shinsekai-color-scheme");
-        if (scheme === "light" || scheme === "dark") document.documentElement.dataset.colorScheme = scheme;
-      } catch {
-        /* Use the system color scheme when storage is unavailable. */
-      }
-    };
-    syncScheme();
-    window.addEventListener("storage", syncScheme);
+    restoreColorScheme();
     void onRemindersChanged(() => {
       setManagement(false);
-      syncScheme();
+      restoreColorScheme();
       void refresh();
     })
       .then((cleanup) => {
@@ -132,7 +124,6 @@ export function ReminderPanel() {
       unlistenUpdates?.();
       window.clearInterval(timer);
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener("storage", syncScheme);
       document.documentElement.classList.remove("reminder-surface");
     };
   }, [refresh]);

@@ -1,6 +1,6 @@
 import { installMissingRuntimeDependency } from "../../../entities/chat/repository";
 import { downloadModelAsset } from "../../../entities/model-assets/repository";
-import { getPerceptionStatus } from "../../../entities/perception/repository";
+import { getPerceptionStatus, startPerceptionLocalServer } from "../../../entities/perception/repository";
 import { DEFAULT_PERCEPTION_MODEL } from "../../../shared/platform/perceptionModel";
 import type {
   ModelAssetRef,
@@ -77,6 +77,30 @@ export function isStaleManagedLocalServer(response: PerceptionStatusResponse, lo
     response.localServer.state === "running" &&
     isSameLocalTarget(response.localServer, response.config),
   );
+}
+
+/** The local service is installed and simply not running: sharing needs it started. */
+export function canStartStoppedLocalServer(response: PerceptionStatusResponse): boolean {
+  const local = isLocalPerceptionBaseUrl(response.config?.baseUrl);
+  return (
+    local &&
+    !response.health?.ok &&
+    !isLocalServerUnsupportedByResponse(response) &&
+    !isStaleManagedLocalServer(response, local) &&
+    response.localServer?.state !== "starting" &&
+    (!response.setup || response.setup.status === "ready")
+  );
+}
+
+/** Sharing went ahead before the check had started the service; start it all the same. */
+export async function startSkippedLocalServer(): Promise<void> {
+  try {
+    if (canStartStoppedLocalServer(await getPerceptionStatus({ probe: true }))) {
+      await startPerceptionLocalServer();
+    }
+  } catch {
+    // The stage keeps saying that nobody is watching while the service cannot be reached.
+  }
 }
 
 export function isServerTerminalFailure(server: PerceptionLocalServerStatus | undefined): boolean {

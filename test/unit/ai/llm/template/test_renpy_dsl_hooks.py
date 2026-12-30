@@ -129,7 +129,6 @@ def test_renpy_prompt_tracks_all_template_switches_and_media_modes(
         ({"use_llm_translation": True}, "| tr ", ("cot:", "\nscene ", "narr ")),
         ({"use_narration": True}, 'narr "', ("cot:", "\nscene ", "menu:")),
         ({"use_stat": True}, "stat ", ("cot:", "\nscene ", "menu:")),
-        ({"use_cg": True}, "cg ", ("cot:", "\nscene ", "menu:")),
         ({"use_choice": True}, "menu:", ("cot:", "\nscene ", "stat ")),
     )
     for overrides, expected_token, excluded in switch_matrix:
@@ -137,6 +136,9 @@ def test_renpy_prompt_tracks_all_template_switches_and_media_modes(
         assert expected_token in rendered
         for token in excluded:
             assert token not in rendered
+    # The reply carries no CG lines: the role draws with its draw_picture tool.
+    rendered, _ = gen.generate_chat_template(**{**base_kwargs, "use_cg": True})
+    assert "\ncg " not in rendered
 
     # Full sprite IDs & semantic mode adapt scene/bgm/say schema lines
     _configure_fake_assets(monkeypatch, language, sprite_count=105)

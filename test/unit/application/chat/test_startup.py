@@ -46,8 +46,9 @@ class _TtsManager:
 
 
 class _T2iManager:
-    def __init__(self, adapter) -> None:
+    def __init__(self, adapter, *, provider: str = "") -> None:
         self.adapter = adapter
+        self.provider = provider
 
 
 class _InitChatContext:
@@ -181,6 +182,7 @@ def test_create_context_assembles_providers_messages_and_hooks(monkeypatch) -> N
     assert context.tts_manager.adapter == "tts-adapter"
     assert context.tts_manager.language == "ja"
     assert context.t2i_manager.adapter == "t2i-adapter"
+    assert context.t2i_manager.provider == "comfyui-custom"  # The name the adapter was created under.
     assert context.plugin_manager is plugin_manager
     assert bound == [plugin_manager]
     assert [kind for kind, _kwargs in calls] == ["t2i", "tts", "llm"]

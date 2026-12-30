@@ -107,8 +107,8 @@ def test_renamed_self_persona_prompts_use_actual_name_and_identity_note(
         False,
         False,
     )
-    assert expected_bg_named in bg_template
-    assert "Observatory astronomy student." in bg_template
+    assert expected_bg_named not in bg_template
+    assert "Observatory astronomy student." not in bg_template
 
 
 def test_strip_self_persona_block_and_runtime_cast_override_across_locales() -> None:

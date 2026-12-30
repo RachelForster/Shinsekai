@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { loadAgentImage } from "./loadAgentImage";
+import { agentScreenshot, loadAgentImage } from "./loadAgentImage";
 import { AgentPanel } from "../../../features/agent/AgentPanel";
 import { AgentDrawer } from "../../../features/agent/AgentDrawer";
 import { createAgentPreviewPlatform } from "../../../shared/platform/agentPreviewPlatform";
@@ -34,22 +34,39 @@ describe("Agent conversation", () => {
     mocks.getPlatform.mockReturnValue({ agent: api });
   });
 
-  const screenshot = () =>
-    new File(
-      [
-        Uint8Array.from(
-          atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="),
-          (c) => c.charCodeAt(0),
-        ),
-      ],
-      "shot.png",
-      { type: "image/png" },
-    );
+  it.each([true, false])("checks whether the paused queue needs the built-in model (%s)", async (needsBuiltin) => {
+    const snapshot = await api.runtime();
+    api.runtime = vi.fn().mockResolvedValue({
+      ...snapshot,
+      queuePaused: true,
+      queueNeedsBuiltin: needsBuiltin,
+      modelRef: null,
+      configurationChanged: true,
+    });
+    renderPanel();
+    const resume = await screen.findByRole("button", { name: "Resume queued tasks" });
+    expect(screen.getByRole("button", { name: "New session" })).toBeDisabled();
+    if (needsBuiltin) expect(resume).toBeDisabled();
+    else expect(resume).toBeEnabled();
+  });
+
+  it("explains missing built-in settings without blocking external tasks", async () => {
+    const snapshot = await api.runtime();
+    api.runtime = vi.fn().mockResolvedValue({
+      ...snapshot,
+      modelRef: null,
+      executors: [{ id: "builtin", configured: false }],
+    });
+    renderPanel();
+    await screen.findByText(/External executors use their own accounts/);
+    expect(screen.getByRole("button", { name: "New session" })).toBeDisabled();
+  });
+
   async function pasteScreenshot(load = true) {
     await api.createSession();
     renderPanel();
     const box = await screen.findByRole("textbox", { name: "Message" });
-    fireEvent.paste(box, { clipboardData: { files: [screenshot()] } });
+    fireEvent.paste(box, { clipboardData: { files: [agentScreenshot()] } });
     const img = await screen.findByRole("img", { name: "Attach image" });
     const send = screen.getByRole("button", { name: "Send" });
     if (load) {

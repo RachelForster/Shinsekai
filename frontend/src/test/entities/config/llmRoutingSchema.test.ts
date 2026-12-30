@@ -70,6 +70,7 @@ describe("llmRoutingSchema", () => {
       "stage_cues",
       "agent_main",
       "agent_quick",
+      "permission_check",
     ]);
   });
 

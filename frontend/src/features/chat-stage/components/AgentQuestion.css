@@ -1,0 +1,149 @@
+/*
+ * The assistant's question (StageChoiceBox) stands above the dialog, the name tag and the toolbar tab (their top edges
+ * are measured by useStageDockMetrics), and is as wide and as large as the chat's own choices.
+ */
+.agent-question {
+  position: absolute;
+  bottom: calc(
+    max(
+        var(--chat-dock-top-offset, 0px),
+        var(--chat-dock-body-top-offset, 0px) + 32px,
+        var(--stage-control-stack-height)
+      ) +
+      12px
+  );
+  left: 50%;
+  z-index: 1;
+  display: grid;
+  width: min(var(--chat-options-max-width), var(--chat-input-resolved-width), 640px);
+  box-sizing: border-box;
+  gap: 8px;
+  transform: translateX(-50%) scale(var(--chat-dialog-composed-scale, 1));
+  transform-origin: bottom center;
+  text-align: left;
+}
+
+.agent-question__text {
+  padding: 10px 12px 12px 16px;
+  margin-inline: clamp(4px, 0.8vw, 10px);
+  border: 1px solid var(--chat-option-border-color, var(--stage-line));
+  border-radius: 14px;
+  color: var(--chat-option-color);
+  background: var(--chat-option-background);
+  box-shadow: 0 6px 18px var(--stage-shadow);
+  backdrop-filter: blur(14px);
+  font-size: 14px;
+  line-height: 1.55;
+  user-select: text;
+  -webkit-user-select: text;
+  text-wrap: pretty;
+}
+
+.agent-question[data-tone="warning"] .agent-question__text {
+  border-color: #f0a63a;
+}
+
+.agent-question[data-tone="warning"] .agent-question__text header strong {
+  color: #f0a63a;
+}
+
+.agent-question__text header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.agent-question__text header span {
+  opacity: 0.72;
+}
+
+.agent-question__text header button {
+  display: inline-grid;
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.agent-question__text header button:is(:hover, :focus-visible) {
+  background: color-mix(in oklch, currentColor 14%, transparent);
+}
+
+.agent-question__text header svg {
+  width: 15px;
+  height: 15px;
+}
+
+.agent-question__text p {
+  max-height: 24svh;
+  margin: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  white-space: pre-line;
+}
+
+.agent-question .agent-question__error {
+  margin-top: 6px;
+  color: var(--color-danger, #ff8a9a);
+}
+
+.agent-question .options-layer__scroll {
+  padding-block: 0;
+}
+
+.agent-question__reply {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-inline: clamp(4px, 0.8vw, 10px);
+  border: 1px solid var(--chat-option-border-color, var(--stage-line));
+  border-radius: 14px;
+  color: var(--chat-option-color);
+  background: var(--chat-option-background);
+}
+
+.agent-question__reply textarea {
+  min-width: 0;
+  max-height: 160px;
+  flex: 1 1 auto;
+  padding: 4px;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.agent-question-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  font-size: 12px;
+}
+
+/* Phone portrait: fingers, and the full width of the choices there. */
+.chat-stage[data-phone-layout="true"] .agent-question {
+  width: calc(var(--stage-vw, 100vw) - 2 * var(--mobile-stage-gutter));
+}
+
+.chat-stage[data-phone-layout="true"] .agent-question .options-layer__button {
+  min-height: 48px;
+}
+
+.chat-stage[data-phone-layout="true"] .agent-question__text header button {
+  width: 40px;
+  height: 40px;
+}

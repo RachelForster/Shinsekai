@@ -20,7 +20,7 @@
 
 1. **“格式是数据，而非字段”的可扩展内核**：共享层只理解“当前激活哪个格式 ID、选择第几条资源、该格式声明了哪些能力标志（`mouth`/`blink`/`motion`/`sampling`）”，不理解任何特定格式的内部参数、骨骼或表达式。新增一个动态形象格式只需新增后端 `core/media/avatar/<fmt>.py` 与前端 `modules/character-visual/adapters/<fmt>/`，无需修改 `Character` 数据模型、编号/标签/语音查找、舞台事件或通用编辑器。
 2. **前后端严格边界隔离**：前端渲染完全封装在独立模块 `frontend/src/modules/character-visual/`（仅经 `index.ts` 对外暴露）；后端依赖校验、受控路径授权（`/api/avatar/file`、`/api/avatar/runtime/file`）与 `.dependencies.json` 索引生成统一在宿主层完成，绝不放宽普通 `/api/media` 扩展名策略。
-3. **跨格式统一演出链路**：通过统一语音路由（`voiceRoute.ts`）、静态/视频口型补丁（`SpriteMouthMedia`）、说话头部微动（`TalkingHeadMotion`）、过渡视频端点校准（`TransitionMedia`）与 `.char` 角色包往返契约，让全部 5 类形象（静态图、MP4/WebM、Live2D、MMD、VRM）共享一致的舞台演出与导入导出体验。
+3. **跨格式统一演出链路**：通过统一语音路由（`voiceRoute.ts`）、静态/视频口型补丁（`SpriteMouthMedia`）、共享微动原语（`TalkingHeadMotion`、`BreathingMotion`、`GazeMotion`、`BlinkMotion`）、过渡视频端点校准（`TransitionMedia`）与 `.char` 角色包往返契约，让全部 5 类形象（静态图、MP4/WebM、Live2D、MMD、VRM）共享一致的舞台演出与导入导出体验。
 
 ### 非目标（Non-goals）
 
@@ -72,10 +72,10 @@ flowchart LR
 
 ### 3.2 后端适配器与 HTTP 契约（`sdk/adapters/avatar.py` & Bridge 路由）
 
-- **`ModelAssetAdapter(ABC)`**：定义 `inspect(model_path)`、`parse_state(state_path)`、`state_files(model, state)`、可选批量预设导入 `import_state(model, source, relative_path, base_state)`，以及可选类属性 `runtime_installer: ClassVar[ModelRuntimeInstaller | None]`（供需要用户自装 SDK 的格式如 `l2d` 声明安装与完整性校验逻辑）。
-- **受控资源索引（`core/media/avatar/state_dependencies.py`）**：保存模型状态或导入 `.char` 包时，宿主调用对应适配器验证全部依赖并生成 `.dependencies.json` 边车索引；`/api/avatar/file` 仅校验该索引与受管目录白名单，拒绝包外引用、网络 URL 与路径穿越。
+- **`ModelAssetAdapter(ABC)`**：定义 `inspect(model_path)`、`parse_state(state_path)`、`state_files(model, state)`、可选批量预设导入 `import_state(model, source, relative_path, base_state)`、可选开箱预设自动探测 `default_states(model_path) -> tuple[ModelBootstrapState, ...]`，以及可选类属性 `runtime_installer: ClassVar[ModelRuntimeInstaller | None]`（供需要用户自装 SDK 的格式如 `l2d` 声明安装与完整性校验逻辑）。
+- **受控资源索引（`core/media/avatar/state_dependencies.py`）**：保存模型状态、导入自动生成初始预设或导入 `.char` 包时，宿主调用对应适配器验证全部依赖并生成 `.dependencies.json` 边车索引；`/api/avatar/file` 仅校验该索引与受管目录白名单，拒绝包外引用、网络 URL 与路径穿越。
 - **现行 Bridge API**：
-  - 模型与状态管理（`frontend_bridge_core/routes/character_routes.py`）：`POST /api/characters/model/import`、`POST /api/characters/model/state`、`POST /api/characters/model/states/import`（批量导入 `.vpd`/`.vmd`/`.vrma`）、`POST /api/characters/model/states/delete`；
+  - 模型与状态管理（`frontend_bridge_core/routes/character_routes.py`）：`POST /api/characters/model/import`（导入模型并按格式 `default_states()` 自动生成基础情绪预设）、`POST /api/characters/model/state`、`POST /api/characters/model/states/import`（批量导入 `.vpd`/`.vmd`/`.vrma`）、`POST /api/characters/model/states/bootstrap`（一键补齐缺失基础预设，支持去重与前端纯参数回退校验）、`POST /api/characters/model/states/delete`；
   - 可选运行时安装（`avatar_runtime_routes.py`）：`POST /api/avatar/runtime/{format}/{status,prepare,install}`；
   - 受控静态资源读取（`routes/file_transport.py`）：`GET /api/avatar/file`、`GET /api/avatar/runtime/file`。
 
@@ -93,7 +93,7 @@ flowchart LR
 
 所有形象统一由前端 `voiceAnalyser.ts` 提取当前角色语音振幅，经 `modules/character-visual/voiceRoute.ts` 分发：
 1. **静态 / 视频立绘口型补丁（`core/sprite/mouth/` + `config/sprites/mouth.py` + `SpriteMouthMedia.tsx`）**：离线预处理生成便携 v1 口型包（`manifest.json <= 2 MB` + `mouth-closed/half/open.png`，支持最长 12s / 720 帧 / 60fps 逐帧 6 元素仿射矩阵、`sourceFingerprint` SHA-256 绑定与用户微调 `correction`），经 `/api/characters/sprites/mouth/profile` 加载；播放时通过 `requestVideoFrameCallback`（回退 `video.currentTime`）同步帧并结合 65ms 迟滞平滑切换嘴型补丁。
-2. **动态模型口型与说话头部微动（`TalkingHeadMotion`）**：`routeAvatarVoice(name, level)` 同时驱动 `session.setSpeechLevel?.(value)`（在 L2D `ParamAngleX/Y/Z` 与 MMD `頭/首` 骨骼叠加轻微自然晃动）及受 `capabilities.mouth` 门控的 `session.setMouthOpen(value)`；语音结束时 `routeAvatarSpeechEvent(name, "finished")` 自动归零口型并归位头部姿态。
+2. **动态模型口型、多嘴型 Viseme 与说话头部微动（`TalkingHeadMotion`）**：`routeAvatarVoice(name, level)` 驱动 `session.setSpeechLevel?.(value)` 及受 `capabilities.mouth` 门控的 `session.setMouthOpen(value)`；同时 `voiceAnalyser.ts` 复用已挂载的 `AnalyserNode` 基于 F1/F2 语音共振峰频带估算 5 元音权重（`aa / ih / ou / ee / oh`），经 `routeAvatarMouthVisemes()` 分发至支持 `session.setMouthVisemes?.()` 的动态适配器（VRM / MMD / Live2D），无多嘴型绑定或用户自定义单嘴型时自动平滑回退至标量 `setMouthOpen`。语音结束或停止时自动归零口型/元音并归位头部姿态。
 
 ### 4.2 过渡视频端点校准（`core/sprite/transition_presentation.py` + `transitionPresentation.ts`）
 

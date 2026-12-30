@@ -226,6 +226,12 @@
     font-size: var(--text-base);
   }
 
+  /* The character chips of the shared picker are things to tap too. */
+  .app-shell .template-character-grid .template-character-card,
+  .dialog .template-character-grid .template-character-card {
+    min-height: 44px;
+  }
+
   .app-shell .template-options-panel .segmented-radio__surface {
     min-height: 44px;
     font-size: var(--text-base);
@@ -247,7 +253,7 @@
     border-radius: 0;
     background: light-dark(
       color-mix(in oklab, var(--theme-accent) 2.5%, rgb(255 255 255 / 0.94)),
-      rgb(23 23 26 / 0.92)
+      color-mix(in oklab, var(--m3-card-bg) 92%, transparent)
     );
     box-shadow: 0 -4px 16px light-dark(rgb(0 0 0 / 0.04), rgb(0 0 0 / 0.24));
     backdrop-filter: blur(16px);
@@ -290,9 +296,28 @@
   }
 
   .app-shell .effect-audio-row {
-    grid-template-columns: 28px 32px minmax(0, 1fr);
+    grid-template-columns: 44px 32px minmax(0, 1fr);
     gap: var(--mobile-space-2);
     padding: var(--mobile-inner-padding);
+  }
+
+  /* The label is what a finger hits; the box itself stays small. */
+  .app-shell :is(.effect-audio-list__check, .effect-image-row__check) {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* A block, not a flex box, so that a long file name ends in an ellipsis. */
+  .app-shell .effect-audio-row .effect-audio-list__filename {
+    display: block;
+  }
+
+  .app-shell .effect-audio-row .effect-audio-list__filename > svg {
+    width: 16px;
+    height: 16px;
+    margin-inline-end: 6px;
+    color: var(--color-accent-primary);
+    vertical-align: -3px;
   }
 
   .app-shell .effect-audio-list__prompt,
@@ -302,7 +327,7 @@
   }
 
   .app-shell .effect-image-row {
-    grid-template-columns: 28px 96px minmax(0, 1fr);
+    grid-template-columns: 44px 96px minmax(0, 1fr);
     gap: var(--mobile-space-2);
     padding: var(--mobile-inner-padding);
   }

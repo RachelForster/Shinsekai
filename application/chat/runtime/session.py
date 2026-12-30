@@ -10,6 +10,7 @@ import threading
 import time
 from typing import Any
 
+from application.usage.cast import meter_chat
 from application.chat.capabilities import (
     SessionCapabilitySet,
     SessionRuntimeCapabilityContext,
@@ -380,7 +381,8 @@ class StreamingChatSession(_BaseChatSession):
             self._start_live_comments()
             self._log_ready()
 
-        self._run_session_lifecycle(setup)
+        with meter_chat(self.startup, self.args):
+            self._run_session_lifecycle(setup)
 
     def _configure_stream_runtime(self) -> None:
         from application.chat.runtime.stream_wiring import wire_streaming_session
@@ -485,7 +487,8 @@ class HeadlessChatSession(_BaseChatSession):
             self.initialization.complete()
             print(f"Workflow started: {self.args.workflow or 'default'}")
 
-        self._run_session_lifecycle(setup)
+        with meter_chat(self.startup, self.args):
+            self._run_session_lifecycle(setup)
 
     def _shutdown(self) -> None:
         _rb.shutdown_headless_session(self)

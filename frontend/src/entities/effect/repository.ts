@@ -1,4 +1,5 @@
 import { getPlatform } from "../../shared/platform/platform";
+import type { ShinsekaiPlatform } from "../../shared/platform/types";
 import type { Effect } from "../config/types";
 
 export const effectsQueryKey = ["effects"] as const;
@@ -35,8 +36,8 @@ export function importEffects(items: File[] | string[]) {
   return getPlatform().effects.import(items);
 }
 
-export function exportEffect(name: string) {
-  return getPlatform().effects.export(name);
+export function exportEffect(...args: Parameters<ShinsekaiPlatform["effects"]["export"]>) {
+  return getPlatform().effects.export(...args);
 }
 
 export function uploadEffectAudio(input: { audioTags: string; name: string; paths: string[] }) {

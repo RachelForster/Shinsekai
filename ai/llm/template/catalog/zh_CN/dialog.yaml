@@ -246,6 +246,7 @@ xml_r_bgm_vibe: 'BGM 切换（{bgm_t}）：使用 <bgm vibe="音乐情绪、节�
 xml_r_sequence: '标签序列：所有对白与舞台事件按时间顺序连续输出为多个 XML/HTML 标签，整轮回复至少包含两个舞台标签。'
 xml_r_dialog_max_items: '回合长度：同一轮回复中，舞台标签总数不得超过 {n} 个。'
 xml_r_narration: '{narr}标签：使用 <narr>...</narr> 描写场景变化、人物动作与环境气氛（不可附带立绘编号）。'
+xml_r_narration_directed: '{narr}标签：使用 <narr>...</narr> 描写场景、时间的变化和周围环境（不可附带立绘编号）。说话角色自己的动作和神情只写进当句的 act，不要用 <narr> 描写；也不要每条回复都用它开头。'
 xml_r_choice_pos: '选项位置：整轮输出的最后一个舞台标签必须是 <choice>...</choice>（对应 {choice}）。'
 xml_r_choice_format: '选项格式：{choice} 使用 <choice>选项一 / 选项二 / 选项三</choice>（或嵌套 <option>...</option>），只写供玩家选择的短句，不要额外加序号或说明。'
 xml_r_stats: '数值显示：{stat} 标签宜放在剧情前段：<stat>icon|label|value|max</stat>（max 可省略）。可用 icon：heart、shield、zap、star、sparkles、target、coins、clock、gauge，多条以换行分隔。'

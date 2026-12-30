@@ -29,6 +29,10 @@
 }
 
 /* One line across the top: the title with the count beside it, then the actions. */
+.chat-history-dialog .chat-stage-modal__title {
+  color: var(--history-text);
+}
+
 .chat-history-dialog .chat-stage-modal__header {
   padding-block: 11px;
 }

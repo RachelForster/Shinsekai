@@ -1,4 +1,4 @@
-"""With the stage director on, the reply describes CG scenes; with it off, the old prompt rules stay."""
+"""The reply no longer carries CG lines: the role draws with its draw_picture tool."""
 
 from __future__ import annotations
 
@@ -83,34 +83,17 @@ def _text(key: str, language: str) -> str:
 
 @pytest.mark.parametrize("language", ("zh_CN", "en", "ja"))
 @pytest.mark.parametrize("output_format", tuple(RULES))
-def test_director_on_asks_the_reply_for_a_scene_description(monkeypatch, language: str, output_format: str) -> None:
-    _use_config(monkeypatch, language, ApiConfig(stage_director_enabled=True))
-    old_rule, scene_rule, old_example, scene_example = RULES[output_format]
-
-    text = _template(output_format)
-
-    assert _text(scene_rule, language) in text
-    assert _text(old_rule, language) not in text
-    assert "masterpiece" not in text
-    if scene_example is not None:
-        assert _text(scene_example, language) in text
-        assert _text(old_example, language) not in text
-
-
-@pytest.mark.parametrize("language", ("zh_CN", "en", "ja"))
-@pytest.mark.parametrize("output_format", tuple(RULES))
-@pytest.mark.parametrize("api_config", (ApiConfig(stage_director_enabled=False), None))
-def test_director_off_keeps_the_image_prompt_rule(monkeypatch, language: str, output_format: str, api_config) -> None:
+@pytest.mark.parametrize("api_config", (ApiConfig(stage_director_enabled=True), ApiConfig(stage_director_enabled=False), None))
+def test_the_reply_carries_no_cg_lines_even_with_cg_on(monkeypatch, language: str, output_format: str, api_config) -> None:
+    """Pictures come from the role's draw_picture tool, with or without the director."""
     _use_config(monkeypatch, language, api_config)
-    old_rule, scene_rule, old_example, scene_example = RULES[output_format]
 
     text = _template(output_format)
 
-    assert _text(old_rule, language) in text
-    assert _text(scene_rule, language) not in text
-    if old_example is not None:
-        assert _text(old_example, language) in text
-        assert _text(scene_example, language) not in text
+    for key in RULES[output_format]:
+        if key is not None:
+            assert _text(key, language) not in text
+    assert "masterpiece" not in text
 
 
 @pytest.mark.parametrize("output_format", tuple(RULES))

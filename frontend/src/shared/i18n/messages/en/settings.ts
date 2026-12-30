@@ -55,10 +55,9 @@ export const settingsEnMessages: Record<SettingsMessageKey, string> = {
   "api.links.link4": "Genie TTS for CPU-friendly inference",
   "api.links.link5": "ModelScope: Genie TTS Server bundle",
   "api.links.title": "Resources & links",
-  "api.language.darkMode": "Dark mode",
   "api.language.field": "Interface language",
   "api.language.hint": "Takes effect immediately. Standalone desktop chat windows apply it after the next launch.",
-  "api.language.title": "Interface language",
+  "api.language.title": "Language and appearance",
   "api.llm.apiKey": "LLM API Key",
   "api.llm.baseUrl": "LLM base URL",
   "api.llm.connected": "Connected",
@@ -283,7 +282,7 @@ export const settingsEnMessages: Record<SettingsMessageKey, string> = {
   "api.tts.modeOff": "Disabled",
   "api.tts.modeOffHint": "Show character dialogue text only without synthesizing voice audio.",
   "api.tts.modeCloud": "Cloud API",
-  "api.tts.modeCloudHint": "Use SiliconFlow, OpenAI, Qwen, MiniMax, Fish Audio, ElevenLabs, or remote Kaggle.",
+  "api.tts.modeCloudHint": "Use SiliconFlow, OpenAI, Qwen, MiniMax, MOSS, Fish Audio, ElevenLabs, or remote Kaggle.",
   "api.tts.modeLocal": "Local / Self-hosted",
   "api.tts.modeLocalHint": "Connect desktop GPT-SoVITS, Genie TTS, Fish Audio, IndexTTS, or Qwen3-TTS.",
   "api.tts.localUnavailableOnMobile":
@@ -311,6 +310,10 @@ export const settingsEnMessages: Record<SettingsMessageKey, string> = {
   "api.tts.cloud.extra.voice": "Default Voice ID",
   "api.tts.cloud.extra.voiceDesc":
     "Default voice preset or ID; overridden by per-character voice mappings when matched.",
+  "api.tts.cloud.extra.mossModelDesc":
+    "2.0 Pro is the most expressive; 2.0 Flash starts sooner; 1.5 Flash speaks Cantonese; 1.0 Pro cannot be told the language.",
+  "api.tts.cloud.extra.mossVoiceDesc":
+    "Copy the ID with the copy icon on a card in the MOSS voice library. To use your own voice, register it on the MOSS site first.",
   "api.tts.cloud.extra.characterVoices": "Character Voice Map",
   "api.tts.cloud.extra.characterVoicesDesc":
     "Assign dedicated voice IDs per character; click Edit to configure them in a table dialog.",

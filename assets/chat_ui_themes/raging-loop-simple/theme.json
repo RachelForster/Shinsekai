@@ -8,7 +8,7 @@
     "ja": "レイジングループ・シンプル"
   },
   "author": "Shinsekai",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "preview": "preview.svg",
   "description": {
     "zh_CN": "以深色半透明台词框、左侧角色名与浅蓝操作高亮构成的简易人狼村风格主题。",
@@ -60,6 +60,8 @@
       "borderRadius": "0px",
       "color": "#f7fcff",
       "frameWidthPx": 16,
+      "frameOutsetPx": 10,
+      "boxShadow": "none",
       "gap": 10,
       "hover": {
         "background": "transparent",
@@ -114,6 +116,13 @@
     },
     "typewriter": {
       "cps": 32
+    },
+    "tiers": {
+      "phone": {
+        "dialog": {
+          "background": "rgba(7, 17, 27, 0.82)"
+        }
+      }
     }
   }
 }

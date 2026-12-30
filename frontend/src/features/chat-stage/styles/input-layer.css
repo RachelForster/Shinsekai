@@ -21,7 +21,7 @@
   color: var(--chat-input-color, #f7f1f0);
   background: var(--chat-sheen), var(--chat-input-background);
   box-shadow:
-    0 12px 38px var(--stage-shadow-heavy),
+    var(--chat-input-box-shadow, var(--stage-input-shadow, 0 12px 38px var(--stage-shadow-heavy))),
     inset 0 1px 0 rgba(255, 255, 255, 0.06);
   transform: translateX(-50%) scale(var(--chat-ui-window-scale));
   transform-origin: bottom center;
@@ -42,7 +42,7 @@
   border-color: color-mix(in oklch, var(--stage-accent) 68%, rgba(255, 255, 255, 0.32));
   box-shadow:
     0 0 0 3px color-mix(in oklch, var(--stage-accent) 26%, transparent),
-    0 16px 44px var(--stage-shadow-heavy),
+    var(--stage-input-shadow, 0 16px 44px var(--stage-shadow-heavy)),
     inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
@@ -66,7 +66,7 @@
   grid-template-rows: minmax(0, 1fr);
   background: var(--chat-input-background);
   box-shadow:
-    var(--chat-input-box-shadow, 0 14px 34px rgba(0, 0, 0, 0.28)),
+    var(--chat-input-box-shadow, var(--stage-input-shadow, 0 14px 34px rgba(0, 0, 0, 0.28))),
     inset 0 1px 0 rgba(255, 255, 255, 0.16);
   backdrop-filter: blur(16px) saturate(1.08);
 }
