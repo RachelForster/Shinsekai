@@ -115,6 +115,7 @@ CHARACTER_VOICE_ROUTES = (
         pattern="/api/characters/voice-design/{action}",
         handler=_voice_design_route,
         name="characters.voice_design",
+        max_body_bytes=32 * 1024,  # Short text and opaque IDs only, even for escaped Unicode.
     ),
     Route(
         methods=frozenset({"POST"}),

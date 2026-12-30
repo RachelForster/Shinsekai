@@ -1,6 +1,6 @@
 # 原创角色音色设计
 
-从已保存角色的「语音 → 参考音频 → 设计音色」进入。用户写一段声音描述和一句台词，可以试听候选、保存为参考音频，或将支持正式合成的声音绑定到角色。入口仅适用于连接本机 Python Bridge 的桌面端。手机、远程访问、插件身份和预览模式不提供设计能力。
+从已保存角色的「语音 → 设计音色」进入。用户写一段声音描述和一句台词，可以试听候选、设为默认参考音频，或将支持正式合成的声音绑定到角色。入口仅适用于连接本机 Python Bridge 的桌面端。手机、远程访问、插件身份和预览模式不提供设计能力。
 
 ## 使用流程
 
@@ -8,7 +8,8 @@
 2. 输入声音描述，例如「年轻成年女性，咬字清晰，语气轻松，句尾略带笑意」。可选的 AI 润色只将描述交给对话模型，使用当前界面语言的提示词，不启用工具。先预览建议，采用后才替换原文。润色会单独计费，即使选择本地设计模型也可能使用云端对话服务。
 3. 选择台词语言，填写试听内容。每次只请求选中的服务。除本地模型外，生成时会发送描述和台词，可能扣费或创建云端记录。一个窗口最多保留三条候选。剩余位置不足时只保留前几条，服务商仍可能按整批计费。
 4. 选中候选试听。若聊天 TTS 为运行中的本地 Qwen3-TTS GGUF，且未指定预设声音，还可用该样音试读另一句台词。试读仅访问本机回环地址，显式传入 speaker_ref_b64。
-5. 若同时需要绑定和保存，请先绑定。绑定只修改本机该服务商的角色映射。已有不同音色时需确认替换，确认期间映射再次变化会重新询问。保存 WAV 会将音频、语言、台词与时长加入参考库并关闭窗口。保存不会改动映射。放弃候选和删除本地文件都不会撤销云端操作。
+5. 若同时需要绑定和保存，请先绑定。绑定只修改本机该服务商的角色映射。已有不同音色时需确认替换，确认期间映射再次变化会重新询问。放弃候选和删除本地文件都不会撤销云端操作。
+6. 选择「设为默认参考音频」会将 3–10 秒的 WAV 保存到角色语音目录，并同步更新 `refer_audio_path`、`prompt_text`、`prompt_lang`。若已有默认参考或草稿，先确认替换。操作保留原音频文件、其他角色字段、多语气库与云端映射。时长超出范围时可调整台词后重新生成，也可以继续试听或绑定可用的云端音色。
 
 ## 服务差异与手动验收
 
@@ -31,14 +32,20 @@
 
 ### 聊天验证
 
-先确认测试账号可以承担云端费用。选好样音并绑定后，在「AI 服务设置 → 语音合成 → 按角色音色映射」核对，重启并用该角色读一条全新的台词。其他角色、默认音色和全局服务商应保持原样。对本地参考库另存 WAV，设置触发标签并验证实际对话选中的参考音频。音色听感、年龄感及情绪一致性均需要真人验收。
+先确认测试账号可以承担云端费用。选好样音并绑定后，在「AI 服务设置 → 语音合成 → 按角色音色映射」核对，重启并用该角色读一条全新的台词。其他角色、默认音色和全局服务商应保持原样。另用支持参考音频的本地聊天引擎验证。取消替换应保留原参考音频，确认后重新打开角色，检查新路径、台词和语言。无标签对话应使用新默认音频，带有原有情绪标签的台词仍使用对应的多语气参考音频。音色听感、年龄感及情绪一致性均需要真人验收。
 
 ## 接口和边界
 
-[前端弹窗](../../frontend/src/features/character-editor/VoiceDesignDialog.tsx) → [本机 HTTP 路由](../../frontend_bridge_core/routes/character_voice_routes.py) → [角色用例](../../application/characters/design_voice.py) → [独立适配器注册表](../../ai/tts/voice_design/registry.py)。[SDK 契约](../../sdk/adapters/voice_design.py)将正式 ID 和预览句柄分开。新增服务时在 [TTS 规格](../../config/specs/tts.py) 中定义限制与能力，运行 python -m config.specs.sync，同步协议测试和三语文案。纯本地设计能力不加入聊天 TTS 列表。
+[基础语音区](../../frontend/src/features/character-editor/CharacterVoiceSection.tsx) → [前端弹窗](../../frontend/src/features/character-editor/VoiceDesignDialog.tsx) → [独立平台接口](../../frontend/src/shared/platform/slices/voiceDesignHttp.ts) → [本机 HTTP 路由](../../frontend_bridge_core/routes/character_voice_routes.py) → [角色用例](../../application/characters/design_voice.py) → [独立适配器注册表](../../ai/tts/voice_design/registry.py)。[SDK 契约](../../sdk/adapters/voice_design.py)将正式 ID 和预览句柄分开。新增服务时在 [TTS 规格](../../config/specs/tts.py) 中定义限制与能力，运行 python -m config.specs.sync，同步协议测试和三语文案。纯本地设计能力不加入聊天 TTS 列表。
 
-请求使用 POST /api/characters/voice-design/{action}。options 返回配置状态、地址和模型。polish 处理描述，check-slot 查询豆包音色。generate、bind、trial、save 和 discard 还要提供角色名与编辑会话。后端核验持久化角色 ID，前端不传 API Key、文件路径或正式绑定 ID。绑定使用最新配置核对账号及模型，映射存入 tts_extra_configs[provider].character_voices，不导出到角色包。
+请求使用 POST /api/characters/voice-design/{action}。所有操作共用 32 KiB 请求体上限，分发器在读取正文与解析 JSON 前拒绝超限请求并返回 HTTP 413。options 返回配置状态、地址和模型。polish 处理描述，check-slot 查询豆包音色。generate、bind、trial、save 和 discard 还要提供角色名与编辑会话。后端核验持久化角色 ID，前端不传 API Key、文件路径或正式绑定 ID。绑定使用最新配置核对账号及模型，映射存入 tts_extra_configs[provider].character_voices，不导出到角色包。
 
 每个 Bridge 同时只生成一批，缓存上限十二条，每条有效期 30 分钟。相同请求 ID 和参数可复用尚存结果。关闭窗口会清理候选并放弃迟到响应，无法取消已发出的云端请求。进程重启、超时或云端已处理但回执丢失时，先检查云端记录再重试。服务端不自动重试计费请求，也不跨供应商回退。
 
-云端 JSON 上限 16 MiB，单条音频上限 6 MiB。PyAV 与 NumPy 将 MP3 或 WAV 转为 24 kHz、单声道、16 位 WAV，拒绝静音、损坏、短于 0.25 秒或长于 60 秒的音频。保存通过 core/packaging 暂存并复用原参考音频导入及回滚流程。前端只更新参考列表，保留其他未保存的角色字段。
+云端 JSON 上限 16 MiB，单条音频上限 6 MiB。PyAV 与 NumPy 将 MP3 或 WAV 转为 24 kHz、单声道、16 位 WAV，拒绝静音、损坏、短于 0.25 秒或长于 60 秒的音频。
+
+## 默认参考音频的提交与恢复
+
+[音频发布](../../core/packaging/voice_sample.py)复用 `PendingAssetBatch`。持有批次文件锁期间，在角色语音目录的 `voice_design` 下创建带待提交标记的独立目录，同步临时文件并原子重命名。随后在角色变更锁内保存三个基础语音字段，成功才移除标记。确认替换期间原字段变化时再次提示。
+
+[Bridge 启动恢复](../../application/characters/import_recovery.py)在角色目录迁移恢复之后运行。取得批次锁后重新读取角色目录。若角色数据已经引用该批次，保留 WAV 并清除标记。若写入角色前异常中断，则清理未提交批次。跳过仍有进程持锁的批次，保留其他文件。

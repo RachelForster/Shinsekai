@@ -1,9 +1,15 @@
+import { useEffect, useState } from "react";
+import { getPlatform } from "../../shared/platform/platform";
+import { isRemotePcActive } from "../../shared/platform/runtimeTarget";
+import type { CharacterPageContext } from "./characterContext";
+import { VoiceDesignDialog } from "./VoiceDesignDialog";
 import type { Character } from "../../entities/config/types";
 import { useI18n } from "../../shared/i18n";
-import { FilePicker, NumberInput, TextInput } from "../../shared/ui";
+import { Button, FilePicker, NumberInput, TextInput } from "../../shared/ui";
 import type { CharacterFieldChange } from "./characterEditorUtils";
 
 interface CharacterVoiceSectionProps {
+  ctx?: CharacterPageContext;
   draft: Character;
   id?: string;
   onChange: CharacterFieldChange;
@@ -11,18 +17,33 @@ interface CharacterVoiceSectionProps {
 }
 
 export function CharacterVoiceSection({
+  ctx,
   draft,
   id,
   onChange,
   voiceReferenceReadOnly = false,
 }: CharacterVoiceSectionProps) {
   const { t } = useI18n();
+  const [designKey, setDesignKey] = useState<string | null>(null);
+  const design = ctx && !isRemotePcActive() ? getPlatform().characters.voiceDesign : undefined;
+  useEffect(() => setDesignKey(null), [ctx?.selectedCharacterKey]);
 
   return (
     <section className="section page-section-anchor" id={id}>
       <div className="section__header">
         <h2 className="section__title">{t("character.section.voice")}</h2>
+        {ctx && design && (
+          <Button
+            disabled={voiceReferenceReadOnly || !ctx.isSavedCharacter}
+            onClick={() => setDesignKey(ctx.selectedCharacterKey)}
+          >
+            {t("character.design.title")}
+          </Button>
+        )}
       </div>
+      {ctx && design && designKey !== null && designKey === ctx.selectedCharacterKey && (
+        <VoiceDesignDialog key={ctx.currentCharacterName} api={design} ctx={ctx} onClose={() => setDesignKey(null)} />
+      )}
       {voiceReferenceReadOnly ? (
         <p className="character-voice-section__locked-note">{t("character.voice.kaggleLockedHint")}</p>
       ) : null}

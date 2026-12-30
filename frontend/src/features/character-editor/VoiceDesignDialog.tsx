@@ -9,19 +9,10 @@ import type {
   DesignSample,
   VoiceDesignOptions,
   VoiceDesignPlatform,
-} from "../../shared/platform/slices/characterVoiceTypes";
-import {
-  AlertDialog,
-  AsyncButton,
-  AudioPlayer,
-  Button,
-  Dialog,
-  Select,
-  TextArea,
-  TextInput,
-  useToast,
-} from "../../shared/ui";
+} from "../../shared/platform/slices/voiceDesignTypes";
+import { AlertDialog, AsyncButton, AudioPlayer, Button, Dialog, Select, TextArea, TextInput } from "../../shared/ui";
 import type { CharacterPageContext } from "./characterContext";
+import { VoiceDesignSave } from "./VoiceDesignSave";
 import { VoiceDesignSlot } from "./VoiceDesignSlot";
 import "./VoiceDesignDialog.css";
 
@@ -37,7 +28,6 @@ export function VoiceDesignDialog({
   onClose: () => void;
 }) {
   const { t, language } = useI18n();
-  const { showToast } = useToast();
   const queryClient = useQueryClient();
   const [replaceId, setReplaceId] = useState("");
   const [createId, setCreateId] = useState("");
@@ -189,26 +179,6 @@ export function VoiceDesignDialog({
     });
   }
 
-  function save() {
-    void run("save", async (signal) => {
-      const lease = ctx.beginSectionBusy("character-voice-references");
-      try {
-        await lease.settled;
-        if (signal.aborted) return;
-        const saved = await api.save({ ...target, id: selected });
-        ctx.replaceCharacterInCache(saved);
-        ctx.invalidateCharacters();
-        if (ctx.isSelectionActive(ctx.selectedCharacterKey, ctx.isCreating)) {
-          ctx.patchDraft((current) => ({ ...current, voice_references: saved.voice_references ?? [] }));
-        }
-        showToast({ kind: "success", title: t("character.design.saved") });
-        if (!signal.aborted) onClose();
-      } finally {
-        lease.release();
-      }
-    });
-  }
-
   function close() {
     if (committing) return;
     if (clips.length || busy) setConfirm(true);
@@ -229,14 +199,15 @@ export function VoiceDesignDialog({
             <Button onClick={close} disabled={committing}>
               {t("common.cancel")}
             </Button>
-            <AsyncButton
-              variant="primary"
-              loading={busy === "save"}
-              disabled={!clip || !!busy || ctx.voiceReferenceReadOnly}
-              onClick={save}
-            >
-              {t("character.design.save")}
-            </AsyncButton>
+            <VoiceDesignSave
+              api={api}
+              ctx={ctx}
+              target={target}
+              selected={clip?.id}
+              busy={busy}
+              run={run}
+              onSaved={onClose}
+            />
           </>
         }
       >
@@ -354,6 +325,7 @@ export function VoiceDesignDialog({
               onChange={(e) => setText(e.target.value)}
             />
           </label>
+          <p>{t("character.design.referenceHint")}</p>
           {local && settings?.ready && <p>{t("character.design.offline")}</p>}
           {settings?.url && !local && clips.length < 3 ? (
             <p>

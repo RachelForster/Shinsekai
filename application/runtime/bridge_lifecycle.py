@@ -21,6 +21,7 @@ def prepare_bridge_application(
     from application.characters.import_recovery import (
         recover_model_imports,
         recover_prefix_relocations,
+        recover_voice_designs,
     )
     from application.runtime.bridge_bootstrap import (
         activate_bridge_process_registry,
@@ -42,6 +43,7 @@ def prepare_bridge_application(
         auth_token=auth_token,
     )
     recover_prefix_relocations(state)
+    recover_voice_designs(state)
     recover_model_imports(state)
     seed_bridge_starter_presets(state, project_root=project_root, app_dir=app_root)
     return state

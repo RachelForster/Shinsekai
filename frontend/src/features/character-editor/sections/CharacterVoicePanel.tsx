@@ -6,6 +6,7 @@ import type { CharacterPageContext, CharacterSectionSlot } from "../characterCon
 export function CharacterVoicePanel({ ctx, id }: PageSectionProps<CharacterPageContext>) {
   return (
     <CharacterVoiceSection
+      ctx={ctx}
       draft={ctx.draft}
       id={id}
       onChange={ctx.updateField}

@@ -5,9 +5,11 @@ from __future__ import annotations
 import base64
 from dataclasses import dataclass
 import hashlib
+import io
 import json
 import secrets
 import time
+import wave
 from typing import Any
 
 from ai.llm.template.generation.voice_design import render_voice_description_prompts
@@ -17,12 +19,12 @@ from ai.tts.adapters.bailian_http import bailian_root
 from ai.tts.voice_design.adapters.local_qwen import local_model_path
 from ai.tts.voice_design.audio import normalize_sample, require_decoder
 from ai.tts.voice_design.registry import voice_design_registry
-from config.character_ops import upload_character_voice_references
 from config.providers.tts_cloud import resolve_cloud_tts_api_key, resolve_cloud_tts_base_url
 from config.providers.tts_server import is_loopback_tts_url
 from config.specs import get_tts_provider_spec
 from config.specs.tts import VOICE_DESIGN_SPECS, SEED_V3_URL
-from core.packaging.voice_sample import staged_voice_sample
+from core.packaging.voice_sample import publish_voice_sample
+from application.characters.voice.pipeline.reference_selection import REF_MIN_SECONDS, REF_MAX_SECONDS
 from sdk.adapters.voice_design import VoiceDesignRequest
 from sdk.exception import AppError
 
@@ -40,7 +42,8 @@ class _Sample:
     preview_id: str = ""
     binding: bool = False
     pending_replace: str | None = None
-    saved: bool = False
+    pending_reference: tuple[str, str, str] | None = None
+    saved_path: str = ""
 
 
 def _required(body: dict, field: str, limit: int = 128) -> str:
@@ -291,19 +294,35 @@ def _bind(state, use_case, name: str, sample: _Sample, replace: bool, create: bo
         return {"status": "bound", "active": updated.tts_provider == provider}
 
 
-def _save(use_case, name, sample):
+def _save(use_case, name, sample, body):
+    # A profile containing a reference outside this range cannot be edited later.
+    with wave.open(io.BytesIO(sample.audio)) as wav:
+        seconds = wav.getnframes() / wav.getframerate()
+    if not REF_MIN_SECONDS <= seconds <= REF_MAX_SECONDS:
+        raise AppError("voice_design.duration")
     with use_case._mutation_lock:
-        if str(use_case._character(name).id) != sample.owner[1]:
+        character = use_case._character(name)
+        if str(character.id) != sample.owner[1]:
             raise AppError("voice_design.expired")
-        if not sample.saved:
-            with staged_voice_sample(sample.audio) as path:
-                upload_character_voice_references(
-                    use_case._persistence_target(), name, [path],
-                    voice_dir=use_case._media_dir("speech"),
-                    transcript=sample.line.text, language=sample.line.lang,
-                )
-                sample.saved = True
-        return use_case._after_reload(name)
+        current = (character.refer_audio_path or "", character.prompt_text or "", character.prompt_lang or "")
+        if sample.saved_path:
+            if current[0] != sample.saved_path:
+                raise AppError("voice_design.expired")
+        else:
+            confirmed = body.get("replace") is True and sample.pending_reference == current
+            if (any(current) or body.get("hasDraft") is True) and not confirmed:
+                sample.pending_reference = current
+                return {"status": "confirm"}
+            with publish_voice_sample(use_case._media_dir("speech"), character.sprite_prefix, sample.audio) as path:
+                updated = character.model_copy(update={
+                    "refer_audio_path": path.as_posix(),
+                    "prompt_text": sample.line.text,
+                    "prompt_lang": sample.line.lang,
+                })
+                use_case._persistence_target().save_character(updated)
+                sample.saved_path = path.as_posix()
+                sample.pending_reference = None
+        return {"status": "saved", "character": use_case._after_reload(name)}
 
 
 def design_voice(state: Any, action: str, body: dict) -> dict:
@@ -356,7 +375,7 @@ def design_voice(state: Any, action: str, body: dict) -> dict:
                     raise AppError("voice_design.busy")
                 sample.binding = True
             if action == "save":
-                return _save(use_case, name, sample)
+                return _save(use_case, name, sample, body)
     if action == "bind":
         try:
             return _bind(state, use_case, name, sample, body.get("replace") is True, body.get("create") is True)

@@ -24,6 +24,7 @@ import type {
   SpritePromptPair,
   SpriteTransitionAnalysis,
 } from "./characterTypes";
+import { createVoiceDesignHttpPlatform } from "./voiceDesignHttp";
 import { createCharacterVoiceReferencesHttpPlatform } from "./characterVoiceReferencesHttp";
 import type { ImageAutoLabelResult, TaskSnapshot } from "./taskTypes";
 
@@ -425,6 +426,7 @@ export function createCharactersHttpPlatform(transport: HttpTransport): Characte
         body: JSON.stringify(input),
         method: "POST",
       }),
+    voiceDesign: createVoiceDesignHttpPlatform(transport),
     ...createCharacterVoiceReferencesHttpPlatform(transport),
   };
 }

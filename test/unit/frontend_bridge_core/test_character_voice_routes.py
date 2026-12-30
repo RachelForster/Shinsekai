@@ -29,6 +29,21 @@ def test_character_voice_route_contracts() -> None:
     }
 
 
+def test_voice_design_rejects_oversized_body_before_reading() -> None:
+    router = Router(list(CHARACTER_VOICE_ROUTES))
+    for action in ("options", "polish", "check-slot", "generate", "bind", "trial", "save", "discard"):
+        matched = router.match("POST", f"/api/characters/voice-design/{action}")
+        assert matched is not None
+        limit = matched.route.max_body_bytes
+        assert limit == 32 * 1024
+        # No rfile is supplied. Reading even one byte before rejection would fail.
+        handler = SimpleNamespace(headers={"Content-Length": str(limit + 1)}, close_connection=False)
+        with pytest.raises(AppError) as exc:
+            FrontendBridgeHandler._read_json(handler, max_body_bytes=limit)
+        assert exc.value.http_status == HTTPStatus.REQUEST_ENTITY_TOO_LARGE
+        assert handler.close_connection
+
+
 def test_voice_design_dispatch(monkeypatch: pytest.MonkeyPatch) -> None:
     router = Router(list(CHARACTER_VOICE_ROUTES))
     path = "/api/characters/voice-design/generate"

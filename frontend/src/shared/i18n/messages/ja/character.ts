@@ -378,8 +378,14 @@ export const characterJaMessages: Record<CharacterMessageKey, string> = {
     "音声サービスの接続先または認証情報が変わりました。生成時の設定に戻してください。",
   "error.voice_design.mapping": "AI サービス設定で重複または無効な音声設定を修正してください。",
   "error.voice_design.bind_failed": "音声設定を保存できませんでした。再生成せずにもう一度お試しください。",
-  "character.design.save": "選択した音声を参照音声に保存",
-  "character.design.saved": "参照音声に追加しました。現在の声は変更されません。",
+  "character.design.save": "選択したサンプルを既定の参照音声に設定",
+  "character.design.referenceHint":
+    "既定の参照音声には 3～10 秒のサンプルを使用してください。それ以外の長さでも試聴や対応するクラウド音声の紐付けは可能です。",
+  "character.design.replaceLocalTitle": "既定の参照音声を置き換えますか？",
+  "character.design.replaceLocalBody":
+    "「{name}」の既定の参照音声、セリフ、言語を更新します。元のファイル、タグ付きの参照音声ライブラリ、クラウドの紐付けは変更しません。",
+  "error.voice_design.duration": "サンプルが 3～10 秒の範囲外です。セリフの長さを調整して再生成してください。",
+  "character.design.saved": "既定の参照音声、セリフ、言語を更新しました。",
   "character.design.line": "別の台詞を入力",
   "character.design.trial": "ローカルの会話用 TTS で試聴",
   "character.design.blocked":

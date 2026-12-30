@@ -375,8 +375,15 @@ export const characterEnMessages: Record<CharacterMessageKey, string> = {
     "The speech endpoint or credentials changed. Restore the settings used to create this sample.",
   "error.voice_design.mapping": "Fix duplicate or invalid voice mappings in AI settings before binding this voice.",
   "error.voice_design.bind_failed": "Could not save the mapping. Retry without generating another sample.",
-  "character.design.save": "Save selected sample to references",
-  "character.design.saved": "Added to references. Your current voice is unchanged.",
+  "character.design.save": "Save selected sample as default reference",
+  "character.design.referenceHint":
+    "Default reference audio must last 3–10 seconds. You can still preview other lengths and bind eligible cloud voices.",
+  "character.design.replaceLocalTitle": "Replace default reference audio?",
+  "character.design.replaceLocalBody":
+    "Update the default reference audio, script and language for {name}? The original file, tagged voice library and cloud mapping will be kept.",
+  "error.voice_design.duration":
+    "This sample is outside the 3–10 second range. Adjust the script length and generate a new sample.",
+  "character.design.saved": "Updated the default reference audio, script and language.",
   "character.design.line": "Enter a different line",
   "character.design.trial": "Test with local chat TTS",
   "character.design.blocked":

@@ -23,6 +23,7 @@ from core.packaging.character_package_assets import (
     resolve_existing_file,
 )
 from core.packaging.character_voice_refs import prepare_voice_references_for_export
+from core.packaging.voice_sample import ignore_voice_design_batches
 from core.packaging.zip_io import safe_package_name, write_directory_zip
 
 RESERVED_CHARACTER_PACKAGE_FIELDS = frozenset(
@@ -126,7 +127,10 @@ def export_character_package(
             speech_source_dir = speech_dir / prefix if prefix else None
             dest_speech_root = temp_dir / "speech" / prefix if prefix else None
             if speech_source_dir is not None and speech_source_dir.is_dir() and dest_speech_root is not None:
-                shutil.copytree(speech_source_dir, dest_speech_root, dirs_exist_ok=True)
+                shutil.copytree(
+                    speech_source_dir, dest_speech_root, dirs_exist_ok=True,
+                    ignore=ignore_voice_design_batches,
+                )
 
             used_sprite_names: set[str] = (
                 {p.name.casefold() for p in dest_sprite_root.iterdir()}

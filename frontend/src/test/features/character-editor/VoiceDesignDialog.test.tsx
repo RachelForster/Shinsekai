@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { VoiceDesignDialog } from "../../../features/character-editor/VoiceDesignDialog";
 import type { CharacterPageContext } from "../../../features/character-editor/characterContext";
@@ -26,11 +26,15 @@ function setup(provider = "minimax-tts", ready = true, model = "") {
     polish: vi.fn().mockResolvedValue({ description: "A warm, steady voice with clear articulation." }),
     generate: vi.fn().mockResolvedValue({ samples: [{ id: "first", audio: "YWJj" }] }),
     bind: vi.fn().mockResolvedValue({ status: "bound", active: true }),
-    save: vi.fn().mockResolvedValue({ name: "Mika", voice_references: [{ id: "saved" }] }),
+    save: vi.fn().mockResolvedValue({
+      status: "saved",
+      character: { name: "Mika", refer_audio_path: "voice.wav", prompt_text: "Good morning!", prompt_lang: "en" },
+    }),
     trial: vi.fn().mockResolvedValue({ audio: "YQ==" }),
     discard: vi.fn().mockResolvedValue({}),
   };
   const ctx = {
+    draft: {},
     currentCharacterName: "Mika",
     beginSectionBusy: vi.fn(() => ({ settled: Promise.resolve(), release: vi.fn() })),
     selectedCharacterKey: "Mika",
@@ -147,6 +151,33 @@ it("shows a safe ElevenLabs reason without revealing the raw response or retryin
   expect(alert).not.toHaveTextContent("secret");
   expect(api.generate).toHaveBeenCalledTimes(1);
   expect(button).toBeEnabled();
+});
+
+it("confirms replacement and patches only the default voice fields of the active draft", async () => {
+  const { api, ctx, close } = setup();
+  ctx.draft.refer_audio_path = "previous.wav";
+  api.save.mockResolvedValueOnce({ status: "confirm" }).mockResolvedValueOnce({ status: "confirm" });
+  fireEvent.click(await fill());
+  await screen.findByRole("radio");
+  const save = screen.getByRole("button", { name: /Save selected/ });
+  fireEvent.click(save);
+  const modal = await screen.findByRole("dialog", { name: "Replace default reference audio?" });
+  fireEvent.click(within(modal).getByRole("button", { name: "Cancel" }));
+  expect(ctx.patchDraft).not.toHaveBeenCalled();
+  expect(api.save).toHaveBeenCalledWith(expect.objectContaining({ hasDraft: true, replace: false }));
+  fireEvent.click(save);
+  fireEvent.click(await screen.findByRole("button", { name: "Replace voice" }));
+  await waitFor(() => expect(close).toHaveBeenCalledOnce());
+  expect(api.save).toHaveBeenLastCalledWith(expect.objectContaining({ id: "first", replace: true }));
+  expect(ctx.beginSectionBusy).toHaveBeenCalledWith("character-voice");
+  const update = vi.mocked(ctx.patchDraft).mock.calls[0][0] as (value: object) => object;
+  const current = { voice_references: [{ id: "preserved" }], color: "unsaved" };
+  expect(update(current)).toEqual({
+    ...current,
+    refer_audio_path: "voice.wav",
+    prompt_text: "Good morning!",
+    prompt_lang: "en",
+  });
 });
 
 it("saves only the chosen preview, retries without regenerating and ignores a changed selection", async () => {

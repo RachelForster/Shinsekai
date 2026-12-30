@@ -41,6 +41,7 @@ import type {
   SpriteTransitionMedia,
   SpriteTransitionRecommendation,
 } from "./characterSpriteMediaTypes";
+import type { VoiceDesignPlatform } from "./voiceDesignTypes";
 import type { CharacterVoiceReferencesPlatform, VoiceReference } from "./characterVoiceTypes";
 import type { ImageAutoLabelResult, PackageExportOptions, TaskProgressOptions } from "./taskTypes";
 
@@ -218,6 +219,7 @@ export interface AvatarRuntimesPlatform {
 }
 
 export interface CharactersPlatform extends CharacterVoiceReferencesPlatform {
+  voiceDesign?: VoiceDesignPlatform;
   annotateModelPreview?: (
     input: { name: string; avatarType: string; modelPath: string; file: File },
     options?: TaskProgressOptions<{ tags: string }>,

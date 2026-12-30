@@ -31,7 +31,7 @@ def setup(tmp_path, monkeypatch):
     )
     state = BridgeState(fixture.cfg_mgr, None, None, None, project_root_dir=str(tmp_path))
     state.stores = SimpleNamespace(characters=fixture.catalog)
-    clip = _make_wav(tmp_path / "generated.wav", 1.0).read_bytes()
+    clip = _make_wav(tmp_path / "generated.wav", 4.0).read_bytes()
     adapter = Mock()
     adapter.design.return_value = [VoiceDesignPreview(clip, "ttv-new")]
     monkeypatch.setattr(module.voice_design_registry, "create", lambda *a, **kw: adapter)
@@ -98,10 +98,13 @@ def test_generate_save_once(setup):
     with pytest.raises(AppError, match="expired"):
         module.design_voice(state, "save", dict(body, session="other"))
     for _ in range(2):
-        saved = module.design_voice(state, "save", body)
-        ref, = saved["voice_references"]
-        assert ref["lang"] == "en" and ref["text"] == BODY["text"]
-        assert Path(ref["path"]).read_bytes() == adapter.design.return_value[0].audio
+        result = module.design_voice(state, "save", body)
+        assert result["status"] == "saved"
+        saved = result["character"]
+        assert not saved["voice_references"]
+        assert saved["prompt_lang"] == "en" and saved["prompt_text"] == BODY["text"]
+        assert Path(saved["refer_audio_path"]).read_bytes() == adapter.design.return_value[0].audio
+    assert len(list(Path(state.project_root_dir).rglob("design_*.wav"))) == 1
     module.design_voice(state, "discard", BODY)
     assert not state.voice_design_samples
 
@@ -301,8 +304,8 @@ def test_conflicting_request_and_failed_save_do_not_duplicate(setup, monkeypatch
         patch.setattr(state.stores.characters, "put", Mock(side_effect=OSError("write failed")))
         with pytest.raises(OSError):
             module.design_voice(state, "save", save)
-    assert not list(Path(state.project_root_dir).rglob("vref_*.wav"))
-    assert len(module.design_voice(state, "save", save)["voice_references"]) == 1
+    assert not list(Path(state.project_root_dir).rglob("design_*.wav"))
+    assert module.design_voice(state, "save", save)["character"]["refer_audio_path"]
     assert adapter.design.call_count == 1
 
 
@@ -318,7 +321,7 @@ def test_wire_to_saved_wav(tmp_path, monkeypatch, provider):
     state = BridgeState(fixture.cfg_mgr, None, None, None, project_root_dir=str(tmp_path))
     state.stores = SimpleNamespace(characters=fixture.catalog)
     buf = io.BytesIO()
-    with av.open(str(_make_wav(tmp_path / "tone.wav", 1.0))) as src, av.open(buf, "w", format="mp3") as dest:
+    with av.open(str(_make_wav(tmp_path / "tone.wav", 4.0))) as src, av.open(buf, "w", format="mp3") as dest:
         stream = dest.add_stream("libmp3lame", rate=24000)
         stream.layout = "mono"
         for frame in src.decode(audio=0):
@@ -340,13 +343,123 @@ def test_wire_to_saved_wav(tmp_path, monkeypatch, provider):
     with pytest.raises(AppError, match="invalid"):
         module.design_voice(state, "bind", dict(body, id=clip["id"]))
     saved = module.design_voice(state, "save", dict(body, id=clip["id"]))
-    ref, = saved["voice_references"]
-    assert Path(ref["path"]).read_bytes() == base64.b64decode(clip["audio"])
-    with wave.open(ref["path"]) as result:
+    character = saved["character"]
+    assert character["prompt_text"] == body["text"].strip()
+    assert character["prompt_lang"] == "en" and not character["voice_references"]
+    path = character["refer_audio_path"]
+    assert Path(path).read_bytes() == base64.b64decode(clip["audio"])
+    with wave.open(path) as result:
         assert result.getframerate() == 24000
         assert result.getnchannels() == 1
-        assert result.getnframes() == pytest.approx(24000, rel=0.05)
+        assert result.getnframes() == pytest.approx(4 * 24000, rel=0.05)
     post.assert_called_once()
+
+
+def test_replacing_reference_requires_fresh_confirmation_and_keeps_tagged_voices(setup, tmp_path):
+    from application.chat.dialog_media.voice_routing import build_voice_tone_tts_calls, resolve_voice_references_by_tag
+    from config.models import VoiceReference
+
+    state, _ = setup
+    catalog = state.stores.characters
+    character = catalog.get_by_name("Mika")
+    original = _make_wav(tmp_path / "keep.wav", 5.0)
+    tagged = VoiceReference(id="keep", path=str(original), trigger_tag="happy")
+    current = character.model_copy(update={
+        "refer_audio_path": str(original), "prompt_lang": "ja", "prompt_text": "test",
+        "voice_references": [tagged],
+    })
+    catalog.put(current.id, current)
+    clip, = module.design_voice(state, "generate", BODY)["samples"]
+    request = dict(BODY, id=clip["id"])
+    assert module.design_voice(state, "save", request) == {"status": "confirm"}
+    assert not list(tmp_path.rglob("design_*.wav"))
+    catalog.put(current.id, current.model_copy(update={"prompt_text": "changed"}))
+    assert module.design_voice(state, "save", dict(request, replace=True)) == {"status": "confirm"}
+    assert catalog.get(current.id).prompt_text == "changed"
+    assert module.design_voice(state, "save", dict(request, replace=True))["status"] == "saved"
+    saved = catalog.get(current.id)
+    assert saved.voice_references == [tagged]
+    assert original.is_file() and saved.refer_audio_path != str(original)
+    assert saved.prompt_text == BODY["text"] and saved.prompt_lang == BODY["lang"]
+    defaults = dict(default_prompt_text=saved.prompt_text, default_prompt_lang=saved.prompt_lang)
+    tags = resolve_voice_references_by_tag(saved, **defaults, is_remote=False, path_resolver=str)
+    calls = build_voice_tone_tts_calls(
+        "Default{happy}Tagged", voice_ref_by_tag=tags, default_ref_audio=saved.refer_audio_path, **defaults,
+    )
+    assert [item[1] for item in calls] == [saved.refer_audio_path, str(original)]
+
+
+@pytest.mark.parametrize("seconds", [2.9, 10.1])
+def test_invalid_profile_duration_does_not_block_preview_or_cloud_binding(setup, tmp_path, seconds):
+    state, adapter = setup
+    adapter.design.return_value = [VoiceDesignPreview(_make_wav(tmp_path / "sample.wav", seconds).read_bytes(), "v")]
+    clip, = module.design_voice(state, "generate", BODY)["samples"]
+    assert clip["canBind"]
+    with pytest.raises(AppError, match="duration"):
+        module.design_voice(state, "save", dict(BODY, id=clip["id"]))
+    assert not state.stores.characters.get_by_name("Mika").refer_audio_path
+    assert not list(tmp_path.rglob("design_*.wav"))
+
+
+@pytest.mark.parametrize("committed", [False, True])
+def test_recover_interrupted_default_voice_publication(setup, tmp_path, monkeypatch, committed):
+    from application.characters.import_recovery import recover_voice_designs
+    from core.media.asset_import import PENDING_MARKER
+
+    state, _ = setup
+    catalog = state.stores.characters
+    put = catalog.put
+
+    def interrupt(key, value):
+        assert Path(value.refer_audio_path).exists()
+        if committed:
+            put(key, value)
+        raise SystemExit()
+
+    monkeypatch.setattr(catalog, "put", interrupt)
+    clip, = module.design_voice(state, "generate", BODY)["samples"]
+    with pytest.raises(SystemExit):
+        module.design_voice(state, "save", dict(BODY, id=clip["id"]))
+    path, = tmp_path.rglob("design_*.wav")
+    marker = path.parent / PENDING_MARKER
+    assert marker.exists()
+    other = _make_wav(path.parent.parent / "personal.wav", 4.0)
+    recover_voice_designs(state)
+    recover_voice_designs(state)
+    assert other.exists() and not marker.exists()
+    assert path.exists() is committed
+    assert bool(catalog.get_by_name("Mika").refer_audio_path) is committed
+
+
+def test_voice_recovery_respects_active_writer(setup, tmp_path):
+    from application.characters.import_recovery import recover_voice_designs
+
+    state, adapter = setup
+    with module.publish_voice_sample(tmp_path / "data/speech", "mika", adapter.design.return_value[0].audio) as path:
+        recover_voice_designs(state)
+        assert path.exists()
+
+
+def test_export_includes_only_the_active_design_once(setup, tmp_path):
+    from zipfile import ZipFile
+
+    from core.packaging.character_package import export_character_package
+
+    state, _ = setup
+    speech = tmp_path / "data/speech"
+    clip, = module.design_voice(state, "generate", BODY)["samples"]
+    module.design_voice(state, "save", dict(BODY, id=clip["id"]))
+    char = state.stores.characters.get_by_name("Mika")
+    archive = tmp_path / "mika.char"
+    with module.publish_voice_sample(speech, "mika", b"incomplete"):
+        export_character_package(
+            [char], archive, sprite_dir=tmp_path / "data/sprite", speech_dir=speech,
+            model_dir=tmp_path / "data/models",
+        )
+    with ZipFile(archive) as bundle:
+        assert not any(".batch-" in name for name in bundle.namelist())
+        path = Path(char.refer_audio_path)
+        assert bundle.read(f"models/{path.name}") == path.read_bytes()
 
 
 def test_only_local_desktop():
