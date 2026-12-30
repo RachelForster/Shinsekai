@@ -54,6 +54,10 @@ class BridgeState:
     chat_lifecycle_error: str = field(default="", kw_only=True)
     chat_task_scope: Any = field(default=None, kw_only=True)
     """The conversation and branch the launched chat delegates from (set at each launch)."""
+    voice_design_samples: dict[str, Any] = field(default_factory=dict, repr=False, kw_only=True)
+    voice_design_lock: threading.Lock = field(default_factory=threading.Lock, kw_only=True)
+    voice_design_busy: tuple[str, str, str] | None = field(default=None, kw_only=True)
+    voice_design_cancelled: bool = field(default=False, kw_only=True)
     character_talk: Any = field(default=None, kw_only=True)
     """The small window's conversation (``application.characters.talk_to_character``)."""
     history_download_lock: threading.Lock = field(default_factory=threading.Lock)

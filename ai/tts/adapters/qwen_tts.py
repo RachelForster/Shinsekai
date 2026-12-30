@@ -10,6 +10,8 @@ from urllib.parse import urlparse
 
 import requests
 
+from ai.tts.adapters.bailian_http import synthesize_designed_voice
+from config.specs.tts import QWEN_DESIGN_MODELS
 from ai.tts.adapters.cloud_http import (
     download_tts_audio_bytes,
     normalize_cloud_tts_base_url,
@@ -193,6 +195,11 @@ class QwenTtsAdapter(TTSAdapter):
         }
 
         try:
+            if payload["model"] in QWEN_DESIGN_MODELS:
+                audio = synthesize_designed_voice(
+                    self.base_url, self.api_key, payload["model"], active_voice, clean_text, self.request_timeout,
+                )
+                return write_audio_bytes(audio, file_path, default_name="temp_qwen_tts.wav", require_riff=True)
             data = post_tts_json(
                 self.base_url,
                 provider=self.SERVICE_NAME,

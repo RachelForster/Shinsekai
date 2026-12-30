@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from config.specs.tts import VOICE_DESIGN_SPECS
 from config.specs import (
     ASR_COMPUTE_TYPES,
     ASR_PROVIDER_ALIASES,
@@ -92,6 +93,22 @@ def build_frontend_provider_specs_payload() -> dict[str, Any]:
             "defaultPromptNodeId": DEFAULT_T2I_PROMPT_NODE_ID,
             "defaultOutputNodeId": DEFAULT_T2I_OUTPUT_NODE_ID,
         },
+        "voiceDesign": [
+            {
+                "id": spec.id,
+                "label": spec.voice_design.label or spec.catalog_label,
+                "kind": spec.voice_design.kind,
+                "models": list(spec.voice_design.models),
+                "languages": list(spec.voice_design.languages),
+                "maxDescription": spec.voice_design.max_description,
+                "minDescription": spec.voice_design.min_description,
+                "minText": spec.voice_design.min_text,
+                "maxText": spec.voice_design.max_text,
+                "maxPreviews": spec.voice_design.max_previews,
+            }
+            for spec in VOICE_DESIGN_SPECS
+            if spec.voice_design
+        ],
         "tts": [
             {
                 "id": spec.id,

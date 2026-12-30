@@ -7,6 +7,7 @@ from config.sprites.files import sprite_field
 from core.media.asset_import import PENDING_MARKER, recover_asset_batches
 from core.media.avatar.registry import adapter_for
 from core.media.avatar.state_dependencies import indexed_state_files
+from core.packaging.voice_sample import recover_voice_samples
 from core.storage.layout import StorageLayout
 from core.storage.prefix_relocation_journal import recover_pending_prefix_relocations
 from sdk.host.path_utils import safe_child_path, safe_existing_path
@@ -47,6 +48,23 @@ def recover_prefix_relocations(state) -> int:
             },
             get_character_prefix=_lookup_prefix,
         )
+
+
+def recover_voice_designs(state) -> None:
+    """Resolve interrupted voice saves against the persisted character catalog."""
+    with CharacterUseCase._mutation_lock:
+        use_case = CharacterUseCase(state)
+
+        def referenced(batch: Path) -> bool:
+            # Re-read only after the OS lease has excluded concurrent writers.
+            use_case._refresh_characters_catalog()
+            for character in use_case._persistence_target().list_all():
+                paths = [character.refer_audio_path, *(ref.path for ref in character.voice_references)]
+                if any(raw and batch in Path(raw).resolve().parents for raw in paths):
+                    return True
+            return False
+
+        recover_voice_samples(use_case._media_dir("speech"), referenced)
 
 
 def recover_model_imports(state) -> None:

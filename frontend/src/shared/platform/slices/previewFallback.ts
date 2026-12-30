@@ -46,6 +46,7 @@ const OPTIONAL_PLATFORM_CAPABILITIES: OptionalCapabilitiesRegistry = {
     annotateModelPreview: true,
     cancelModelPreviewAnnotation: true,
     cancelVoiceReferenceTask: true,
+    voiceDesign: true,
     listDeletionLocks: true,
   },
   chat: {

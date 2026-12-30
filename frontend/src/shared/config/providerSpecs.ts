@@ -1,6 +1,8 @@
 import { isMessageKey, type MessageKey } from "../i18n/messages";
 import rawProviderSpecs from "./generatedProviderSpecs.json";
 
+export const VOICE_DESIGN_PROVIDERS = rawProviderSpecs.voiceDesign;
+
 export type LlmBrowserCors = "supported" | "proxy-only";
 export type T2iProviderKind = "local" | "cloud";
 

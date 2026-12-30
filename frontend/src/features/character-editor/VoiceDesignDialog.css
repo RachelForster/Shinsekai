@@ -1,0 +1,65 @@
+.voice-design {
+  width: min(620px, 94vw);
+}
+.voice-design__body,
+.voice-design__body label {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.voice-design__body p {
+  color: var(--color-text-muted);
+  margin: 0;
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+.voice-design__body p[role="alert"] {
+  color: var(--color-danger, var(--color-text));
+}
+.voice-design__heading,
+.voice-design__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: space-between;
+}
+.voice-design__actions {
+  justify-content: flex-end;
+}
+.voice-design__suggestion {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 0.85rem;
+  border: 1px solid var(--color-accent-primary);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.voice-design__selectors,
+.voice-design__clip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.65rem;
+}
+.voice-design__clip {
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 0.7rem;
+  align-items: center;
+}
+.voice-design__clip[data-active="true"] {
+  border-color: var(--color-accent-primary);
+}
+.voice-design__clip label {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+.voice-design__clip input {
+  accent-color: var(--color-accent-primary);
+}
+.voice-design__clip > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+}

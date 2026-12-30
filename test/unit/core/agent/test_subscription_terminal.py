@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from core.agent.subscriptions.terminal import Terminal
+from core.agent.subscriptions.terminal import COLUMNS, Terminal, _screen_text
 
 PROGRAM = """
 import sys
@@ -16,6 +16,13 @@ print("\\x1b[31mready\\x1b[0m", sys.stdin.isatty(), flush=True)
 print("got <" + input() + ">", flush=True)
 input()
 """
+
+
+def test_cursor_forward_preserves_word_boundaries_on_windows() -> None:
+    assert _screen_text(b"\x1b[31mready\x1b[m\x1b[1CTrue\r\n") == "ready True\r\n"
+    assert _screen_text(b"Plan,\x1b[Csearch\x1b[3Cnow") == "Plan, search   now"
+    assert _screen_text(b"\x1b[9999C") == " " * COLUMNS
+    assert _screen_text(b"\x1b]0;title\x1b\\\x1b[H\x1b[?25h") == ""
 
 
 def test_types_into_a_program_and_reads_its_screen(tmp_path: Path) -> None:
