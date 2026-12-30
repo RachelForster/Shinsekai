@@ -14,9 +14,20 @@ from core.agent.subscriptions.programs import stop_tree
 COLUMNS, ROWS = 120, 50
 _CONTROL = re.compile(
     r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)"  # Titles and links.
-    r"|\x1b\[[0-?]*[ -/]*[@-~]"  # Colours and cursor moves.
+    r"|\x1b\[(?P<forward>[0-9]{0,4})C"  # ConPTY may skip blank columns instead of writing spaces.
+    r"|\x1b\[[0-?]*[ -/]*[@-~]"  # Colours and other cursor moves.
     r"|\x1b[()][A-Z0-9]|\x1b[=>78]"
 )
+
+
+def _screen_text(data: bytes) -> str:
+    def replace(control: re.Match[str]) -> str:
+        count = control["forward"]
+        if count is None:
+            return ""
+        return " " * min(COLUMNS, max(1, int(count or "1")))
+
+    return _CONTROL.sub(replace, data.decode("utf-8", "replace"))
 
 
 class _UnixConsole:
@@ -80,7 +91,7 @@ class Terminal:
 
     def text(self) -> str:
         """Everything printed so far, without colours and cursor moves."""
-        return _CONTROL.sub("", bytes(self._data).decode("utf-8", "replace"))
+        return _screen_text(bytes(self._data))
 
     def wait_for(self, pattern: str, seconds: float) -> bool:
         deadline = time.monotonic() + seconds
