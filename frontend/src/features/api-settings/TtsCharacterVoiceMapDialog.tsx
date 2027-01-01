@@ -17,6 +17,7 @@ const CUSTOM_CHARACTER_SENTINEL = "__tts_custom_character__";
 
 interface TtsCharacterVoiceMapDialogProps {
   characterOptions: readonly CharacterVoiceOption[];
+  voiceOptions?: readonly CharacterVoiceOption[];
   description?: string;
   fieldKey: string;
   onClose: () => void;
@@ -28,6 +29,7 @@ interface TtsCharacterVoiceMapDialogProps {
 
 export function TtsCharacterVoiceMapDialog({
   characterOptions,
+  voiceOptions,
   description,
   fieldKey,
   onClose,
@@ -57,7 +59,10 @@ export function TtsCharacterVoiceMapDialog({
   const buildRowsFromValue = (rawValue: unknown): CharacterVoiceRow[] => {
     const entries = parseCharacterVoiceEntries(rawValue);
     if (entries.length > 0) {
-      return entries.map((entry) => createRow(entry.character, entry.voiceId, false));
+      return entries.map(({ character, voiceId }) => {
+        const unknownVoice = voiceOptions?.length && !voiceOptions.some((option) => option.value === voiceId);
+        return createRow(character, unknownVoice ? "" : voiceId, false);
+      });
     }
     return [createRow("", "", characterOptions.length === 0)];
   };
@@ -150,7 +155,7 @@ export function TtsCharacterVoiceMapDialog({
       open={open}
       title={title}
     >
-      {description ? <p className="tts-voice-map-dialog__hint">{description}</p> : null}
+      {description && !voiceOptions?.length ? <p className="tts-voice-map-dialog__hint">{description}</p> : null}
 
       {errorMessage ? (
         <p className="tts-voice-map-dialog__error" role="alert">
@@ -238,14 +243,30 @@ export function TtsCharacterVoiceMapDialog({
                 </div>
 
                 <div className="tts-voice-map-row__cell tts-voice-map-row__cell--voice">
-                  <TextInput
-                    aria-label={`${voiceIdColumnLabel} ${index + 1}`}
-                    className={isVoiceInvalid ? "input--error" : ""}
-                    onChange={(event) => updateRow(row.id, { voiceId: event.target.value })}
-                    placeholder={t("api.tts.voiceMap.voiceIdPlaceholder")}
-                    spellCheck={false}
-                    value={row.voiceId}
-                  />
+                  {voiceOptions?.length ? (
+                    <Select
+                      aria-label={`${voiceIdColumnLabel} ${index + 1}`}
+                      className={isVoiceInvalid ? "select--error" : ""}
+                      onChange={(event) => updateRow(row.id, { voiceId: event.target.value })}
+                      value={row.voiceId}
+                    >
+                      <option value="">—</option>
+                      {voiceOptions.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </Select>
+                  ) : (
+                    <TextInput
+                      aria-label={`${voiceIdColumnLabel} ${index + 1}`}
+                      className={isVoiceInvalid ? "input--error" : ""}
+                      onChange={(event) => updateRow(row.id, { voiceId: event.target.value })}
+                      placeholder={t("api.tts.voiceMap.voiceIdPlaceholder")}
+                      spellCheck={false}
+                      value={row.voiceId}
+                    />
+                  )}
                 </div>
 
                 <IconButton

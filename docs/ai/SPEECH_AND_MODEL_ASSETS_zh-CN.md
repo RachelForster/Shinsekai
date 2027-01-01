@@ -3,7 +3,7 @@
 > **状态**：生效（现行设计基准）
 > **对应源码目录**：`ai/tts/`、`ai/asr/`（含 `adapters/`、`offline/`）、`core/model_assets/`、`core/runtime_env/`、`sdk/adapters/{tts,asr}.py`、`sdk/model_assets.py`、`application/model_assets/`、`application/model_providers/`、`application/characters/voice/`、`application/characters/voice_references.py`、`application/chat/voice_archive.py`、`application/chat/dialog_media/{tts_generation,tts_plan,voice_routing}.py`
 > **单一事实源（SSOT）**：
-> - 内置 TTS / ASR Provider 规格与别名：`config/specs/tts.py`（17 项规格）、`config/specs/asr.py`（4 项规格，默认 `sherpa_onnx`）
+> - 内置 TTS / ASR Provider 规格与别名：`config/specs/tts.py`、`config/specs/asr.py`（4 项规格，默认 `sherpa_onnx`）
 > - 官方便携 TTS 整合包校验清单：`core/model_assets/tts_bundle_manifest.json`
 > - 宿主统一 PyTorch 版本与镜像索引：`core/runtime_env/pytorch.py`（`torch==2.7.1`）、`frontend/src-tauri/runtime_manifest.json`
 > **关联架构守卫测试**：
@@ -39,7 +39,7 @@ flowchart LR
     Mgr["TTSManager (ai/tts/tts_manager.py)\n缓存池 (atomic .part) + 2次重试 + 语种解析"]
     Lock["tts_model_session()\n跨进程 FileLock + 切换检测"]
     Local["本地服务适配器 (ManagedProcessRegistry)\nqwen3-tts-gguf / gpt-sovits / genie-tts / fish-audio-gguf / index-tts"]
-    Cloud["云端 HTTP 适配器 (meter_tts_adapter + SSRF 校验)\ndoubao / openai / siliconflow / qwen / minimax / moss / fish-cloud / elevenlabs / cosyvoice"]
+    Cloud["云端 HTTP 适配器 (meter_tts_adapter + SSRF 校验)\ndoubao / deepseek / openai / siliconflow / qwen / minimax / moss / fish-cloud / elevenlabs / cosyvoice"]
     Arch["VoiceArchive ({session}/voices/index.json)\n+ post_tts_prefetch"]
 
     Line --> Plan --> Mgr
@@ -55,7 +55,7 @@ flowchart LR
 | --- | --- | --- |
 | **便携默认本地 GGUF** | `qwen3-tts-gguf`、`fish-audio-gguf` | 复用内置 `llama-server`（`:9882`）；`qwen3-tts-gguf` 按 `q8_0 > q4_k_m > bf16 > f16` 自动发现模型并支持 `speaker_ref_b64` 与 `voice_instruct`；`fish-audio-gguf` 支持行内 `[tags]`，具备参考音清洗与 512 帧周期 NaN 啸叫自动检测重启。 |
 | **本地专有 TTS 服务** | `gpt-sovits`、`genie-tts`、`fish-audio-local`、`index-tts` | 经 `server_process.py` 纳入 `ManagedProcessRegistry` 隐藏启动；`gpt-sovits` 无角色权重时按 `v2ProPlus -> v2Pro -> v4 -> v3 -> v2final -> v1` 自动挂预训练白模零样本推理；`genie-tts` 支持 `.ckpt/.pth` 自动转 ONNX 并流式封装 32kHz WAV。 |
-| **云端 / 远端 HTTP**（移动端 10 项都可用） | `doubao-tts`、`openai-tts`、`siliconflow-tts`、`qwen-tts`、`minimax-tts`、`moss-tts`、`fish-audio-cloud`、`elevenlabs-tts`、`cosyvoice`、`kaggle-gpt-sovits` | 共享 `cloud_http.py`（`open_public_http_stream` 防 SSRF、32 MiB 上限、日志脱敏）并自动包裹 `meter_tts_adapter()` 按字符计入用量；`doubao-tts` 支持 Seed-TTS 3.0 流式、情绪提示、`<cot>` 语调拼接与 `probe_model()` 模型探测；`moss-tts` 只认音色 ID（不随请求传参考音频），并按模型决定传不传 `language`。 |
+| **云端 / 远端 HTTP**（移动端 11 项都可用） | `doubao-tts`、`deepseek-tts`、`openai-tts`、`siliconflow-tts`、`qwen-tts`、`minimax-tts`、`moss-tts`、`fish-audio-cloud`、`elevenlabs-tts`、`cosyvoice`、`kaggle-gpt-sovits` | 共享 `cloud_http.py`（`open_public_http_stream` 防 SSRF、32 MiB 上限、日志脱敏）并自动包裹 `meter_tts_adapter()` 按字符计入用量；[`deepseek-tts`](https://api-docs.deepseek.com/zh-cn/guides/tts/) 按现有分句调用 `POST /v1/tools/tts` 获取 WAV，使用独立密钥或复用 Deepseek LLM 密钥，独立配置服务地址。支持 `stella` / `tide` 角色映射及 Markdown 过滤，自动识别语言，不传模型与语速。单次最多 10,000 计费字符（汉字计双份），成功后按相同口径上报用量；`doubao-tts` 支持 Seed-TTS 3.0 流式、情绪提示、`<cot>` 语调拼接与 `probe_model()` 模型探测；`moss-tts` 只认音色 ID（不随请求传参考音频），并按模型决定传不传 `language`。 |
 
 ### 2.2 语音回退与存档（`dialog_media/` & `voice_archive.py`）
 

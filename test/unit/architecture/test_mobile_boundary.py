@@ -306,6 +306,7 @@ def test_mobile_tts_registry_registers_only_http_adapters(monkeypatch) -> None:
         "minimax-tts",
         "moss-tts",
         "fish-audio-cloud",
+        "deepseek-tts",
         "elevenlabs-tts",
         "cosyvoice",
         "kaggle-gpt-sovits",

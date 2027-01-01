@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from ai.tts.adapters.cosyvoice import CosyVoiceAdapter
+from ai.tts.adapters.deepseek_tts import DeepSeekTtsAdapter
 from ai.tts.adapters.doubao_tts import DoubaoTtsAdapter
 from ai.tts.adapters.elevenlabs_tts import ElevenLabsTtsAdapter
 from ai.tts.adapters.fish_audio_cloud import FishAudioCloudAdapter
@@ -65,7 +66,7 @@ def __getattr__(name: str) -> Any:
 
 __all__ = [
     "CosyVoiceAdapter",
-
+    "DeepSeekTtsAdapter",
     "DoubaoTtsAdapter",
     "ElevenLabsTtsAdapter",
     "FishAudioCloudAdapter",
