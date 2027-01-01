@@ -37,7 +37,7 @@ def meter_tts_adapter(adapter: Any, provider: str) -> Any:
         result = original(text, *args, **kwargs)
         try:
             host = usage_host(getattr(adapter, "base_url", ""))
-            characters = len(str(text or "").strip())
+            characters = spec.billable_characters(str(text or "").strip())
             if result and characters and not is_loopback_host(host):
                 model = str(kwargs.get("model") or getattr(adapter, "model", "") or "").strip()
                 report_usage(

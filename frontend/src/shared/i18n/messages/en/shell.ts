@@ -288,6 +288,7 @@ export const shellEnMessages: Record<ShellMessageKey, string> = {
   "domain.ttsProvider.minimax-tts": "MiniMax Speech (T2A v2)",
   "domain.ttsProvider.moss-tts": "MOSS Speech (MOSS-TTS)",
   "domain.ttsProvider.fish-audio-cloud": "Fish Audio Cloud",
+  "domain.ttsProvider.deepseek-tts": "DeepSeek",
   "domain.ttsProvider.elevenlabs-tts": "ElevenLabs",
   "domain.ttsProvider.cosyvoice": "CosyVoice (Legacy)",
   "domain.ttsProvider.qwen3-tts-gguf": "Qwen3-TTS (Local llama.cpp GGUF)",

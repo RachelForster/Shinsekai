@@ -194,6 +194,7 @@ def test_all_five_domains_auto_discover_expected_builtins() -> None:
         "fish-audio-cloud",
         "elevenlabs-tts",
         "cosyvoice",
+        "deepseek-tts",
     )
     assert t2i_reg.keys() == (
         "comfyui",

@@ -3,7 +3,8 @@ import { Cloud, DownloadCloud, Monitor, Sparkles, VolumeX, type LucideIcon } fro
 
 import { defaultAdapterExtraValue, type SchemaErrorMap } from "../../entities/config/schema";
 import type { AdapterCatalog, AdapterExtraFieldSchema, ApiConfig } from "../../entities/config/types";
-import { formatLlmProviderLabel, useI18n } from "../../shared/i18n";
+import { getTtsProviderSpec } from "../../shared/config/providerSpecs";
+import { formatLlmProviderLabel, isMessageKey, useI18n } from "../../shared/i18n";
 import type { Character } from "../../shared/platform/types";
 import { Button, FieldHelpTooltip, FilePicker, Select, Switch, TextInput } from "../../shared/ui";
 import { AdapterExtraForm } from "./AdapterExtraForm";
@@ -96,6 +97,7 @@ export function TtsSetupSection({
   const normalizedProvider = normalizeTtsProvider(draft.tts_provider);
   const isCloud = mode === "cloud";
   const isLocal = mode === "local";
+  const providerSpec = getTtsProviderSpec(normalizedProvider);
   const isKaggle = normalizedProvider === "kaggle-gpt-sovits";
   const usesServerConfig = requiresTtsServerConfig(normalizedProvider);
   const workPathSupported = supportsTtsWorkPath(normalizedProvider);
@@ -109,6 +111,10 @@ export function TtsSetupSection({
   const { primarySchema: localPrimarySchema, advancedSchema: localAdvancedSchema } = splitLocalTtsSchema(extraSchema);
   const primaryExtraSchema = isCloud && !usesServerConfig ? cloudPrimarySchema : localPrimarySchema;
   const advancedExtraSchema = isCloud && !usesServerConfig ? cloudAdvancedSchema : localAdvancedSchema;
+  const voiceOptions = providerSpec?.voiceIds?.map((value) => {
+    const key = extraSchema.voice?.choiceLabelKeys?.[value];
+    return { value, label: key && isMessageKey(key) ? t(key) : value };
+  });
   const characterOptions = useMemo(() => buildCharacterVoiceOptions(characters), [characters]);
   const { regularSchema: regularPrimarySchema, voiceMapFields: primaryVoiceMapFields } = useMemo(
     () => splitCharacterVoiceMapSchema(primaryExtraSchema),
@@ -226,7 +232,9 @@ export function TtsSetupSection({
             </p>
           ) : null}
           <p className="tts-setup__hint">
-            {t(isKaggle ? "api.tts.local.kaggleHint" : "api.tts.cloud.mobileReadyHint")}
+            {t(
+              providerSpec?.cloudNoticeKey ?? (isKaggle ? "api.tts.local.kaggleHint" : "api.tts.cloud.mobileReadyHint"),
+            )}
           </p>
         </div>
       ) : null}
@@ -350,6 +358,7 @@ export function TtsSetupSection({
           {primaryVoiceMapFields.map(({ key, schema: fieldSchema }) => (
             <TtsCharacterVoiceMapField
               characterOptions={characterOptions}
+              voiceOptions={key === "character_voices" ? voiceOptions : undefined}
               disabled={disabled}
               fieldKey={key}
               key={`${normalizedProvider}-${key}`}
@@ -422,6 +431,7 @@ export function TtsSetupSection({
               {advancedVoiceMapFields.map(({ key, schema: fieldSchema }) => (
                 <TtsCharacterVoiceMapField
                   characterOptions={characterOptions}
+                  voiceOptions={key === "character_voices" ? voiceOptions : undefined}
                   disabled={disabled}
                   fieldKey={key}
                   key={`${normalizedProvider}-${key}`}

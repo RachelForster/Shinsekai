@@ -280,6 +280,7 @@ export const shellZhCNMessages = {
   "domain.ttsProvider.minimax-tts": "MiniMax 云端语音 (T2A v2)",
   "domain.ttsProvider.moss-tts": "MOSS 语音 (MOSS-TTS)",
   "domain.ttsProvider.fish-audio-cloud": "Fish Audio Cloud",
+  "domain.ttsProvider.deepseek-tts": "DeepSeek",
   "domain.ttsProvider.elevenlabs-tts": "ElevenLabs",
   "domain.ttsProvider.cosyvoice": "CosyVoice (兼容旧版)",
   "domain.ttsProvider.qwen3-tts-gguf": "Qwen3-TTS (本机 llama.cpp GGUF)",

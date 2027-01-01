@@ -97,6 +97,8 @@ export interface TtsProviderSpec {
   knownModels: readonly string[];
   /** Whether the bridge can check which `knownModels` an API key and voice can use. */
   modelProbe: boolean;
+  cloudNoticeKey?: MessageKey;
+  voiceIds?: readonly string[];
   llmProvider: string;
   llmKeyAliases: readonly string[];
   inheritsLlmBaseUrl: boolean;
@@ -200,6 +202,8 @@ export const TTS_PROVIDER_SPECS: readonly TtsProviderSpec[] = rawProviderSpecs.t
   llmKeyAliases: item.llmKeyAliases,
   llmProvider: item.llmProvider,
   modelProbe: item.modelProbe,
+  cloudNoticeKey: toOptionalMessageKey(item.cloudNoticeKey),
+  voiceIds: item.voiceIds,
   pathDisabledReasonKey: toOptionalMessageKey(item.pathDisabledReasonKey),
   requiresWorkPath: item.requiresWorkPath,
   serverCopyPrefix: toTtsServerCopyPrefix(item.serverCopyPrefix),

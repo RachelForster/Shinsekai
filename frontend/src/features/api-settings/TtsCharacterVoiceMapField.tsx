@@ -10,6 +10,7 @@ import "./TtsCharacterVoiceMapDialog.css";
 
 interface TtsCharacterVoiceMapFieldProps {
   characterOptions: readonly CharacterVoiceOption[];
+  voiceOptions?: readonly CharacterVoiceOption[];
   disabled?: boolean;
   fieldKey: string;
   onChange: (value: string) => void;
@@ -21,6 +22,7 @@ const MAX_SUMMARY_CHIPS = 3;
 
 export function TtsCharacterVoiceMapField({
   characterOptions,
+  voiceOptions,
   disabled = false,
   fieldKey,
   onChange,
@@ -102,6 +104,7 @@ export function TtsCharacterVoiceMapField({
 
       <TtsCharacterVoiceMapDialog
         characterOptions={characterOptions}
+        voiceOptions={voiceOptions}
         description={description}
         fieldKey={fieldKey}
         onClose={() => setDialogOpen(false)}

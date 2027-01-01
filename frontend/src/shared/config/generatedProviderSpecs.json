@@ -447,6 +447,40 @@
       "modelProbe": false
     },
     {
+      "id": "deepseek-tts",
+      "transportKind": "managed_cloud",
+      "workPathMode": "unsupported",
+      "isCloud": true,
+      "isBackendCloud": true,
+      "isManagedCloud": true,
+      "usesSharedServer": false,
+      "requiresWorkPath": false,
+      "supportsWorkPath": false,
+      "labelKey": "domain.ttsProvider.deepseek-tts",
+      "inSelectOptions": true,
+      "aliases": [
+        "deepseek"
+      ],
+      "defaultServerUrl": "",
+      "defaultCloudBaseUrl": "https://api.deepseek.com/v1",
+      "defaultModel": "",
+      "llmProvider": "Deepseek",
+      "llmKeyAliases": [
+        "Deepseek"
+      ],
+      "inheritsLlmBaseUrl": false,
+      "allowLoopbackWithoutApiKey": false,
+      "serverCopyPrefix": "",
+      "pathDisabledReasonKey": "",
+      "knownModels": [],
+      "modelProbe": false,
+      "cloudNoticeKey": "api.tts.deepseek.notice",
+      "voiceIds": [
+        "stella",
+        "tide"
+      ]
+    },
+    {
       "id": "doubao-tts",
       "transportKind": "managed_cloud",
       "workPathMode": "unsupported",
@@ -908,6 +942,8 @@
   "ttsAliases": {
     "browser-speech": "browser-speech",
     "cosyvoice": "cosyvoice",
+    "deepseek": "deepseek-tts",
+    "deepseek-tts": "deepseek-tts",
     "doubao": "doubao-tts",
     "doubao-tts": "doubao-tts",
     "elevenlabs": "elevenlabs-tts",

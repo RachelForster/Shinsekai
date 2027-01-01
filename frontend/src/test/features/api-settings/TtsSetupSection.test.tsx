@@ -22,6 +22,40 @@ describe("TtsSetupSection", () => {
     cleanup();
   });
 
+  it("shows DeepSeek billing and fixed voices while keeping advanced settings collapsed", () => {
+    const draft = makeDraft({ tts_provider: "deepseek-tts" });
+    const catalog = sampleConfig.adapter_catalog!;
+    const schema = catalog.tts.find((option) => option.value === draft.tts_provider)!.schema!;
+    const onChange = vi.fn();
+    render(
+      <I18nProvider language="zh_CN">
+        <TtsSetupSection
+          catalog={catalog}
+          desktopOnlyHidden={false}
+          disabled={false}
+          draft={draft}
+          errors={{}}
+          extraSchema={schema}
+          extraValues={{}}
+          onAdapterExtraChange={onChange}
+          onChange={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+    expect(screen.getByText(/DeepSeek，按字符计费/)).toBeInTheDocument();
+    expect(schema.model).toBeUndefined();
+    expect(screen.getByText("过滤 Markdown 标记").closest("details")?.open).toBe(false);
+    fireEvent.click(screen.getByRole("combobox", { name: "默认音色" }));
+    fireEvent.click(screen.getByRole("option", { name: /暗潮/ }));
+    expect(onChange).toHaveBeenCalledWith("voice", "tide");
+    fireEvent.click(screen.getByRole("button", { name: /编辑/ }));
+    fireEvent.click(screen.getByRole("combobox", { name: /音色 ID 1/ }));
+    fireEvent.click(screen.getByRole("option", { name: /暗潮/ }));
+    fireEvent.change(screen.getByPlaceholderText("输入角色名称"), { target: { value: "Alice" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    expect(onChange).toHaveBeenCalledWith("character_voices", "Alice=tide");
+  });
+
   it("renders three mode choices on desktop and triggers local bundle dialog only in local mode", () => {
     const onChange = vi.fn();
     const onOpenBundleDialog = vi.fn();
@@ -82,6 +116,8 @@ describe("TtsSetupSection", () => {
     expect(screen.getByText("支持免部署云端语音接口，无需本地显卡或电脑本地语音服务。")).toBeInTheDocument();
     expect(screen.queryByText(/以及电脑本地部署服务/)).not.toBeInTheDocument();
     expect(screen.getByText(/自动复用已配置的「硅基流动」API Key/)).toBeInTheDocument();
+    expect(screen.getByText(/云端 TTS 无需安装本地语音包/)).toBeInTheDocument();
+    expect(screen.queryByText(/DeepSeek，按字符计费/)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("combobox", { name: "TTS 服务商" }));
     const optionTexts = screen.getAllByRole("option").map((node) => node.textContent ?? "");

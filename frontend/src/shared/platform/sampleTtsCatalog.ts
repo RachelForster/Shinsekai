@@ -1,6 +1,8 @@
+import { deepseekTtsSchema } from "./deepseekTtsSchema";
 import type { AdapterExtraFieldSchema } from "./slices/configTypes";
 
 export const sampleTtsExtraSchemas: Readonly<Record<string, Record<string, AdapterExtraFieldSchema>>> = {
+  "deepseek-tts": deepseekTtsSchema,
   "siliconflow-tts": {
     reuse_llm_key: {
       default: true,

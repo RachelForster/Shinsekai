@@ -117,6 +117,8 @@ def build_frontend_provider_specs_payload() -> dict[str, Any]:
                 "pathDisabledReasonKey": spec.path_disabled_reason_key,
                 "knownModels": list(spec.known_models),
                 "modelProbe": spec.model_probe,
+                **({"cloudNoticeKey": spec.cloud_notice_key} if spec.cloud_notice_key else {}),
+                **({"voiceIds": list(spec.voice_ids)} if spec.voice_ids else {}),
             }
             for spec in TTS_PROVIDER_SPECS
         ],

@@ -27,6 +27,7 @@ from config.providers.tts_server import (
     uses_shared_tts_server_config,
 )
 from config.providers.tts_emotion_cues import migrate_emotion_cue_extras
+from config.specs import TTS_PROVIDER_SPECS
 
 _FISH_AUDIO_CLOUD_FIELDS = frozenset(
     {
@@ -243,9 +244,9 @@ class ApiConfig(LlmRoutingSettings):
     tts_provider: DefaultIfNone[str] = Field(
         default="gpt-sovits",
         description=(
-            "TTS 提供器: openai-tts / siliconflow-tts / qwen-tts / minimax-tts / fish-audio-cloud / "
-            "elevenlabs-tts / moss-tts / qwen3-tts-gguf / genie-tts / gpt-sovits / fish-audio-gguf / "
-            "fish-audio-local / index-tts / kaggle-gpt-sovits / cosyvoice / none（不使用语音合成）"
+            "TTS 提供器: "
+            + " / ".join(spec.id for spec in TTS_PROVIDER_SPECS if spec.in_select_options)
+            + " / none（不使用语音合成）"
         ),
     )
     tts_server_urls: DefaultIfNone[Dict[str, str]] = Field(

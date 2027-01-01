@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Literal
+import unicodedata
 
 
 LEGACY_DEFAULT_TTS_SERVER_URL = "http://127.0.0.1:9880"
@@ -60,6 +61,20 @@ class TtsProviderSpec:
     model_probe: bool = False
     """Whether ``ai/tts/model_listing.py`` can check which ``known_models`` an API key and voice
     can use (with one short request to each)."""
+
+    cloud_notice_key: str = ""
+    voice_ids: tuple[str, ...] = ()
+    """Closed set of voice IDs for both default and per-character voices, default first."""
+
+    double_count_han: bool = False
+
+    def billable_characters(self, text: str) -> int:
+        if not self.double_count_han:
+            return len(text)
+        return len(text) + sum(
+            unicodedata.name(char, "").startswith(("CJK UNIFIED IDEOGRAPH-", "CJK COMPATIBILITY IDEOGRAPH-"))
+            for char in text
+        )
 
     @property
     def is_cloud(self) -> bool:
@@ -128,6 +143,23 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
         llm_key_aliases=("ChatGPT", "OpenAI"),
         inherits_llm_base_url=True,
         allow_loopback_without_api_key=True,
+    ),
+    TtsProviderSpec(
+        id="deepseek-tts",
+        transport_kind="managed_cloud",
+        work_path_mode="unsupported",
+        label_key="domain.ttsProvider.deepseek-tts",
+        catalog_label="DeepSeek",
+        cloud_notice_key="api.tts.deepseek.notice",
+        voice_ids=("stella", "tide"),
+        double_count_han=True,
+        catalog_order=17,
+        aliases=("deepseek",),
+        default_cloud_base_url="https://api.deepseek.com/v1",
+        llm_provider="Deepseek",
+        llm_key_aliases=("Deepseek",),
+        billing_url="https://platform.deepseek.com/top_up",
+        balance_api="deepseek",
     ),
     TtsProviderSpec(
         id="doubao-tts",

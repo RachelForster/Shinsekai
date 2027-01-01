@@ -53,6 +53,7 @@ def test_isolated_tts_registry_builtins_and_cleanup_on_wait_failure() -> None:
         "fish-audio-cloud",
         "elevenlabs-tts",
         "cosyvoice",
+        "deepseek-tts",
     )
     assert isolated.get("gpt-sovits") is GPTSoVitsAdapter
     assert isolated.get("kaggle-gpt-sovits") is KaggleGPTSoVitsAdapter
