@@ -207,6 +207,7 @@ export interface TemplateEditorContext {
   scenarioStatusKey: "template.bar.scenarioEmpty" | "template.bar.scenarioDefault" | "template.bar.scenarioCustom";
   selectBehaviorId: (nextId: string) => void;
   selectedBackground: string;
+  selectedBackgrounds: string[];
   selectedCharacterRecords: Character[];
   selectedCharacters: string[];
   selectedEffectNames: Set<string>;
@@ -225,6 +226,8 @@ export interface TemplateEditorContext {
   setOutputFormat: Dispatch<SetStateAction<DialogOutputFormatId>>;
   setQuickRestartOpen: Dispatch<SetStateAction<boolean>>;
   setSelectedBackground: Dispatch<SetStateAction<string>>;
+  setSelectedBackgrounds: Dispatch<SetStateAction<string[]>>;
+  toggleSelectedBackground: (name: string) => void;
   setSessionDraftActive: Dispatch<SetStateAction<boolean>>;
   setShowInitialSprite: Dispatch<SetStateAction<boolean>>;
   setSystemPromptDialogOpen: Dispatch<SetStateAction<boolean>>;

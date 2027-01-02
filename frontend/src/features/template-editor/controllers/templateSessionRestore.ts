@@ -39,6 +39,7 @@ export interface RestoredSessionSnapshot {
   readPlayerSpeech: boolean;
   roomId: string;
   selectedBackground: string;
+  selectedBackgrounds: string[];
   selectedCharacters: string[];
   selectedEffects: string[];
   showInitialSprite: boolean;
@@ -78,7 +79,15 @@ export function buildRestoredSessionSnapshot({
         : [];
   const restoredMediaSelectionMode = createOnly ? "indexed" : (launchSession.mediaSelectionMode ?? "indexed");
   const restoredPlayer = normalizePlayerOptions(launchSession);
-  const restoredBackground = launchSession.background || TRANSPARENT_BACKGROUND_NAME;
+  const explicitBackground = String(launchSession.background || "").trim();
+  const rawBackgroundNames = Array.isArray(launchSession.backgroundNames)
+    ? launchSession.backgroundNames.filter((name) => Boolean(String(name || "").trim()))
+    : [];
+  const restoredBackgrounds =
+    rawBackgroundNames.length && (!explicitBackground || rawBackgroundNames.includes(explicitBackground))
+      ? rawBackgroundNames
+      : [explicitBackground || TRANSPARENT_BACKGROUND_NAME];
+  const restoredBackground = restoredBackgrounds[0] || TRANSPARENT_BACKGROUND_NAME;
   const restoredBehaviorId = createOnly
     ? String(initialBehaviorId ?? "").trim()
     : String(launchSession.behaviorId ?? "").trim();
@@ -111,7 +120,7 @@ export function buildRestoredSessionSnapshot({
   });
   const restoredSyncKey = buildSystemSyncKey({
     characterKey: restoredCharKey,
-    backgroundName: restoredBackground,
+    backgroundName: restoredBackgrounds.join("\n"),
     voiceLanguage: restoredVoiceLanguage,
     useCg: restoredUseCg,
     useEffect: restoredUseEffect,
@@ -185,6 +194,7 @@ export function buildRestoredSessionSnapshot({
     readPlayerSpeech: restoredPlayer.readPlayerSpeech,
     roomId: launchSession.roomId || "",
     selectedBackground: restoredBackground,
+    selectedBackgrounds: restoredBackgrounds,
     selectedCharacters: restoredCharacters,
     selectedEffects: restoredEffects,
     showInitialSprite: launchSession.showInitialSprite ?? true,

@@ -167,6 +167,7 @@ export function templateGenerationKey(
 
 type TemplateGenerationOptions = PlayerCharacterOptions & {
   backgroundName: string;
+  backgroundNames?: string[];
   draft: TemplateSummary;
   effectNames?: string[];
   options: TemplateFlowOptions;
@@ -182,6 +183,7 @@ export function buildTemplateGenerateInput(input: TemplateGenerationOptions): Te
   const outputFormat = input.outputFormat ?? input.draft.outputFormat;
   return {
     backgroundName: input.backgroundName,
+    backgroundNames: input.backgroundNames?.length ? input.backgroundNames : undefined,
     characterPromptMode: input.characterPromptMode,
     characters: input.selectedCharacters,
     effectNames: input.effectNames?.length ? input.effectNames : undefined,
@@ -209,6 +211,7 @@ type TemplateSessionOptions = PlayerCharacterOptions & {
   appliedPresets?: AppliedUserPromptPreset[];
   autoOutfitSwitch?: boolean;
   backgroundName: string;
+  backgroundNames?: string[];
   baseScenario?: string;
   behaviorConfig?: Record<string, unknown>;
   behaviorId?: string;
@@ -244,6 +247,7 @@ export function buildTemplateLaunchSession(input: TemplateSessionOptions): Templ
   return {
     ...(input.autoOutfitSwitch !== undefined ? { autoOutfitSwitch: input.autoOutfitSwitch } : {}),
     background: input.backgroundName,
+    backgroundNames: input.backgroundNames?.length ? input.backgroundNames : [input.backgroundName],
     ...(behaviorId ? { behaviorId } : {}),
     ...(behaviorConfig ? { behaviorConfig } : {}),
     ...(selectedPresetIds.length || baseScenario !== String(input.draft.scenario ?? "")
@@ -288,6 +292,7 @@ export function buildTemplateLaunchSession(input: TemplateSessionOptions): Templ
 export function buildChatLaunchPayload(input: {
   autoOutfitSwitch?: boolean;
   backgroundName: string;
+  backgroundNames?: string[];
   behaviorConfig?: Record<string, unknown>;
   behaviorId?: string;
   effectNames?: string[];
@@ -313,6 +318,7 @@ export function buildChatLaunchPayload(input: {
   return {
     ...(input.autoOutfitSwitch !== undefined ? { autoOutfitSwitch: input.autoOutfitSwitch } : {}),
     backgroundName: input.backgroundName,
+    backgroundNames: input.backgroundNames?.length ? input.backgroundNames : undefined,
     ...(behaviorId ? { behaviorId } : {}),
     ...(behaviorConfig ? { behaviorConfig } : {}),
     characters: input.selectedCharacters,
@@ -353,6 +359,7 @@ export function synchronizeChatLaunchPayloadWithSession(
     ...payload,
     ...(session.autoOutfitSwitch !== undefined ? { autoOutfitSwitch: session.autoOutfitSwitch } : {}),
     backgroundName: session.background,
+    backgroundNames: session.backgroundNames?.length ? session.backgroundNames : [session.background],
     ...(behaviorId ? { behaviorId } : {}),
     ...(behaviorConfig ? { behaviorConfig } : {}),
     characterPromptMode: session.characterPromptMode,

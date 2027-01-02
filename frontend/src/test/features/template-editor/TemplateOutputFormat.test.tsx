@@ -354,7 +354,7 @@ describe("TemplateEditorPage outputFormat selector", () => {
     const applyBtn = await screen.findByRole("button", { name: "Apply and continue" });
     await waitFor(() => expect(applyBtn).toBeEnabled());
     expect(screen.getByText(/Format: XML \/ HTML Tags/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Background")).toHaveValue("Room");
+    expect(screen.getByLabelText("Background")).toHaveValue(["Room"]);
 
     await act(async () => {
       fireEvent.click(applyBtn);
@@ -388,13 +388,13 @@ describe("TemplateEditorPage outputFormat selector", () => {
 
     renderEditor({ conversationId: "conv-bg" });
 
-    await waitFor(() => expect(screen.getByLabelText("Background")).toHaveValue("Starlight Observatory"));
+    await waitFor(() => expect(screen.getByLabelText("Background")).toHaveValue(["Starlight Observatory"]));
     expect(await screen.findByText(/Format: XML \/ HTML Tags/)).toBeInTheDocument();
 
     await act(async () => {
       resolveBackgrounds([{ name: "Room" }, { name: "Starlight Observatory" }]);
     });
-    await waitFor(() => expect(screen.getByLabelText("Background")).toHaveValue("Starlight Observatory"));
+    await waitFor(() => expect(screen.getByLabelText("Background")).toHaveValue(["Starlight Observatory"]));
   });
 
   it("falls back to transparent background only after loaded backgrounds omit the saved one", async () => {
@@ -414,12 +414,12 @@ describe("TemplateEditorPage outputFormat selector", () => {
     });
 
     renderEditor({ conversationId: "conv-missing-bg" });
-    await waitFor(() => expect(screen.getByLabelText("Background")).toHaveValue("Deleted Observatory"));
+    await waitFor(() => expect(screen.getByLabelText("Background")).toHaveValue(["Deleted Observatory"]));
 
     await act(async () => {
       resolveBackgrounds([{ name: "Room" }]);
     });
-    await waitFor(() => expect(screen.getByLabelText("Background")).toHaveValue("透明场景"));
+    await waitFor(() => expect(screen.getByLabelText("Background")).toHaveValue(["透明场景"]));
   });
 
   it("preserves remembered xml_v1 format and background in createOnly mode", async () => {
@@ -449,7 +449,7 @@ describe("TemplateEditorPage outputFormat selector", () => {
     const launchBtn = await screen.findByRole("button", { name: "Create and start" });
     await waitFor(() => expect(launchBtn).toBeEnabled());
     expect(screen.getByText(/Format: XML \/ HTML Tags/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Background")).toHaveValue("Room");
+    expect(screen.getByLabelText("Background")).toHaveValue(["Room"]);
 
     await act(async () => {
       fireEvent.click(launchBtn);

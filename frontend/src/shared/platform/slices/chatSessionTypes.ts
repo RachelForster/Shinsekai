@@ -72,6 +72,7 @@ export interface ChatLaunchPayload extends PlayerCharacterOptions {
   conversationTitle?: string;
   editorSession?: TemplateLaunchSession;
   backgroundName: string;
+  backgroundNames?: string[];
   characters: string[];
   enableMobileAccess?: boolean;
   effectNames?: string[];

@@ -145,6 +145,7 @@ export function useTemplateLaunchController({
             ...synchronizeChatLaunchPayloadWithSession(
               buildChatLaunchPayload({
                 backgroundName: session.background,
+                backgroundNames: session.backgroundNames,
                 behaviorConfig: session.behaviorConfig,
                 behaviorId: session.behaviorId,
                 effectNames: session.effectNames,

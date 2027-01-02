@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useInitialPlayer } from "./playerPreference";
 
 import type { DialogFormatOption, DialogOutputFormatId, TemplateSummary } from "../../../entities/template/repository";
@@ -89,7 +89,27 @@ export function useTemplateSessionState({
   const [characterDialogError, setCharacterDialogError] = useState("");
   const [launchReadyAfterRoleGeneration, setLaunchReadyAfterRoleGeneration] = useState<boolean | null>(null);
 
-  const [selectedBackground, setSelectedBackground] = useState(TRANSPARENT_BACKGROUND_NAME);
+  const [selectedBackgrounds, setSelectedBackgrounds] = useState<string[]>([TRANSPARENT_BACKGROUND_NAME]);
+  const selectedBackground = selectedBackgrounds[0] || TRANSPARENT_BACKGROUND_NAME;
+  const setSelectedBackground = useCallback((next: string | ((current: string) => string)) => {
+    setSelectedBackgrounds((current) => {
+      const prev = current[0] || TRANSPARENT_BACKGROUND_NAME;
+      const resolved = typeof next === "function" ? next(prev) : next;
+      return [resolved || TRANSPARENT_BACKGROUND_NAME];
+    });
+  }, []);
+  const toggleSelectedBackground = useCallback((name: string) => {
+    if (name === TRANSPARENT_BACKGROUND_NAME) {
+      setSelectedBackgrounds([TRANSPARENT_BACKGROUND_NAME]);
+      return;
+    }
+    setSelectedBackgrounds((current) => {
+      const next = current.includes(name) ? current.filter((item) => item !== name) : [...current, name];
+      const unique = [...new Set(next)];
+      const opaque = unique.filter((item) => item !== TRANSPARENT_BACKGROUND_NAME);
+      return opaque.length ? opaque : [TRANSPARENT_BACKGROUND_NAME];
+    });
+  }, []);
   const [selectedEffects, setSelectedEffects] = useState<string[]>([]);
   const [voiceLanguage, setVoiceLanguage] = useState("ja");
   const [useEffectPrompt, setUseEffectPrompt] = useState(true);
@@ -142,11 +162,14 @@ export function useTemplateSessionState({
     const withTransparent = names.includes(TRANSPARENT_BACKGROUND_NAME)
       ? names
       : [...names, TRANSPARENT_BACKGROUND_NAME];
-    if (!backgroundsLoaded && selectedBackground && !withTransparent.includes(selectedBackground)) {
-      return [selectedBackground, ...withTransparent];
+    if (!backgroundsLoaded) {
+      const missing = selectedBackgrounds.filter((name) => name && !withTransparent.includes(name));
+      if (missing.length) {
+        return [...missing, ...withTransparent];
+      }
     }
     return withTransparent;
-  }, [backgrounds, backgroundsLoaded, selectedBackground]);
+  }, [backgrounds, backgroundsLoaded, selectedBackgrounds]);
   const selectedCharacterNames = useMemo(() => new Set(selectedCharacters), [selectedCharacters]);
   const selectedCharacterRecords = useMemo(
     () => characters.filter((character) => selectedCharacterNames.has(character.name)),
@@ -187,7 +210,7 @@ export function useTemplateSessionState({
   });
   const fullSystemSyncKey = buildSystemSyncKey({
     characterKey: generationCharactersKey,
-    backgroundName: selectedBackground,
+    backgroundName: selectedBackgrounds.join("\n"),
     voiceLanguage,
     useCg,
     useEffect: useEffectPrompt,
@@ -222,6 +245,7 @@ export function useTemplateSessionState({
     primaryCharacters,
     selected,
     selectedBackground,
+    selectedBackgrounds,
     selectedCharacters,
     sessionDraftActive,
     sessionFetched,
@@ -246,6 +270,7 @@ export function useTemplateSessionState({
     setReadPlayerSpeech,
     setRoomId,
     setSelectedBackground,
+    setSelectedBackgrounds,
     setSelectedCharacters,
     setSelectedEffects,
     setSelectedId,
@@ -421,6 +446,7 @@ export function useTemplateSessionState({
     selectBehaviorId: sessionBehavior.selectBehaviorId,
     selected,
     selectedBackground,
+    selectedBackgrounds,
     selectedCharacterRecords,
     selectedCharacters,
     selectedCharactersKey,
@@ -456,6 +482,8 @@ export function useTemplateSessionState({
     setPrimaryCharacters,
     setReadPlayerSpeech,
     setSelectedBackground,
+    setSelectedBackgrounds,
+    toggleSelectedBackground,
     setSelectedCharacters,
     setSelectedEffects,
     setSelectedId,

@@ -157,7 +157,7 @@ describe("TemplateEditorPage catalog validation before launch", () => {
     });
 
     renderEditor({ conversationId: "conv-missing-bg" });
-    await waitFor(() => expect(screen.getByLabelText("Background")).toHaveValue("Deleted Observatory"));
+    await waitFor(() => expect(screen.getByLabelText("Background")).toHaveValue(["Deleted Observatory"]));
 
     const applyBtn = screen.getByRole("button", { name: "Apply and continue" });
     expect(applyBtn).toBeDisabled();
@@ -167,7 +167,7 @@ describe("TemplateEditorPage catalog validation before launch", () => {
     await act(async () => {
       resolveBackgrounds([{ name: "Room" }]);
     });
-    await waitFor(() => expect(screen.getByLabelText("Background")).toHaveValue("透明场景"));
+    await waitFor(() => expect(screen.getByLabelText("Background")).toHaveValue(["透明场景"]));
     await waitFor(() => expect(applyBtn).toBeEnabled());
 
     await act(async () => {
@@ -200,7 +200,7 @@ describe("TemplateEditorPage catalog validation before launch", () => {
     renderEditor({ conversationId: "conv-stale-fmt" });
 
     const applyBtn = await screen.findByRole("button", { name: "Apply and continue" });
-    await waitFor(() => expect(screen.getByLabelText("Background")).toHaveValue("Room"));
+    await waitFor(() => expect(screen.getByLabelText("Background")).toHaveValue(["Room"]));
     expect(applyBtn).toBeDisabled();
     fireEvent.click(applyBtn);
     expect(mockReconfigureConversation).not.toHaveBeenCalled();

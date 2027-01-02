@@ -28,6 +28,7 @@ from application.chat.host.launch_history import (
 from application.chat.host.mobile_access import configure_mobile_access
 from application.chat.host.projection import (
     TRANSPARENT_BACKGROUND_NAME,
+    _is_transparent_background_name,
     _chat_runtime_closing,
     _chat_runtime_mode,
     _chat_stream_initial_snapshot,
@@ -52,6 +53,7 @@ from application.chat.templates import (
     _resolve_template_character_names,
     _resume_template_parts,
     _scenario_from_template_like,
+    normalize_selected_backgrounds,
 )
 from application.chat.dialog_formats import normalize_output_format
 from application.runtime.dependencies import runtime_dependency_error_from_text
@@ -70,6 +72,13 @@ from sdk.logging import get_logger
 logger = get_logger(__name__)
 
 CHAT_RUNTIME_READY_TIMEOUT_SECONDS = 20.0
+
+
+def _selected_background_names(source: dict[str, Any]) -> list[str]:
+    raw = source.get("backgroundNames")
+    values = raw if isinstance(raw, list) else []
+    fallback = str(source.get("backgroundName") or source.get("background") or "").strip()
+    return normalize_selected_backgrounds(values, fallback) or [TRANSPARENT_BACKGROUND_NAME]
 
 
 def _usable_media_selection_mode(requested: object) -> str:
@@ -91,7 +100,7 @@ def _generate_system_template_for_mode(
     state: BridgeState,
     *,
     characters: list[str],
-    background: str,
+    background: Any,
     source: dict[str, Any],
     media_selection_mode: str,
     output_format: str = "json_v1",
@@ -356,6 +365,8 @@ def _launch_chat_locked(
     )
     if start_fresh_history:
         clear_story_session(state)
+    background_names = _selected_background_names(body)
+    selected_bg = background_names[0]
     user_display_name = resolve_player_display_name(
         state.config_manager, player_character, body.get("userDisplayName"),
     )
@@ -427,7 +438,8 @@ def _launch_chat_locked(
         "playerCharacter": player_character,
         "readPlayerSpeech": bool(body.get("readPlayerSpeech", False)),
         "allowPlayerDialogue": bool(body.get("allowPlayerDialogue", True)),
-        "backgroundName": str(body.get("backgroundName") or ""),
+        "backgroundName": selected_bg,
+        "backgroundNames": background_names,
         "characterName": first_character,
         **session_cast_fields(state.config_manager, characters, player_character),
         "historyPath": history_path.as_posix(),
@@ -505,7 +517,8 @@ def _launch_chat_locked(
                     else body.get("showInitialSprite", True) is not False
                 ),
                 room_id=room_id,
-                selected_bg=str(body.get("backgroundName") or ""),
+                selected_bg=selected_bg,
+                selected_backgrounds=background_names,
                 system_template=system_template,
                 use_cg=bool(body.get("useCg")),
                 user_scenario=user_scenario,
@@ -547,6 +560,8 @@ def _launch_chat_locked(
     try:
         remember_conversation(state, history_path, {
             **body,
+            "backgroundName": selected_bg,
+            "backgroundNames": background_names,
             "characters": characters,
             "scenario": user_scenario,
             "system": system_template,
@@ -662,15 +677,17 @@ def _resume_last_chat_locked(
         or state.config_manager.config.system_config.live_room_id
         or ""
     )
-    selected_bg = str(session.get("background") or TRANSPARENT_BACKGROUND_NAME)
+    background_names = _selected_background_names(session)
+    selected_bg = background_names[0]
     user_display_name = resolve_player_display_name(
         state.config_manager, player_character, session.get("userDisplayName"),
     )
     session_base = {
-        "backgroundName": selected_bg,
         "playerCharacter": player_character,
         "readPlayerSpeech": bool(session.get("readPlayerSpeech", False)),
         "allowPlayerDialogue": bool(session.get("allowPlayerDialogue", True)),
+        "backgroundName": selected_bg,
+        "backgroundNames": background_names,
         "characterName": first_character,
         **session_cast_fields(state.config_manager, selected_characters, player_character),
         "historyPath": history_path.as_posix(),
@@ -727,6 +744,7 @@ def _resume_last_chat_locked(
             show_initial_sprite=session.get("showInitialSprite", True) is not False,
             room_id=room_id,
             selected_bg=selected_bg,
+            selected_backgrounds=background_names,
             system_template=system_template,
             use_cg=bool(session.get("useCg", False)),
             user_scenario=scenario,

@@ -13,7 +13,11 @@ export function TemplateStageSection({ ctx }: PageSectionProps<TemplateEditorCon
     <>
       <label className="template-side-field">
         <span className="template-side-field__label">{t("template.field.background")}</span>
-        <Select onChange={(event) => ctx.setSelectedBackground(event.target.value)} value={ctx.selectedBackground}>
+        <Select
+          multiple
+          onChange={(event) => ctx.toggleSelectedBackground(event.currentTarget.value)}
+          value={ctx.selectedBackgrounds}
+        >
           {ctx.backgroundOptions.map((name) => (
             <option key={name} value={name}>
               {name === TRANSPARENT_BACKGROUND_NAME ? t("template.transparentBackground") : name}

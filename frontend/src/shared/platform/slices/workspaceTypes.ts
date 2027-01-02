@@ -103,6 +103,7 @@ export interface TemplateGenerationResult extends TemplateSummary {
 
 export interface TemplateGenerateInput extends PlayerCharacterOptions {
   backgroundName: string;
+  backgroundNames?: string[];
   characterPromptMode?: CharacterPromptMode;
   characters: string[];
   effectNames?: string[];
@@ -126,6 +127,7 @@ export interface TemplateGenerateInput extends PlayerCharacterOptions {
 export interface TemplateLaunchSession extends PlayerCharacterOptions {
   appliedPresets?: AppliedUserPromptPreset[];
   background: string;
+  backgroundNames?: string[];
   baseScenario?: string;
   behaviorConfig?: Record<string, unknown>;
   behaviorId?: string;

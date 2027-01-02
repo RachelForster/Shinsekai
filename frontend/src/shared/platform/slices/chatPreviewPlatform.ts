@@ -669,7 +669,10 @@ export function createChatPreviewPlatform(ctx: BrowserPreviewContext): ChatPlatf
       const character = config.characters.find(
         (item) => payload.characters.includes(item.name) && item.name !== player?.name,
       );
-      const background = config.background_list.find((item) => item.name === payload.backgroundName);
+      const selectedBackgrounds = (payload.backgroundNames?.length ? payload.backgroundNames : [payload.backgroundName])
+        .map((name) => config.background_list.find((item) => item.name === name))
+        .filter((item): item is NonNullable<typeof item> => item !== undefined);
+      const initialBackgroundSprite = selectedBackgrounds.flatMap((item) => item.sprites ?? [])[0];
       const requestedHistoryPath = payload.historyPath || chat.historyPath || "./data/chat_history/preview";
       const historyBase = requestedHistoryPath.toLowerCase().endsWith(".json")
         ? requestedHistoryPath.slice(0, -".json".length)
@@ -683,7 +686,7 @@ export function createChatPreviewPlatform(ctx: BrowserPreviewContext): ChatPlatf
       const playerSprite = player?.sprites?.[playerIndex];
       const next: ChatSnapshot = {
         ...chat,
-        backgroundPath: background?.sprites[0]?.path,
+        backgroundPath: initialBackgroundSprite?.path,
         userDisplayName: player?.name || LEGACY_DEFAULT_USER_SPEAKER,
         playerPortrait: playerSprite
           ? {

@@ -131,7 +131,13 @@ def _generate_template_summary(
     resolved_names = _resolve_template_character_names(state, selected)
     if not resolved_names:
         raise NoValidCharactersError()
-    background = str(payload.get("backgroundName") or "")
+    from ai.llm.template_generator import normalize_selected_backgrounds
+
+    background_names = normalize_selected_backgrounds(
+        payload.get("backgroundNames"),
+        payload.get("backgroundName"),
+    )
+    background: Any = background_names if background_names else ""
     voice_language = str(payload.get("voiceLanguage") or "").strip()
     if voice_language:
         sc = state.config_manager.config.system_config.model_copy(deep=True)

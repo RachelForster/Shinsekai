@@ -10,15 +10,16 @@ from typing import Any
 
 from ai.llm.formats import resolve_dialog_format
 from config.config_manager import ConfigManager, character_name_key
-from config.providers.llm_features import stage_director_enabled
-from core.messaging.formats import writes_directed_lines
 from config.models import (
+    Background,
     SELF_PERSONA_NAME,
     is_self_persona,
     is_self_persona_id,
     is_self_persona_name,
 )
 from config.providers.llm_features import stage_director_enabled
+from core.media.asset_tags import numbered_tags, tag_contents
+from core.messaging.formats import writes_directed_lines
 from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID
 from sdk.types import OutputContractPatch
 
@@ -69,6 +70,72 @@ def resolve_chat_template_characters(
     return _resolve_characters(
         selected_characters,
         config_manager if manager is None else manager,
+    )
+
+
+def normalize_selected_backgrounds(
+    selected_backgrounds: Any,
+    fallback: Any = "",
+) -> list[str]:
+    """Return ordered, deduplicated background names, dropping transparent when opaque groups exist."""
+
+    source = (
+        list(selected_backgrounds)
+        if isinstance(selected_backgrounds, (list, tuple))
+        else ([selected_backgrounds] if selected_backgrounds else [])
+    )
+    if not source and fallback:
+        source = [fallback]
+    names: list[str] = []
+    seen: set[str] = set()
+    for raw_name in source:
+        name = str(raw_name or "").strip()
+        key = name.casefold()
+        if name and key not in seen:
+            names.append(name)
+            seen.add(key)
+    opaque = [name for name in names if not is_transparent_background(name)]
+    return opaque or names
+
+
+def resolve_chat_template_background(
+    selected_backgrounds: Any,
+    manager: Any = None,
+) -> Background | None:
+    """Resolve selected groups into one ordered, globally numbered catalog."""
+
+    resolved: list[Background] = []
+    config = config_manager if manager is None else manager
+    for name in normalize_selected_backgrounds(selected_backgrounds):
+        if is_transparent_background(name):
+            continue
+        background = config.get_background_by_name(name)
+        if background is not None:
+            resolved.append(background)
+    if not resolved:
+        return None
+    if len(resolved) == 1:
+        return resolved[0]
+
+    sprites: list[Any] = []
+    bgm_list: list[str] = []
+    scene_tags: list[str] = []
+    music_tags: list[str] = []
+    for background in resolved:
+        group_sprites = list(background.sprites or [])
+        group_bgm = list(background.bgm_list or [])
+        sprites.extend(group_sprites)
+        bgm_list.extend(group_bgm)
+        scene_tags.extend(tag_contents(background.bg_tags, len(group_sprites)))
+        music_tags.extend(tag_contents(background.bgm_tags, len(group_bgm)))
+
+    return Background(
+        name=" + ".join(background.name for background in resolved),
+        sprite_prefix="",
+        sprites=sprites,
+        bg_tags=numbered_tags("场景", scene_tags),
+        bgm_list=bgm_list,
+        bgm_tags=numbered_tags("音乐", music_tags),
     )
 
 
@@ -295,7 +362,8 @@ class TemplateGenerator:
             ]
         if not characters and player is None:
             raise NoValidCharactersError()
-        has_background = bool(bg_name) and not is_transparent_background(bg_name)
+        background = resolve_chat_template_background(bg_name)
+        has_background = background is not None
         resolved_locale = resolve_template_locale(config_manager)
         resolved_format = resolve_dialog_format(output_format).format_id
         resolved_media_mode = "semantic" if media_selection_mode == "semantic" else "indexed"
@@ -343,11 +411,7 @@ class TemplateGenerator:
                 )
             ),
             tools_block=_format_llm_tools_block_for_format(resolved_format),
-            background=(
-                config_manager.get_background_by_name(bg_name)
-                if has_background
-                else None
-            ),
+            background=background,
             has_real_background=has_background,
             output_contract_patches=tuple(self._get_output_contract_patches()),
             use_effect=use_effect,

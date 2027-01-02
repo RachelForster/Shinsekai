@@ -343,7 +343,7 @@ describe("TemplateEditorPage", () => {
     }));
     renderPage({ createOnly: true, conversationTitle: "Evening walk" });
     await waitFor(() => expect(screen.getByLabelText("Template name")).toHaveValue("My saved chat"));
-    expect(screen.getByLabelText("Background")).toHaveValue("默认房间");
+    expect(screen.getByLabelText("Background")).toHaveValue(["默认房间"]);
     expect(screen.getByText("Indexed sprites")).toBeVisible();
     expect(mockGetMemoryStatus).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Quick restart" })).not.toBeInTheDocument();
@@ -371,7 +371,7 @@ describe("TemplateEditorPage", () => {
     mockGetTemplateSession.mockResolvedValue({ ...savedChat, mediaSelectionMode: "indexed" });
     renderPage({ createOnly: true, conversationTitle: "Fresh scene" });
     await waitFor(() => expect(screen.getByLabelText("Template name")).toHaveValue("My saved chat"));
-    expect(screen.getByLabelText("Background")).toHaveValue("默认房间");
+    expect(screen.getByLabelText("Background")).toHaveValue(["默认房间"]);
 
     await clickButton(screen.getByRole("button", { name: "Create and start" }));
     await waitFor(() =>
@@ -993,8 +993,10 @@ describe("TemplateEditorPage", () => {
   });
 
   it("launches restored sessions only after quick restart confirmation", async () => {
+    mockListBackgrounds.mockResolvedValue([{ name: "默认房间" }, { name: "操场" }]);
     mockGetTemplateSession.mockResolvedValue({
       background: "默认房间",
+      backgroundNames: ["默认房间", "操场"],
       effectNames: [],
       filenameStub: "Session Draft",
       historyPath: " D:/history/session.json ",
@@ -1037,6 +1039,7 @@ describe("TemplateEditorPage", () => {
     expect(mockSaveTemplateSession).toHaveBeenCalledWith(
       expect.objectContaining({
         background: "默认房间",
+        backgroundNames: ["默认房间", "操场"],
         effectNames: [],
         historyPath: "D:/history/session.json",
         initSpritePath: "D:/sprites/init.png",
@@ -1049,6 +1052,7 @@ describe("TemplateEditorPage", () => {
     expect(mockLaunchChat).toHaveBeenCalledWith(
       expect.objectContaining({
         backgroundName: "默认房间",
+        backgroundNames: ["默认房间", "操场"],
         characters: ["Nanami", "Mika"],
         resetHistory: true,
         roomId: "room-9",

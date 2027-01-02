@@ -139,7 +139,16 @@ async function choose(name: string, option: string) {
 }
 
 function chooseBackground(value: string) {
-  fireEvent.change(screen.getByLabelText("Background"), { target: { value } });
+  const select = screen.getByLabelText("Background") as HTMLSelectElement;
+  const current = Array.from(select.selectedOptions).map((option) => option.value);
+  if (!current.includes(value)) {
+    fireEvent.change(select, { target: { value } });
+  }
+  for (const selected of current) {
+    if (selected !== value && selected !== "透明场景") {
+      fireEvent.change(select, { target: { value: selected } });
+    }
+  }
 }
 
 /** Advances in small steps so React renders between timers, as it does for a user. */
@@ -193,7 +202,7 @@ describe("the new-chat page remembers its latest settings", () => {
     await pageReady();
 
     expect(screen.getByRole("combobox", { name: MEMORY })).toHaveTextContent("Shared");
-    expect(screen.getByLabelText("Background")).toHaveValue("Room");
+    expect(screen.getByLabelText("Background")).toHaveValue(["Room"]);
     expect(mocks.saveTemplateSetupDraft).not.toHaveBeenCalled();
   });
 
@@ -211,7 +220,7 @@ describe("the new-chat page remembers its latest settings", () => {
 
     const second = openPage();
     await pageReady();
-    expect(screen.getByLabelText("Background")).toHaveValue("Park");
+    expect(screen.getByLabelText("Background")).toHaveValue(["Park"]);
     expect(screen.getByRole("combobox", { name: MEMORY })).toHaveTextContent("Inherit read-only");
     second.unmount();
 
@@ -219,7 +228,7 @@ describe("the new-chat page remembers its latest settings", () => {
     client = newClient();
     openPage();
     await pageReady();
-    expect(screen.getByLabelText("Background")).toHaveValue("Park");
+    expect(screen.getByLabelText("Background")).toHaveValue(["Park"]);
     expect(screen.getByRole("combobox", { name: MEMORY })).toHaveTextContent("Inherit read-only");
   });
 
@@ -297,11 +306,11 @@ describe("the new-chat page remembers its latest settings", () => {
       await pause(1500);
 
       expect(stored).toMatchObject({ background: "Park", memoryMode: "inherit_readonly", scenario: "Saved scene" });
-      expect(screen.getByLabelText("Background")).toHaveValue("Room");
+      expect(screen.getByLabelText("Background")).toHaveValue(["Room"]);
       expect(screen.getByRole("combobox", { name: MEMORY })).toHaveTextContent("Isolated");
 
       await choose(MODE, ORDINARY);
-      expect(screen.getByLabelText("Background")).toHaveValue("Park");
+      expect(screen.getByLabelText("Background")).toHaveValue(["Park"]);
       expect(screen.getByRole("combobox", { name: MEMORY })).toHaveTextContent("Inherit read-only");
       await pause(1500);
       expect(stored).toMatchObject({ background: "Park", memoryMode: "inherit_readonly", scenario: "Saved scene" });

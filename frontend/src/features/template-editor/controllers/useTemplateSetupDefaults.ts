@@ -256,11 +256,12 @@ export function resolveLaunchInputsWithOverrides(
     state.dialogFormatsLoaded ? state.dialogFormats : FALLBACK_DIALOG_FORMATS,
     outputFormatFallback,
   );
-  const rawBackground = overrides?.background ?? state.selectedBackground;
-  const backgroundName =
-    state.backgroundsLoaded && state.backgroundOptions.includes(rawBackground)
-      ? rawBackground
-      : TRANSPARENT_BACKGROUND_NAME;
+  const rawBackgrounds = overrides?.background !== undefined ? [overrides.background] : state.selectedBackgrounds;
+  const filteredBackgrounds = state.backgroundsLoaded
+    ? rawBackgrounds.filter((name) => state.backgroundOptions.includes(name))
+    : [];
+  const backgroundNames = filteredBackgrounds.length ? filteredBackgrounds : [TRANSPARENT_BACKGROUND_NAME];
+  const backgroundName = backgroundNames[0];
   const mediaSelectionMode =
     overrides?.mediaSelectionMode ??
     (matchedTemplate ? matchedTemplate.mediaSelectionMode : undefined) ??
@@ -302,6 +303,7 @@ export function resolveLaunchInputsWithOverrides(
     appliedPresets,
     autoOutfitSwitch: overrides?.autoOutfitSwitch ?? state.autoOutfitSwitch,
     backgroundName,
+    backgroundNames,
     baseScenario,
     behaviorConfig: overrides?.behaviorConfig ? { ...overrides.behaviorConfig } : state.behaviorConfig,
     behaviorId: state.behaviorId,

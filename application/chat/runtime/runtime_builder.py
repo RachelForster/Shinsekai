@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+import json
 import logging
 from typing import Any
 
@@ -59,7 +60,20 @@ def build_runtime_components(
         if pronunciation_map:
             name_map.update(pronunciation_map)
 
-    assets = load_presentation_assets(config, args.bg)
+    try:
+        configured_backgrounds = str(
+            getattr(args, "background_names", "") or ""
+        )
+        background_names = (
+            json.loads(configured_backgrounds)
+            if configured_backgrounds
+            else [args.bg]
+        )
+    except (TypeError, json.JSONDecodeError):
+        background_names = [args.bg]
+    if not isinstance(background_names, list):
+        background_names = [args.bg]
+    assets = load_presentation_assets(config, background_names)
     media_selection_mode = str(
         getattr(args, "media_selection_mode", "indexed") or "indexed"
     ).strip().lower()

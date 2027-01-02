@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ai.llm.template_generator import NoValidCharactersError
+from ai.llm.template_generator import NoValidCharactersError, normalize_selected_backgrounds
 from application.chat.dialog_formats import normalize_output_format
 from application.chat.presentation.initial_sprite import (
     initial_sprite_path_for_characters,
@@ -30,13 +30,16 @@ from .session_reconcile import (
 )
 
 
-def _template_session_to_frontend(
-    raw: dict[str, Any] | None,
-) -> dict[str, Any] | None:
+def _template_session_to_frontend(raw: dict[str, Any] | None) -> dict[str, Any] | None:
     if not raw:
         return None
+    background_names = normalize_selected_backgrounds(
+        _session_string_list(raw.get("background_names")), raw.get("background")
+    )
+    background = background_names[0] if background_names else str(raw.get("background") or "")
     payload = {
-        "background": str(raw.get("background") or ""),
+        "background": background,
+        "backgroundNames": background_names,
         "effectNames": _session_string_list(raw.get("effect_names")),
         "enableMobileAccess": bool(raw.get("enable_mobile_access", False)),
         "filenameStub": str(raw.get("filename_stub") or ""),
@@ -114,7 +117,8 @@ def _repair_template_session_if_needed(
     try:
         content, _result = state.template_generator.generate_chat_template(
             [str(item) for item in selected if str(item)],
-            str(raw.get("background") or ""),
+            _session_string_list(raw.get("background_names"))
+            or str(raw.get("background") or ""),
             bool(raw.get("use_effect_yes", True)),
             bool(raw.get("use_cg_yes", False)),
             bool(raw.get("use_tr_yes", True)),
@@ -248,16 +252,13 @@ def _template_session_record(
     prompt_mode = str(payload.get("characterPromptMode") or "").strip().lower()
     if prompt_mode not in {"compact", "full"}:
         prompt_mode = "full" if len(selected_characters) <= 4 else ""
-    primary_characters = _resolve_template_character_names(
-        state,
-        payload.get("primaryCharacters") or [],
-    )
+    primary_characters = _resolve_template_character_names(state, payload.get("primaryCharacters") or [])
     selected_keys = {character_name_key(name) for name in selected_characters}
-    primary_characters = [
-        name
-        for name in primary_characters
-        if character_name_key(name) in selected_keys
-    ]
+    primary_characters = [name for name in primary_characters if character_name_key(name) in selected_keys]
+    background_names = normalize_selected_backgrounds(
+        _session_string_list(payload.get("backgroundNames")), payload.get("background")
+    )
+    background = background_names[0] if background_names else str(payload.get("background") or "").strip()
     data = {
         "player_character": str(payload.get("playerCharacter") or ""),
         "read_player_speech": bool(payload.get("readPlayerSpeech", False)),
@@ -265,7 +266,8 @@ def _template_session_record(
         "selected_characters": selected_characters,
         "character_prompt_mode": prompt_mode,
         "primary_characters": primary_characters,
-        "background": str(payload.get("background") or ""),
+        "background": background,
+        "background_names": background_names,
         "effect_names": _session_string_list(payload.get("effectNames")),
         "enable_mobile_access": bool(payload.get("enableMobileAccess", False)),
         "voice_lang": str(payload.get("voiceLanguage") or ""),
@@ -302,16 +304,10 @@ def _template_session_record(
     if "baseScenario" in payload:
         data["base_scenario"] = str(payload.get("baseScenario") or "")
     if "selectedPresetIds" in payload:
-        data["selected_preset_ids"] = _session_string_list(
-            payload.get("selectedPresetIds")
-        )
+        data["selected_preset_ids"] = _session_string_list(payload.get("selectedPresetIds"))
     if "appliedPresets" in payload:
-        data["applied_presets"] = _normalize_applied_presets(
-            payload.get("appliedPresets")
-        )
-    if isinstance(
-        system_manually_edited := payload.get("systemManuallyEdited"), bool
-    ):
+        data["applied_presets"] = _normalize_applied_presets(payload.get("appliedPresets"))
+    if isinstance(system_manually_edited := payload.get("systemManuallyEdited"), bool):
         data["system_manually_edited"] = system_manually_edited
     if "outputFormat" in payload:
         data["output_format"] = normalize_output_format(payload.get("outputFormat"))
