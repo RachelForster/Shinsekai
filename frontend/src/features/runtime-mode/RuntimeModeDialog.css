@@ -1,0 +1,36 @@
+.dialog.runtime-mode-dialog {
+  display: flex;
+  flex-direction: column;
+}
+
+.runtime-mode-dialog__body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (min-width: 761px) {
+  .dialog.runtime-mode-dialog {
+    width: min(460px, 100%);
+    max-height: min(86vh, 760px);
+  }
+}
+
+/* On the phone the dialog is a page of cards on the same ground as the settings screens. */
+@media (max-width: 760px) {
+  .dialog.runtime-mode-dialog {
+    width: 100%;
+    max-width: 100%;
+    /* Always full height: the main button must not move when the connection changes state. */
+    height: 100dvh;
+    background: var(--m3-bg-canvas);
+  }
+
+  .runtime-mode-dialog .dialog__header {
+    border-bottom: 0;
+  }
+
+  .runtime-mode-dialog .runtime-mode-dialog__body {
+    padding: 4px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+}

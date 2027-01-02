@@ -1,0 +1,6 @@
+/* A field that belongs to the one above it: indented under it, with a guide line. */
+.field-row--nested {
+  margin-left: var(--space-4);
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--color-border);
+}

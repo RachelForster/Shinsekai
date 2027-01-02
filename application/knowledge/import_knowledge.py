@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
+from ai.llm.template.integrations.localization import LocaleInput
 from ai.memory.chunking import chunk_dialogue_units
 from ai.memory.token_estimator import estimate_text_tokens
 from core.knowledge.import_sources import prepare_import_sources
@@ -29,6 +30,7 @@ class PreparedKnowledgeSource:
     dialogue: str
     chunks: tuple[str, ...]
     source_tokens: int
+    direct_entries: tuple[str, ...] = ()
 
     def preview_payload(self) -> dict[str, Any]:
         return {
@@ -51,6 +53,10 @@ class PreparedKnowledgeImport:
     @property
     def chunks(self) -> tuple[str, ...]:
         return tuple(chunk for source in self.sources for chunk in source.chunks)
+
+    @property
+    def direct_entries(self) -> tuple[str, ...]:
+        return tuple(entry for source in self.sources for entry in source.direct_entries)
 
     @property
     def estimated_total_tokens(self) -> int:
@@ -77,12 +83,25 @@ def prepare_knowledge_import(
     knowledge_id: str,
     source_root: str | Path,
     max_chunk_tokens: int,
+    locale: LocaleInput = None,
 ) -> PreparedKnowledgeImport:
     target_id = str(knowledge_id or "").strip()
     if not target_id:
         raise ValueError("knowledge id is required")
     sources: list[PreparedKnowledgeSource] = []
     for source in prepare_import_sources(paths, source_root=source_root):
+        if source.direct_entries:
+            dialogue = "\n".join(source.direct_entries)
+            sources.append(PreparedKnowledgeSource(
+                name=source.name,
+                kind=source.kind,
+                turns=source.direct_entries,
+                dialogue=dialogue,
+                chunks=(),
+                source_tokens=estimate_text_tokens(dialogue),
+                direct_entries=source.direct_entries,
+            ))
+            continue
         dialogue = "\n".join(source.units)
         sources.append(PreparedKnowledgeSource(
             name=source.name,
@@ -97,7 +116,8 @@ def prepare_knowledge_import(
         knowledge_id=target_id,
         sources=tuple(sources),
         estimated_input_tokens=sum(
-            estimate_knowledge_extraction_input_tokens(chunk) for chunk in chunks
+            estimate_knowledge_extraction_input_tokens(chunk, locale=locale)
+            for chunk in chunks
         ),
         estimated_output_tokens=len(chunks) * EXPECTED_OUTPUT_TOKENS_PER_CHUNK,
     )
@@ -109,12 +129,14 @@ def preview_knowledge_import(
     knowledge_id: str,
     source_root: str | Path,
     max_chunk_tokens: int,
+    locale: LocaleInput = None,
 ) -> dict[str, Any]:
     return prepare_knowledge_import(
         paths,
         knowledge_id=knowledge_id,
         source_root=source_root,
         max_chunk_tokens=max_chunk_tokens,
+        locale=locale,
     ).preview_payload()
 
 
@@ -123,10 +145,12 @@ def execute_knowledge_import(
     *,
     knowledge_id: str,
     source_root: str | Path,
-    llm_adapter: Any,
+    llm_adapter: Any = None,
     max_chunk_tokens: int,
+    llm_adapter_factory: Callable[[], Any] | None = None,
     progress_callback: Callable[[str, float, str, str | None], None] | None = None,
     cancel_callback: Callable[[], None] | None = None,
+    locale: LocaleInput = None,
 ) -> dict[str, Any]:
     knowledge_id = str(knowledge_id or "").strip()
     prepared = prepare_knowledge_import(
@@ -134,26 +158,36 @@ def execute_knowledge_import(
         knowledge_id=knowledge_id,
         source_root=source_root,
         max_chunk_tokens=max_chunk_tokens,
+        locale=locale,
     )
-    extractor = KnowledgeExtractor(llm_adapter)
-    extracted: list[KnowledgeEntry] = []
+    extracted: list[KnowledgeEntry] = [
+        {"knowledge_id": knowledge_id, "content": text}
+        for text in prepared.direct_entries
+    ]
     chunks = prepared.chunks
-    for index, chunk in enumerate(chunks, start=1):
-        if cancel_callback:
-            cancel_callback()
-        if progress_callback:
-            progress_callback(
-                "extract",
-                0.05 + 0.7 * ((index - 1) / max(1, len(chunks))),
-                f"正在提取资料知识（{index}/{len(chunks)}）。",
-                f"extract knowledge chunk {index}/{len(chunks)}",
-            )
-        extracted.extend(
-            extractor.extract_chunk(
-                chunk,
-                knowledge_id=knowledge_id,
-            )
+    if chunks:
+        adapter = (
+            llm_adapter
+            if llm_adapter is not None
+            else (llm_adapter_factory() if llm_adapter_factory is not None else None)
         )
+        extractor = KnowledgeExtractor(adapter, locale=locale)
+        for index, chunk in enumerate(chunks, start=1):
+            if cancel_callback:
+                cancel_callback()
+            if progress_callback:
+                progress_callback(
+                    "extract",
+                    0.05 + 0.7 * ((index - 1) / max(1, len(chunks))),
+                    f"正在提取资料知识（{index}/{len(chunks)}）。",
+                    f"extract knowledge chunk {index}/{len(chunks)}",
+                )
+            extracted.extend(
+                extractor.extract_chunk(
+                    chunk,
+                    knowledge_id=knowledge_id,
+                )
+            )
     unique, duplicate_count = deduplicate_knowledge_entries(extracted)
     saved = 0
     stored_duplicates = 0

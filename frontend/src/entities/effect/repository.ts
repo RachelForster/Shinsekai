@@ -1,4 +1,5 @@
 import { getPlatform } from "../../shared/platform/platform";
+import type { ShinsekaiPlatform } from "../../shared/platform/types";
 import type { Effect } from "../config/types";
 
 export const effectsQueryKey = ["effects"] as const;
@@ -35,8 +36,8 @@ export function importEffects(items: File[] | string[]) {
   return getPlatform().effects.import(items);
 }
 
-export function exportEffect(name: string) {
-  return getPlatform().effects.export(name);
+export function exportEffect(...args: Parameters<ShinsekaiPlatform["effects"]["export"]>) {
+  return getPlatform().effects.export(...args);
 }
 
 export function uploadEffectAudio(input: { audioTags: string; name: string; paths: string[] }) {
@@ -53,4 +54,24 @@ export function uploadEffectImages(input: { imageTags: string; name: string; pat
 
 export function uploadEffectImageAudio(input: { index: number; name: string; path: string }) {
   return getPlatform().effects.uploadImageAudio(input);
+}
+
+export function uploadEffectAmbient(input: { ambientTags: string; name: string; paths: string[] }) {
+  return getPlatform().effects.uploadAmbient(input);
+}
+
+export function deleteEffectAmbient(name: string, index: number) {
+  return getPlatform().effects.deleteAmbient(name, index);
+}
+
+export function saveEffectAmbientTags(input: { ambientTags: string; name: string }) {
+  return getPlatform().effects.saveAmbientTags(input);
+}
+
+export function saveEffectAmbientLayers(input: { layers: string[]; name: string }) {
+  return getPlatform().effects.saveAmbientLayers(input);
+}
+
+export function uploadEffectAmbientAudio(input: { index: number; name: string; path: string }) {
+  return getPlatform().effects.uploadAmbientAudio(input);
 }

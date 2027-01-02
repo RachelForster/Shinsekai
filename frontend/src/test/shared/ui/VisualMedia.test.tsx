@@ -2,7 +2,7 @@ import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { isMp4Media } from "../../../shared/assets/visualMedia";
+import { isMp4Media, isVideoMedia } from "../../../shared/assets/visualMedia";
 import { VisualMedia } from "../../../shared/ui/VisualMedia";
 import { ImageAssetGallery } from "../../../shared/ui/ImageAssetGallery";
 import { CharacterVisual } from "../../../modules/character-visual/CharacterVisual";
@@ -28,15 +28,44 @@ afterEach(() => {
 });
 
 describe("file-based visual media", () => {
-  it("plays MP4 portraits and crops using video metadata", () => {
+  it("plays a saved directed transition in the real stage layer, then shows the new sprite", () => {
+    const sprite = { id: "alice", label: "Alice", avatarType: "static", modelUrl: "", path: "first.png" };
+    const view = render(<SpriteLayer hidden={false} sprites={[sprite]} runtimeScaleForSprite={() => 1} />);
+    view.rerender(
+      <SpriteLayer
+        hidden={false}
+        sprites={[{ ...sprite, path: "last.png", transitions: [{ fromUrl: "first.png", url: "bridge.webm" }] }]}
+        runtimeScaleForSprite={() => 1}
+      />,
+    );
+    const bridge = view.container.querySelector("video")!;
+    expect(bridge).not.toBeNull();
+    expect(bridge).not.toHaveAttribute("loop");
+    fireEvent.load(view.container.querySelector('img[src="/api/media?path=last.png&token=test"]')!);
+    fireEvent.loadedData(bridge);
+    fireEvent.ended(bridge);
+    expect(view.container.querySelector("video")).toBeNull();
+    expect(screen.getByAltText("Alice")).toHaveAttribute("src", "/api/media?path=last.png&token=test");
+  });
+
+  it.each([
+    "sprite.WEBM",
+    "/api/media?path=cache%2Fidle-alpha.webm&token=test",
+    "C:\\sprites\\idle.webm",
+    "data:video/webm;base64,demo",
+  ])("recognizes transparent video URLs: %s", (source) => {
+    expect(isVideoMedia(source)).toBe(true);
+  });
+
+  it.each(["player.MP4", "player-alpha.webm"])("plays %s portraits and crops using video metadata", (path) => {
     const onImageSize = vi.fn();
     const view = render(
-      <Portrait path="player.MP4" name="Player" crop={{ x: 0.5, y: 0.5, zoom: 2 }} onImageSize={onImageSize} />,
+      <Portrait path={path} name="Player" crop={{ x: 0.5, y: 0.5, zoom: 2 }} onImageSize={onImageSize} />,
     );
     const video = view.container.querySelector("video");
     expect(video).not.toBeNull();
     if (!video) throw new Error("Expected an MP4 portrait");
-    expect(video).toHaveAttribute("src", "/api/media?path=player.MP4&token=test");
+    expect(video).toHaveAttribute("src", `/api/media?path=${path}&token=test`);
     expect(video.muted && video.loop && video.playsInline).toBe(true);
     expect(video.controls).toBe(false);
     Object.defineProperties(video, { videoWidth: { value: 200 }, videoHeight: { value: 400 } });
@@ -249,7 +278,7 @@ describe("file-based visual media", () => {
     Object.defineProperties(video, { videoWidth: { value: 360 }, videoHeight: { value: 720 } });
     fireEvent.loadedMetadata(video);
     expect(view.container.querySelector<HTMLElement>(".character-visual__static-frame")!.style.aspectRatio).toBe("0.5");
-    expect(video.parentElement).toHaveStyle({ transform: "translateY(0%) scale(2)" });
+    expect(video.closest(".character-visual__framing-surface")).toHaveStyle({ transform: "translateY(0%) scale(2)" });
     fireEvent.mouseDown(video);
     fireEvent.error(video);
     expect(onMouseDown).toHaveBeenCalledOnce();

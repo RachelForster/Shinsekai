@@ -1,65 +1,54 @@
 from __future__ import annotations
 
 import hmac
-import ipaddress
 import json
 import threading
 from contextlib import nullcontext
 from http import HTTPStatus
-from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler
-from typing import Any, Callable
-from urllib.parse import parse_qs, urlparse, urlunparse
+from typing import Any, Callable, Iterable, Mapping
+from urllib.parse import parse_qs, urlparse
 
-from sdk.logging import get_logger, log_context, new_log_id
-from sdk.path_utils import reject_control_chars
 from sdk.agent import AgentRequestError
+from sdk.exception import AppError
+from sdk.logging import get_logger, log_context, new_log_id
 
-from application.chat.templates import NoValidCharactersError
-from application.runtime.state import BridgeState, _jsonify
+from application.runtime.state import BridgeState
 from application.runtime.tasks import (
     _create_task,
     _get_task,
     _run_background_task,
     _update_task,
 )
-from frontend_bridge_core.routes.plugin_routes import inject_bridge_token
+from frontend_bridge_core.routes.http_auth import (
+    BRIDGE_AUTH_COOKIE,
+    BRIDGE_AUTH_HEADER,
+    BRIDGE_AUTH_QUERY,
+    BridgeHttpAuthMixin,
+)
+from frontend_bridge_core.routes.http_responses import (
+    is_client_disconnect,
+    send_bytes_response,
+    send_empty_response,
+    send_error_json,
+    send_exception_json,
+    send_json_response,
+    send_stream_response,
+    write_cors_headers,
+)
 from frontend_bridge_core.routes.router import (
     ApiRequest,
     BodyKind,
+    BytesResponse,
     Router,
+    StreamResponse,
     TaskResponse,
 )
 from frontend_bridge_core.routes.uploads import UploadedFiles, read_uploaded_files
-from frontend_bridge_core.security import safe_header_value
 
+CORS_PREFLIGHT_MAX_AGE_SECONDS = 600
 logger = get_logger("frontend_bridge_core.routes.api")
 
-BRIDGE_AUTH_HEADER = "X-Shinsekai-Bridge-Token"
-BRIDGE_AUTH_QUERY = "shinsekai_bridge_token"
-BRIDGE_AUTH_COOKIE = "shinsekai_bridge_token"
-
-_AGENT_ERROR_HTTP_STATUS = {
-    "BACKEND_UNAVAILABLE": HTTPStatus.SERVICE_UNAVAILABLE,
-    "WORKER_LOST": HTTPStatus.SERVICE_UNAVAILABLE,
-    "AUTH_REQUIRED": HTTPStatus.FORBIDDEN,
-    "TOOL_DENIED": HTTPStatus.FORBIDDEN,
-    "SESSION_BUSY": HTTPStatus.CONFLICT,
-    "SESSION_BACKEND_MISMATCH": HTTPStatus.CONFLICT,
-    "SESSION_RESUME_UNAVAILABLE": HTTPStatus.CONFLICT,
-    "IDEMPOTENCY_CONFLICT": HTTPStatus.CONFLICT,
-    "LIMIT_EXCEEDED": HTTPStatus.TOO_MANY_REQUESTS,
-}
-
-_ALLOWED_CUSTOM_ORIGIN_SCHEMES = {"shinsekai", "tauri"}
-# WebView2 exposes registered Tauri protocols as http(s)://<scheme>.localhost.
-_ALLOWED_LOCAL_ORIGIN_HOSTS = {
-    "127.0.0.1",
-    "::1",
-    "localhost",
-    "tauri.localhost",
-    "shinsekai.localhost",
-}
 _POLLING_PATHS = {
     "/api/characters/memories/status",
     "/api/health",
@@ -67,11 +56,13 @@ _POLLING_PATHS = {
     "/api/chat/snapshot",
     "/api/memory/status",
     "/api/model-assets/status",
+    "/api/perception/ingest",
+    "/api/perception/status",
     "/api/plugins/status",
 }
 
 
-class BridgeHttpHandler(BaseHTTPRequestHandler):
+class BridgeHttpHandler(BridgeHttpAuthMixin, BaseHTTPRequestHandler):
     """Shared HTTP transport, authorization, and registered-route dispatch."""
 
     server_version = "ShinsekaiFrontendBridge/0.1"
@@ -95,6 +86,11 @@ class BridgeHttpHandler(BaseHTTPRequestHandler):
 
         is_polling_request = (
             path in _POLLING_PATHS
+            or (
+                method in {"GET", "HEAD", "OPTIONS"}
+                and path == "/api/characters"
+                and parse_qs(urlparse(getattr(self, "path", "")).query).get("view") == ["revision"]
+            )
             or (method in {"GET", "HEAD", "OPTIONS"} and path.startswith("/api/agent/"))
             or (
                 method in {"GET", "HEAD", "OPTIONS"}
@@ -131,6 +127,7 @@ class BridgeHttpHandler(BaseHTTPRequestHandler):
         if isinstance(
             exc,
             (
+                AppError,
                 KeyError,
                 FileExistsError,
                 FileNotFoundError,
@@ -143,198 +140,33 @@ class BridgeHttpHandler(BaseHTTPRequestHandler):
         else:
             logger.exception("Frontend bridge request failed", extra=extra)
 
-    def _origin_allowed(self, origin: str) -> bool:
-        return self._allowed_origin_header(origin) is not None
-
-    def _allowed_origin_header(self, origin: str) -> str | None:
-        value = str(origin or "").strip()
-        if not value:
-            return ""
-        try:
-            value = reject_control_chars(value, field="origin")
-        except ValueError:
-            return None
-        parsed = urlparse(value)
-        scheme = parsed.scheme.lower()
-        host = (parsed.hostname or "").lower()
-        if scheme in _ALLOWED_CUSTOM_ORIGIN_SCHEMES:
-            if host not in _ALLOWED_LOCAL_ORIGIN_HOSTS:
-                return None
-            if (
-                parsed.path not in {"", "/"}
-                or parsed.params
-                or parsed.query
-                or parsed.fragment
-            ):
-                return None
-            netloc = host
-            if parsed.port is not None:
-                netloc = f"{host}:{parsed.port}"
-            return safe_header_value(urlunparse((scheme, netloc, "", "", "", "")))
-        if scheme in {"http", "https"}:
-            if (
-                parsed.path not in {"", "/"}
-                or parsed.params
-                or parsed.query
-                or parsed.fragment
-            ):
-                return None
-            if (
-                host not in _ALLOWED_LOCAL_ORIGIN_HOSTS
-                and not self._origin_matches_request_host(parsed)
-            ):
-                return None
-            netloc = host
-            if parsed.port is not None:
-                netloc = f"{host}:{parsed.port}"
-            return safe_header_value(urlunparse((scheme, netloc, "", "", "", "")))
-        return None
-
-    def _origin_matches_request_host(self, parsed_origin) -> bool:
-        try:
-            raw_host = reject_control_chars(
-                str(self.headers.get("Host") or ""),
-                field="host",
-            )
-            request = urlparse(f"//{raw_host}")
-            request_host = str(request.hostname or "").lower()
-            origin_host = str(parsed_origin.hostname or "").lower()
-            if not request_host or request_host != origin_host:
-                return False
-            request_port = request.port or (
-                443 if parsed_origin.scheme == "https" else 80
-            )
-            origin_port = parsed_origin.port or (
-                443 if parsed_origin.scheme == "https" else 80
-            )
-            return request_port == origin_port
-        except (TypeError, ValueError):
-            return False
-
-    def _request_origin_allowed(self) -> bool:
-        origin = self.headers.get("Origin", "")
-        if not str(origin or "").strip():
-            return True
-        return self._allowed_origin_header(origin) is not None
-
-    def _auth_token_from_request(self) -> str:
-        header_token = str(self.headers.get(BRIDGE_AUTH_HEADER) or "").strip()
-        if header_token:
-            return header_token
-        parsed = urlparse(getattr(self, "path", ""))
-        query = parse_qs(parsed.query)
-        query_token = str(
-            (query.get(BRIDGE_AUTH_QUERY) or query.get("token") or [""])[0]
-        ).strip()
-        if query_token:
-            return query_token
-        cookie = SimpleCookie()
-        try:
-            cookie.load(str(self.headers.get("Cookie") or ""))
-        except Exception:
-            return ""
-        morsel = cookie.get(BRIDGE_AUTH_COOKIE)
-        return str(morsel.value if morsel is not None else "").strip()
-
-    def _has_valid_auth_token(self) -> bool:
-        required = str(getattr(self.state, "auth_token", "") or "").strip()
-        if not required:
-            return True
-        supplied = self._auth_token_from_request()
-        return bool(supplied) and hmac.compare_digest(supplied, required)
-
-    def _is_loopback_client(self) -> bool:
-        client_address = getattr(self, "client_address", None)
-        if not client_address:
-            # Directly constructed handlers are used by internal integrations
-            # and unit tests without a network peer.
-            return True
-        try:
-            return ipaddress.ip_address(str(client_address[0])).is_loopback
-        except (IndexError, TypeError, ValueError):
-            return False
-
-    def _require_authorized_read(self, path: str) -> None:
-        plugin_tools = path.startswith("/api/plugins/") and path.endswith("/tools")
-        if path.startswith("/api/agent/") or plugin_tools:
-            if not self._request_origin_allowed() or not self._has_valid_auth_token():
-                raise PermissionError("invalid Agent bridge authorization")
-        # Project-backed static roots share the same LAN authorization boundary
-        # as APIs. Protecting /assets/ also closes alternate spellings such as
-        # /assets/../data/... before path normalization reaches file transport.
-        protected_path = path.startswith(("/api/", "/assets/", "/data/"))
-        if (
-            protected_path
-            and not self._is_loopback_client()
-            and not self._has_valid_auth_token()
-        ):
-            raise PermissionError("invalid bridge auth token")
-
-    def _inject_bridge_token(self, detail: dict[str, Any]) -> dict[str, Any]:
-        return inject_bridge_token(self.state, detail)
-
-    def _require_authorized_write(self, path: str) -> None:
-        if not self._request_origin_allowed():
-            raise PermissionError("request origin is not allowed")
-        if path.startswith("/api/") and not self._has_valid_auth_token():
-            raise PermissionError("invalid bridge auth token")
-
-    def _require_authorized_media_read(self) -> None:
-        if not self._request_origin_allowed():
-            raise PermissionError("request origin is not allowed")
-        if not self._has_valid_auth_token():
-            raise PermissionError("invalid bridge auth token")
-
     def _send_cors(self) -> None:
-        origin = self._allowed_origin_header(str(self.headers.get("Origin") or ""))
-        if origin:
-            self.send_header("Access-Control-Allow-Origin", origin)
-            self.send_header("Vary", "Origin")
-        self.send_header(
-            "Access-Control-Allow-Methods", "GET, HEAD, POST, PUT, DELETE, OPTIONS"
-        )
-        self.send_header(
-            "Access-Control-Allow-Headers",
-            f"Content-Type, Range, X-Task-Id, {BRIDGE_AUTH_HEADER}",
-        )
-        self.send_header(
-            "Access-Control-Expose-Headers",
-            "Accept-Ranges, Content-Length, Content-Range",
-        )
-        parsed = urlparse(getattr(self, "path", ""))
-        query = parse_qs(parsed.query)
-        query_token = str(
-            (query.get(BRIDGE_AUTH_QUERY) or query.get("token") or [""])[0]
-        ).strip()
-        required = (
-            str(getattr(self.state, "auth_token", "") or "").strip()
-            if query_token
-            else ""
-        )
-        if required and hmac.compare_digest(query_token, required):
-            self.send_header(
-                "Set-Cookie",
-                f"{BRIDGE_AUTH_COOKIE}={safe_header_value(required)}; "
-                "Path=/; HttpOnly; SameSite=Strict",
-            )
+        write_cors_headers(self, compare_digest=hmac.compare_digest)
 
     @staticmethod
     def _is_client_disconnect(exc: Exception) -> bool:
-        return isinstance(
-            exc, (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)
-        )
+        return is_client_disconnect(exc)
 
     def _send_json(self, data: Any, status: HTTPStatus = HTTPStatus.OK) -> None:
-        raw = json.dumps(_jsonify(data), ensure_ascii=False).encode("utf-8")
-        self.send_response(status)
-        self._send_cors()
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(raw)))
-        try:
-            self.end_headers()
-            self.wfile.write(raw)
-        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
-            return
+        send_json_response(self, data, status)
+
+    def _send_bytes(
+        self,
+        data: bytes,
+        content_type: str,
+        status: HTTPStatus = HTTPStatus.OK,
+        headers: Mapping[str, str] | None = None,
+    ) -> None:
+        send_bytes_response(self, data, content_type, status, headers)
+
+    def _send_stream(
+        self,
+        chunks: Iterable[bytes],
+        content_type: str,
+        status: HTTPStatus = HTTPStatus.OK,
+        headers: Mapping[str, str] | None = None,
+    ) -> None:
+        send_stream_response(self, chunks, content_type, status, headers)
 
     def _send_error_json(
         self,
@@ -342,47 +174,21 @@ class BridgeHttpHandler(BaseHTTPRequestHandler):
         status: HTTPStatus = HTTPStatus.BAD_REQUEST,
         *,
         error_code: str = "",
+        error_params: dict[str, Any] | None = None,
     ) -> None:
-        payload = {"error": str(exc), "type": exc.__class__.__name__}
-        if error_code:
-            payload["errorCode"] = error_code
-        self._send_json(payload, status)
+        send_error_json(
+            self,
+            exc,
+            status,
+            error_code=error_code,
+            error_params=error_params,
+        )
 
     def _send_exception_json(self, exc: Exception) -> None:
-        if isinstance(exc, AgentRequestError):
-            code = exc.error.code
-            status = _AGENT_ERROR_HTTP_STATUS.get(code, HTTPStatus.BAD_REQUEST)
-            self._send_json(
-                {
-                    "error": exc.error.message,
-                    "errorCode": code,
-                    "agentError": exc.error.to_wire(),
-                },
-                status,
-            )
-        elif isinstance(exc, NoValidCharactersError):
-            self._send_error_json(
-                exc,
-                HTTPStatus.UNPROCESSABLE_ENTITY,
-                error_code=exc.error_code,
-            )
-        elif isinstance(exc, FileExistsError):
-            self._send_error_json(exc, HTTPStatus.CONFLICT)
-        elif isinstance(exc, (KeyError, FileNotFoundError)):
-            self._send_error_json(exc, HTTPStatus.NOT_FOUND)
-        elif isinstance(exc, PermissionError):
-            self._send_error_json(exc, HTTPStatus.FORBIDDEN)
-        else:
-            self._send_error_json(exc)
+        send_exception_json(self, exc)
 
     def _send_empty_response(self, status: HTTPStatus) -> None:
-        self.send_response(status)
-        self._send_cors()
-        self.send_header("Content-Length", "0")
-        try:
-            self.end_headers()
-        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
-            return
+        send_empty_response(self, status)
 
     def _enqueue_background_task(
         self,
@@ -393,9 +199,22 @@ class BridgeHttpHandler(BaseHTTPRequestHandler):
         worker: Callable[[str], Any],
         task_updates: dict[str, Any] | None = None,
         cleanup: Callable[[], None] | None = None,
+        title_key: str = "",
+        title_params: Mapping[str, Any] | None = None,
+        message_key: str = "",
+        message_params: Mapping[str, Any] | None = None,
     ) -> None:
         try:
-            task = _create_task(self.state, kind=kind, title=title, message=message)
+            task = _create_task(
+                self.state,
+                kind=kind,
+                title=title,
+                message=message,
+                title_key=title_key,
+                title_params=title_params,
+                message_key=message_key,
+                message_params=message_params,
+            )
             task_id = str(task["id"])
             if task_updates:
                 _update_task(self.state, task_id, **task_updates)
@@ -419,8 +238,16 @@ class BridgeHttpHandler(BaseHTTPRequestHandler):
             raise
         self._send_json(_get_task(self.state, task_id), HTTPStatus.ACCEPTED)
 
-    def _read_json(self) -> dict[str, Any]:
+    def _read_json(self, *, max_body_bytes: int | None = None) -> dict[str, Any]:
         length = int(self.headers.get("Content-Length") or "0")
+        if max_body_bytes is not None and length > max_body_bytes:
+            self.close_connection = True
+            raise AppError(
+                "http.payload_too_large",
+                params={"maxBytes": max_body_bytes},
+                fallback_message=f"Request body exceeds maximum allowed size ({max_body_bytes} bytes).",
+                http_status=413,
+            )
         if length <= 0:
             return {}
         raw = self.rfile.read(length).decode("utf-8")
@@ -439,14 +266,36 @@ class BridgeHttpHandler(BaseHTTPRequestHandler):
         if matched is None:
             return False
 
+        auth_delegation = (
+            self._agent_delegation_grant(path)
+            if hasattr(self, "_agent_delegation_grant")
+            else None
+        )
+        if auth_delegation is not None and not matched.route.name.startswith(
+            "agent.delegation."
+        ):
+            raise PermissionError("invalid Agent delegation authorization")
         uploads: UploadedFiles | None = None
         try:
             if matched.route.body_kind is BodyKind.JSON:
-                body = self._read_json()
+                if matched.route.max_body_bytes is not None:
+                    body = self._read_json(max_body_bytes=matched.route.max_body_bytes)
+                else:
+                    body = self._read_json()
             else:
                 body = {}
             if matched.route.body_kind is BodyKind.MULTIPART:
                 uploads = self._read_upload_files()
+            auth_plugin_id = (
+                self._authenticated_plugin_id()
+                if hasattr(self, "_authenticated_plugin_id")
+                else None
+            )
+            is_local_desktop = (
+                self._is_desktop_local_request()
+                if hasattr(self, "_is_desktop_local_request")
+                else True
+            )
             request = ApiRequest(
                 state=self.state,
                 method=method,
@@ -455,6 +304,9 @@ class BridgeHttpHandler(BaseHTTPRequestHandler):
                 params=matched.params,
                 body=body,
                 uploads=uploads,
+                auth_plugin_id=auth_plugin_id,
+                is_local_desktop=is_local_desktop,
+                auth_delegation=auth_delegation,
             )
             response = matched.route.handler(request)
             if isinstance(response, TaskResponse):
@@ -475,6 +327,15 @@ class BridgeHttpHandler(BaseHTTPRequestHandler):
                         cleanup = (
                             uploads.transfer_cleanup() if uploads is not None else None
                         )
+                        extra_task_kwargs: dict[str, Any] = {}
+                        if response.title_key:
+                            extra_task_kwargs["title_key"] = response.title_key
+                        if response.title_params:
+                            extra_task_kwargs["title_params"] = response.title_params
+                        if response.message_key:
+                            extra_task_kwargs["message_key"] = response.message_key
+                        if response.message_params:
+                            extra_task_kwargs["message_params"] = response.message_params
                         self._enqueue_background_task(
                             kind=response.kind,
                             title=response.title,
@@ -486,7 +347,22 @@ class BridgeHttpHandler(BaseHTTPRequestHandler):
                                 else None
                             ),
                             cleanup=cleanup,
+                            **extra_task_kwargs,
                         )
+            elif isinstance(response, BytesResponse):
+                self._send_bytes(
+                    response.data,
+                    response.content_type,
+                    response.status,
+                    response.headers,
+                )
+            elif isinstance(response, StreamResponse):
+                self._send_stream(
+                    response.chunks,
+                    response.content_type,
+                    response.status,
+                    response.headers,
+                )
             else:
                 self._send_json(response.data, response.status)
         finally:
@@ -509,4 +385,14 @@ class BridgeHttpHandler(BaseHTTPRequestHandler):
             return
         self.send_response(HTTPStatus.NO_CONTENT)
         self._send_cors()
+        self.send_header("Access-Control-Max-Age", str(CORS_PREFLIGHT_MAX_AGE_SECONDS))
         self.end_headers()
+
+
+__all__ = [
+    "BRIDGE_AUTH_COOKIE",
+    "BRIDGE_AUTH_HEADER",
+    "BRIDGE_AUTH_QUERY",
+    "BridgeHttpHandler",
+    "CORS_PREFLIGHT_MAX_AGE_SECONDS",
+]

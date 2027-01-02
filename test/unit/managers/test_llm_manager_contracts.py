@@ -10,7 +10,7 @@ from ai.llm.llm_adapter import OpenAIAdapter
 from ai.llm.llm_manager import LLMAdapterFactory, LLMManager
 from ai.llm.compact_manager import CompactManager
 from sdk.hooks import PluginHookDispatcher
-from sdk.llm_response import ChatResponse, ResponseDelta
+from sdk.adapters.llm_response import ChatResponse, ResponseDelta
 from test.unit.managers.test_llm_manager_regression import (
     ClaudeStream, ScriptedAdapter, ScriptedClaudeAdapter, chunk, response,
 )

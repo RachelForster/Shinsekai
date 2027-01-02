@@ -4,7 +4,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterator
 from typing import Any
 
-from sdk.llm_response import ChatResponse, OpenAIResponseCodec, ResponseCodec, ResponseDelta
+from sdk.adapters.llm_response import ChatResponse, OpenAIResponseCodec, ResponseCodec, ResponseDelta
 
 
 class LLMAdapter(ABC):

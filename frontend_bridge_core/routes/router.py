@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import re
 from contextlib import AbstractContextManager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
+from functools import wraps
 from http import HTTPStatus
-from typing import TYPE_CHECKING, Any, Callable, Mapping
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping
 from urllib.parse import unquote
 
+from frontend_bridge_core.i18n_helpers import bind_bridge_state
 from frontend_bridge_core.routes.uploads import UploadedFiles
 
 if TYPE_CHECKING:
@@ -27,6 +29,22 @@ class JsonResponse:
 
 
 @dataclass(frozen=True, slots=True)
+class BytesResponse:
+    data: bytes
+    content_type: str = "application/octet-stream"
+    status: HTTPStatus = HTTPStatus.OK
+    headers: Mapping[str, str] | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class StreamResponse:
+    chunks: Iterable[bytes]
+    content_type: str = "text/event-stream; charset=utf-8"
+    status: HTTPStatus = HTTPStatus.OK
+    headers: Mapping[str, str] | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class TaskResponse:
     kind: str
     title: str
@@ -35,6 +53,10 @@ class TaskResponse:
     task_updates: Mapping[str, Any] | None = None
     find_existing: Callable[[], Any | None] | None = None
     enqueue_guard: Callable[[], AbstractContextManager[None]] | None = None
+    title_key: str = ""
+    title_params: Mapping[str, Any] | None = None
+    message_key: str = ""
+    message_params: Mapping[str, Any] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,9 +68,13 @@ class ApiRequest:
     params: Mapping[str, str]
     body: dict[str, Any]
     uploads: UploadedFiles | None = None
+    auth_plugin_id: str | None = None
+    is_local_desktop: bool = True
+    auth_delegation: Any = None
+    """The role chat's grant on delegation routes (see ``http_auth``); else ``None``."""
 
 
-RouteResponse = JsonResponse | TaskResponse
+RouteResponse = JsonResponse | TaskResponse | BytesResponse | StreamResponse
 RouteHandler = Callable[[ApiRequest], RouteResponse]
 
 _PARAMETER_SEGMENT = re.compile(r"^\{([A-Za-z_][A-Za-z0-9_]*)\}$")
@@ -90,6 +116,7 @@ class Route:
     handler: RouteHandler
     body_kind: BodyKind = BodyKind.JSON
     name: str = ""
+    max_body_bytes: int | None = None
     _compiled_pattern: re.Pattern[str] = field(init=False, repr=False, compare=False)
     _shape: tuple[str, ...] = field(init=False, repr=False, compare=False)
     _specificity: int = field(init=False, repr=False, compare=False)
@@ -112,6 +139,23 @@ class Route:
             "_specificity",
             sum(segment != "{}" for segment in shape),
         )
+        raw_handler = self.handler
+
+        @wraps(raw_handler)
+        def _bound_handler(request: ApiRequest) -> RouteResponse:
+            with bind_bridge_state(request.state):
+                response = raw_handler(request)
+            if isinstance(response, TaskResponse):
+                raw_worker = response.worker
+
+                def _bound_worker(task_id: str) -> Any:
+                    with bind_bridge_state(request.state):
+                        return raw_worker(task_id)
+
+                return replace(response, worker=_bound_worker)
+            return response
+
+        object.__setattr__(self, "handler", _bound_handler)
 
     def match_path(self, path: str) -> Mapping[str, str] | None:
         matched = self._compiled_pattern.fullmatch(path)

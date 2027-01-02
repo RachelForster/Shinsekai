@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 import threading
 from typing import Any, Protocol, TextIO
@@ -60,7 +60,8 @@ class ProcessSystem:
 class LaunchPlan:
     command: list[str]
     cwd: Path
-    environment: dict[str, str]
+    environment: dict[str, str] = field(repr=False)
+    """Carries credentials (bridge and delegation tokens): kept out of ``repr``."""
 
 
 @dataclass(frozen=True)

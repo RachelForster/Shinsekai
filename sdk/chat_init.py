@@ -17,12 +17,33 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
+from sdk.logging.redaction import redact_text
+
 if TYPE_CHECKING:
     from sdk.plugin_host_context import PluginHostContext
 
 logger = logging.getLogger(__name__)
 
 ChatInitEventEmitter = Callable[[dict[str, Any]], None]
+
+
+def _clean_params(params: Mapping[str, Any] | None) -> dict[str, str | int | float | bool]:
+    if not isinstance(params, Mapping):
+        return {}
+    cleaned: dict[str, str | int | float | bool] = {}
+    for key, value in params.items():
+        clean_key = str(key or "").strip()
+        if not clean_key:
+            continue
+        if isinstance(value, str):
+            cleaned[clean_key] = redact_text(value)
+        elif isinstance(value, bool):
+            cleaned[clean_key] = value
+        elif isinstance(value, int):
+            cleaned[clean_key] = value
+        elif isinstance(value, float) and math.isfinite(value):
+            cleaned[clean_key] = value
+    return cleaned
 
 
 class InitChatCancelled(RuntimeError):
@@ -71,6 +92,8 @@ class ChatInitService:
         *,
         task_id: str = "",
         title: str = "Starting chat",
+        title_key: str | None = None,
+        title_params: Mapping[str, Any] | None = None,
         log_limit: int = 120,
     ) -> None:
         now = self._now_ms()
@@ -92,15 +115,51 @@ class ChatInitService:
             "title": str(title or "Starting chat"),
             "updatedAt": now,
         }
+        self._sync_localized_field_locked(
+            key_field="titleKey",
+            params_field="titleParams",
+            value=None,
+            key=title_key,
+            params=title_params,
+        )
 
     @staticmethod
     def _now_ms() -> int:
         return int(time.time() * 1000)
 
+    def _sync_localized_field_locked(
+        self,
+        *,
+        key_field: str,
+        params_field: str,
+        value: str | None,
+        key: str | None,
+        params: Mapping[str, Any] | None,
+    ) -> None:
+        if key is not None:
+            resolved_key = str(key or "").strip()
+            if resolved_key:
+                self._task[key_field] = resolved_key
+                cleaned = _clean_params(params)
+                if cleaned:
+                    self._task[params_field] = cleaned
+                else:
+                    self._task.pop(params_field, None)
+            else:
+                self._task.pop(key_field, None)
+                self._task.pop(params_field, None)
+        elif value is not None:
+            self._task.pop(key_field, None)
+            self._task.pop(params_field, None)
+
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
             task = dict(self._task)
             task["logs"] = list(self._task.get("logs") or [])
+            for params_field in ("messageParams", "titleParams", "errorParams"):
+                raw_params = self._task.get(params_field)
+                if isinstance(raw_params, dict):
+                    task[params_field] = dict(raw_params)
             return task
 
     def start(self, message: str = "Preparing chat runtime.") -> dict[str, Any]:
@@ -112,6 +171,11 @@ class ChatInitService:
         progress: float | None = None,
         phase: str | None = None,
         message: str | None = None,
+        message_key: str | None = None,
+        message_params: Mapping[str, Any] | None = None,
+        title: str | None = None,
+        title_key: str | None = None,
+        title_params: Mapping[str, Any] | None = None,
         log: str | None = None,
         logs: Iterable[str] | None = None,
     ) -> dict[str, Any]:
@@ -136,6 +200,22 @@ class ChatInitService:
                 self._task["phase"] = str(phase or "running")
             if message is not None:
                 self._task["message"] = str(message)
+            if title is not None:
+                self._task["title"] = str(title)
+            self._sync_localized_field_locked(
+                key_field="messageKey",
+                params_field="messageParams",
+                value=message,
+                key=message_key,
+                params=message_params,
+            )
+            self._sync_localized_field_locked(
+                key_field="titleKey",
+                params_field="titleParams",
+                value=title,
+                key=title_key,
+                params=title_params,
+            )
             self._append_logs_locked([log] if log is not None else [])
             self._append_logs_locked(logs or [])
             self._task["updatedAt"] = self._now_ms()
@@ -169,7 +249,14 @@ class ChatInitService:
             progress=progress,
         )
 
-    def completed(self, message: str = "Chat is ready.", *, result: Any = None) -> dict[str, Any]:
+    def completed(
+        self,
+        message: str = "Chat is ready.",
+        *,
+        message_key: str | None = None,
+        message_params: Mapping[str, Any] | None = None,
+        result: Any = None,
+    ) -> dict[str, Any]:
         with self._lock:
             if self._terminal:
                 return self.snapshot()
@@ -185,12 +272,34 @@ class ChatInitService:
                     "updatedAt": self._now_ms(),
                 }
             )
+            self._sync_localized_field_locked(
+                key_field="messageKey",
+                params_field="messageParams",
+                value=str(message),
+                key=message_key,
+                params=message_params,
+            )
+            self._task.pop("errorCode", None)
+            self._task.pop("errorParams", None)
             task = self.snapshot()
         self._emit_task("chat.init.completed", task)
         return task
 
-    def failed(self, error: BaseException | str, *, message: str = "") -> dict[str, Any]:
+    def failed(
+        self,
+        error: BaseException | str,
+        *,
+        message: str = "",
+        message_key: str | None = None,
+        message_params: Mapping[str, Any] | None = None,
+        error_code: str = "",
+        error_params: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
         detail = str(error or "Chat initialization failed.")
+        resolved_code = str(error_code or getattr(error, "error_code", "") or "").strip()
+        raw_error_params = (
+            error_params if error_params is not None else getattr(error, "error_params", None)
+        )
         with self._lock:
             if self._terminal:
                 return self.snapshot()
@@ -204,11 +313,31 @@ class ChatInitService:
                     "updatedAt": self._now_ms(),
                 }
             )
+            self._sync_localized_field_locked(
+                key_field="errorCode",
+                params_field="errorParams",
+                value=detail,
+                key=resolved_code or None,
+                params=raw_error_params,
+            )
+            self._sync_localized_field_locked(
+                key_field="messageKey",
+                params_field="messageParams",
+                value=str(message or detail),
+                key=message_key,
+                params=message_params,
+            )
             task = self.snapshot()
         self._emit_task("chat.init.failed", task)
         return task
 
-    def cancelled(self, message: str = "Chat initialization was cancelled.") -> dict[str, Any]:
+    def cancelled(
+        self,
+        message: str = "Chat initialization was cancelled.",
+        *,
+        message_key: str | None = None,
+        message_params: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
         with self._lock:
             if self._terminal:
                 return self.snapshot()
@@ -220,6 +349,13 @@ class ChatInitService:
                     "status": "cancelled",
                     "updatedAt": self._now_ms(),
                 }
+            )
+            self._sync_localized_field_locked(
+                key_field="messageKey",
+                params_field="messageParams",
+                value=str(message),
+                key=message_key,
+                params=message_params,
             )
             task = self.snapshot()
         self._emit_task("chat.init.cancelled", task)
@@ -303,6 +439,8 @@ class InitChatContext:
         message: str | None = None,
         *,
         phase: str | None = None,
+        message_key: str | None = None,
+        message_params: Mapping[str, Any] | None = None,
         log: str | None = None,
         logs: Iterable[str] | None = None,
     ) -> dict[str, Any]:
@@ -318,6 +456,8 @@ class InitChatContext:
             progress=scaled_progress,
             phase=phase,
             message=message,
+            message_key=message_key,
+            message_params=message_params,
             log=log,
             logs=logs,
         )

@@ -5,6 +5,7 @@ from copy import deepcopy
 import json
 import os
 import shutil
+import struct
 import tempfile
 import zipfile
 from pathlib import Path
@@ -15,8 +16,8 @@ import pytest
 import yaml
 
 from tools import file_util
-from config.character_config import CharacterConfig
-from config.schema import Character, ModelSprites, Sprite
+from config.character_ops.legacy_config import CharacterConfig
+from config.models import Character, ModelSprites, Sprite
 
 
 # ── helpers ────────────────────────────────────────────────────────────────
@@ -97,6 +98,10 @@ BASIC_CHAR = {
     ],
     "emotion_tags": "1: smile\n2: angry",
     "character_setting": "A girl.",
+    "relation_graph": {
+        "nodes": [{"key": "Alice"}, {"key": "Bob"}],
+        "edges": [{"source": "Alice", "target": "Bob", "temperature": 6, "content": "Trusted friend"}],
+    },
     "prompt_text": "hi",
     "prompt_lang": "ja",
     "gpt_model_path": None,
@@ -108,7 +113,7 @@ BASIC_CHAR = {
 # ── Import tests ────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("relative_root", [True, False])
-@pytest.mark.parametrize("kind", ["l2d", "mmd"])
+@pytest.mark.parametrize("kind", ["l2d", "mmd", "vrm"])
 def test_bundled_avatar_import_serve_and_reexport(tmp_path, monkeypatch, relative_root, kind):
     from application.characters.model_files import model_file
     from core.media.avatar.registry import configure_builtin_formats
@@ -132,6 +137,14 @@ def test_bundled_avatar_import_serve_and_reexport(tmp_path, monkeypatch, relativ
             model.write_bytes(pmx_bytes("texture.png"))
             (package_dir / "wave.vmd").write_bytes(vmd_bytes())
             value = {"morphs": {}, "mouthMorph": "", "blinkMorph": "", "motion": "wave.vmd"}
+        if kind == "vrm":
+            model = package_dir / "sample.vrm"
+            for target, extension in ((model, "VRMC_vrm"), (package_dir / "wave.vrma", "VRMC_vrm_animation")):
+                document = {"asset": {"version": "2.0"}, "extensions": {extension: {}}}
+                payload = json.dumps(document).encode("utf-8")
+                payload += b" " * (-len(payload) % 4)
+                target.write_bytes(struct.pack("<4sIIII", b"glTF", 2, 20 + len(payload), len(payload), 0x4E4F534A) + payload)
+            value = {"expressions": {"happy": 0.5}, "bones": {}, "motion": "wave.vrma"}
         state_file = package_dir / "smile.json"
         state_file.write_text(json.dumps(value))
         voice = package_dir / "smile.wav"
@@ -165,6 +178,8 @@ def test_bundled_avatar_import_serve_and_reexport(tmp_path, monkeypatch, relativ
         assert model_file(state, bank["model_path"], "smile.json").read_bytes() == state_file.read_bytes()
         if kind == "mmd":
             assert model_file(state, bank["model_path"], "wave.vmd").read_bytes() == (package_dir / "wave.vmd").read_bytes()
+        if kind == "vrm":
+            assert model_file(state, bank["model_path"], "wave.vrma").read_bytes() == (package_dir / "wave.vrma").read_bytes()
         monkeypatch.chdir(destination)
         reexport = tmp_path / "reexport.char"
         expected = deepcopy(imported.avatars)
@@ -259,6 +274,67 @@ def test_char_export_excludes_in_flight_preset_batches(tmp_path, monkeypatch):
                 assert not any(".batch-" in name for name in archive.namelist())
 
 
+def test_relation_graph_survives_char_export_import(tmp_path):
+    graph = {
+        "nodes": [{"key": "Alice"}, {"key": "Bob"}],
+        "edges": [{"source": "Alice", "target": "Bob", "temperature": 6, "content": "Trusted friend"}],
+    }
+    config = CharacterConfig.parse_dic(dict(BASIC_CHAR, relation_graph=graph))
+    with _mock_dirs(tmp_path):
+        output = tmp_path / "out.char"
+        file_util.export_character([config], str(output), open_folder=False)
+        with zipfile.ZipFile(output) as package:
+            exported = yaml.safe_load(package.read("character.yaml"))[0]
+        imported = file_util.import_character(str(output))[0]
+        saved = yaml.safe_load(file_util.CHARACTERS_CONFIG_PATH.read_text(encoding="utf-8"))[0]
+
+    assert config.relation_graph == graph
+    assert exported["relation_graph"] == graph
+    assert imported.relation_graph == graph
+    assert saved["relation_graph"] == graph
+
+
+def test_import_name_conflict_renames_owner_in_relation_graph(tmp_path):
+    graph = {
+        "nodes": [{"key": "Alice"}, {"key": "Bob"}, {"key": "Carol"}],
+        "edges": [
+            {"source": "Alice", "target": "Bob", "temperature": 6, "content": "Friend"},
+            {"source": "Bob", "target": "Alice", "temperature": -1, "content": "Rival"},
+            {"source": "Bob", "target": "Carol", "temperature": 0, "content": "Knows"},
+        ],
+    }
+    archive = _make_export_zip(tmp_path, dict(BASIC_CHAR, relation_graph=graph))
+    existing = {"name": "Alice", "color": "#000", "sprite_prefix": "existing", "relation_graph": graph}
+    with _mock_dirs(tmp_path):
+        file_util.CHARACTERS_CONFIG_PATH.write_text(yaml.safe_dump([existing], allow_unicode=True), encoding="utf-8")
+        imported = file_util.import_character(str(archive))[0]
+        saved = yaml.safe_load(file_util.CHARACTERS_CONFIG_PATH.read_text(encoding="utf-8"))
+
+    assert imported.name != "Alice"
+    assert imported.relation_graph["nodes"] == [{"key": imported.name}, {"key": "Bob"}, {"key": "Carol"}]
+    assert [(edge["source"], edge["target"]) for edge in imported.relation_graph["edges"]] == [
+        (imported.name, "Bob"), ("Bob", imported.name), ("Bob", "Carol")
+    ]
+    assert saved[0] == existing
+    assert saved[1]["relation_graph"] == imported.relation_graph
+    Character.model_validate(saved[1])
+
+
+def test_import_name_conflict_rejects_owner_node_collision_before_saving(tmp_path):
+    graph = {
+        "nodes": [{"key": "Alice"}, {"key": "Alice（1）"}],
+        "edges": [],
+    }
+    archive = _make_export_zip(tmp_path, dict(BASIC_CHAR, relation_graph=graph))
+    existing = [{"name": "Alice", "color": "#000", "sprite_prefix": "existing"}]
+    with _mock_dirs(tmp_path):
+        original = yaml.safe_dump(existing, allow_unicode=True)
+        file_util.CHARACTERS_CONFIG_PATH.write_text(original, encoding="utf-8")
+        with pytest.raises(ValueError, match="Node keys must be unique"):
+            file_util.import_character(str(archive))
+        assert file_util.CHARACTERS_CONFIG_PATH.read_text(encoding="utf-8") == original
+
+
 @pytest.mark.parametrize("typed", [False, True])
 def test_avatar_banks_survive_char_export_import(tmp_path, monkeypatch, typed):
     monkeypatch.chdir(tmp_path)
@@ -313,7 +389,7 @@ def test_character_config_defaults_legacy_avatar_fields(fields):
 
 class TestImport:
     def test_character_config_parse_preserves_explicit_preset_voice(self):
-        from config.character_config import CharacterConfig
+        from config.character_ops.legacy_config import CharacterConfig
 
         data = dict(BASIC_CHAR)
         data["sprites"] = [{"path": "smile.png", "voice_path": "greet.wav", "voice_type": "preset"}]
@@ -558,7 +634,7 @@ class TestExport:
 
     def test_export_accepts_open_folder_false(self, tmp_path, monkeypatch):
         """React bridge exports should not open a native folder."""
-        from config.character_config import CharacterConfig
+        from config.character_ops.legacy_config import CharacterConfig
 
         def fail_open_folder(output_path):
             pytest.fail(f"export opened folder for {output_path}")
@@ -575,7 +651,7 @@ class TestExport:
 
 def _run_export(char_data: dict, tmp_path: Path, output: str | None = None) -> str:
     """Export a CharacterConfig and return the path."""
-    from config.character_config import CharacterConfig
+    from config.character_ops.legacy_config import CharacterConfig
     cc = CharacterConfig.parse_dic(char_data=char_data)
     out = output or str(tmp_path / "out.char")
     file_util.export_character([cc], out, open_folder=False)
@@ -586,6 +662,18 @@ def _run_export(char_data: dict, tmp_path: Path, output: str | None = None) -> s
 
 class TestBackwardCompat:
     """Old export formats (full paths in sprite.path) must still import correctly."""
+
+    @pytest.mark.parametrize("graph_format", ["missing", "null"])
+    def test_import_legacy_character_preserves_fields(self, tmp_path, graph_format):
+        old = dict(BASIC_CHAR)
+        old.pop("relation_graph")
+        if graph_format == "null":
+            old["relation_graph"] = None
+        package = _make_export_zip(tmp_path, old)
+        with _mock_dirs(tmp_path):
+            imported = file_util.import_character(str(package))[0]
+            saved = yaml.safe_load(file_util.CHARACTERS_CONFIG_PATH.read_text(encoding="utf-8"))[0]
+        assert imported.relation_graph == saved["relation_graph"] == {}
 
     def test_old_relative_paths(self, tmp_path):
         """Sprite paths like 'data/sprites/alice/smile.png' from old exports."""
@@ -742,7 +830,7 @@ class TestBackwardCompat:
 class TestRoundTrip:
     def test_export_then_import(self, tmp_path):
         """Export a character, then import it back; data must match."""
-        from config.character_config import CharacterConfig
+        from config.character_ops.legacy_config import CharacterConfig
 
         with _mock_dirs(tmp_path):
             # create real files under mocked dirs

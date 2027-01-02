@@ -1,0 +1,53 @@
+scene_id: casual_media
+title_key: perception.scene.casual_media.title
+description_key: perception.scene.casual_media.description
+delivery_hint_key: perception.delivery_casual_media
+priority: 40
+selectable: true
+aliases:
+  - casual
+  - variety
+  - stream
+  - vlog
+match_rules:
+  default_fallback: true
+strategies:
+  mode_resolution:
+    id: hybrid_cloud_guided
+    params:
+      hysteresis_sec: 8.0
+  ingestion:
+    id: balanced_media
+    params:
+      vlm_diff_threshold: 0.06
+      min_vlm_interval_sec: 2.0
+      ocr_scope_mode: bottom
+  vlm_perception:
+    id: slim_2b_gguf
+    params:
+      max_tokens: 160
+  memory:
+    id: episodic_story
+    params:
+      live_window_sec: 90.0
+      max_text_items: 48
+      max_visual_beats: 10
+  freshness:
+    id: on_demand_sync_capture
+    params:
+      stale_after_sec: 1.5
+      max_wait_sec: 1.2
+  proactive:
+    - id: highlight_immediate
+      params:
+        ttl_sec: 15.0
+        min_salience: 0.60
+    - id: strict_freshness_drop
+      params:
+        ttl_sec: 7.0
+        allow_without_audio: true
+        salience_delta: -0.15
+  context_render:
+    id: now_first_inverted_pyramid
+    params:
+      now_max_age_sec: 15.0

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { formatPlatformError } from "../../shared/platform/errors";
 import type { ChatSnapshot, TaskProgressOptions, TaskSnapshot } from "../../shared/platform/types";
 
 type ChatInitializationOperation<TResult> = (options: TaskProgressOptions<ChatSnapshot>) => Promise<TResult>;
@@ -15,7 +16,7 @@ export interface ChatInitializationService {
 
 function initializationErrorMessage(error: unknown) {
   if (error instanceof Error) {
-    return error.message;
+    return formatPlatformError(error);
   }
   return typeof error === "string" ? error : "";
 }

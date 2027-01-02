@@ -10,6 +10,7 @@ import pytest
 from frontend_bridge_core.config import (
     LlmModelDiscoveryHttpError,
     _anthropic_messages_endpoint,
+    _fetch_llm_models,
     _llm_model_provider_kind,
     _llm_models_endpoint,
     _openai_chat_endpoint,
@@ -142,3 +143,52 @@ def test_llm_connection_error_uses_presenter_balance_message():
     message = format_llm_exception_message(exc_info.value, fallback_message="LLM 连通检测失败。")
     assert "余额" in message or "额度" in message
     assert "HTTP status: 402" in message
+
+
+def test_ollama_connection_test_and_model_fetch_allow_empty_api_key():
+    models_response = mock.Mock()
+    models_response.__enter__ = mock.Mock(return_value=models_response)
+    models_response.__exit__ = mock.Mock(return_value=False)
+    models_response.read.return_value = b'{"data":[{"id":"qwen2.5:7b"}]}'
+
+    chat_response = mock.Mock()
+    chat_response.__enter__ = mock.Mock(return_value=chat_response)
+    chat_response.__exit__ = mock.Mock(return_value=False)
+    chat_response.read.return_value = b'{"id":"chatcmpl-ollama"}'
+
+    with mock.patch("urllib.request.urlopen", side_effect=[models_response, chat_response]) as urlopen:
+        models = _fetch_llm_models(
+            {
+                "apiKey": "",
+                "baseUrl": "http://127.0.0.1:11434/v1",
+                "provider": "Ollama",
+            }
+        )
+        result = _test_llm_connection(
+            {
+                "apiKey": "",
+                "baseUrl": "http://127.0.0.1:11434/v1",
+                "model": "qwen2.5:7b",
+                "provider": "Ollama",
+            }
+        )
+
+    assert models == [{"id": "qwen2.5:7b", "tags": ["text"]}]
+    assert result == {"message": "LLM 连通检测通过。"}
+    models_req = urlopen.call_args_list[0].args[0]
+    chat_req = urlopen.call_args_list[1].args[0]
+    assert "Authorization" not in models_req.headers
+    assert "Authorization" not in chat_req.headers
+
+    with pytest.raises(ValueError):
+        _fetch_llm_models({"apiKey": "", "baseUrl": "https://api.deepseek.com/v1", "provider": "Deepseek"})
+    with pytest.raises(ValueError):
+        _test_llm_connection(
+            {
+                "apiKey": "",
+                "baseUrl": "https://api.deepseek.com/v1",
+                "model": "deepseek-chat",
+                "provider": "Deepseek",
+            }
+        )
+

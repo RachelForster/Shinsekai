@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { AlertTriangle, ClipboardCheck, ExternalLink, ScanLine, ShieldCheck } from "lucide-react";
 
-import { browseFiles, openExternal } from "../../entities/files/repository";
+import { openExternal } from "../../entities/files/repository";
 import {
   buildPluginSubmissionIssueUrl,
   copyPluginSubmissionJson,
@@ -255,13 +255,12 @@ export function PluginPublisherDialog({ onClose, open }: PluginPublisherDialogPr
         <label className="form-field plugin-publisher-scan__path">
           <span>{t("plugin.publisher.localPath")}</span>
           <FilePicker
+            onChange={(event) => setLocalPath(event.target.value)}
             onPathChange={setLocalPath}
             pickLabel={t("plugin.publisher.localPath")}
-            pickerBrowse={browseFiles}
             pickerInitialPath="plugins"
             pickerMode="directory"
             pickerTitle={t("plugin.publisher.localPath")}
-            readOnly
             value={localPath}
           />
         </label>

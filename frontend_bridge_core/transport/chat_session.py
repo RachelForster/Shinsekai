@@ -21,6 +21,8 @@ class ChatSessionTransport:
     init_sink: WSClientSink | None = None
     knowledge_search: Callable[..., dict[str, Any]] | None = None
     knowledge_status: Callable[..., dict[str, Any] | None] | None = None
+    agent_delegation: Any | None = None
+    """``AgentRequester`` and ``AgentDelegationInbox`` of this chat, if the host granted one."""
 
     @property
     def resource_urls(self) -> ResourceUrls:
@@ -51,6 +53,10 @@ class ChatSessionTransport:
             send_chat_command_ack(self.stream_sink.emit, request, result)
 
         self.stream_sink.set_command_handler(handle)
+
+    def bind_audio_chunk_handler(self, handler: Callable[[bytes], None] | None) -> None:
+        if self.stream_sink is not None:
+            self.stream_sink.set_audio_chunk_handler(handler)
 
     def close_initialization(self) -> None:
         if self.init_sink is None or self.init_sink is self.stream_sink:
@@ -90,6 +96,10 @@ def create_transport(
     )
     transport.knowledge_search = request_knowledge_search
     transport.knowledge_status = request_knowledge_status
+    from frontend_bridge_core.transport.agent_delegation_http import (
+        agent_delegation_from_environment,
+    )
+    transport.agent_delegation = agent_delegation_from_environment()
     bootstrap_sink = transport.init_sink
 
     if stream_endpoint:

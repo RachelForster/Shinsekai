@@ -205,8 +205,6 @@ class TestCharacterDialogUiHandler:
                 is_set=lambda: False,
                 wait=lambda timeout=None: False,
             ),
-            dialog_channel=MagicMock(),
-            current_audio_path=None,
             playback_controller=controller,
         )
         runtime = SimpleNamespace(ui_update_manager=ui, ui_playback=playback)
@@ -234,8 +232,6 @@ class TestCharacterDialogUiHandler:
         ), patch(
             "application.chat.presentation.handlers.presentation.get_asr_log",
             return_value=MagicMock(),
-        ), patch(
-            "sdk.logging.timing.tracker.stop_cross", return_value=None
         ):
             handler.handle(out)
 
@@ -249,7 +245,8 @@ class TestCharacterDialogUiHandler:
         assert playback_call["volume"] == 0.8
         assert playback_call["minimum_duration_seconds"] == pytest.approx(0.625)
 
-    def test_react_runtime_uses_the_same_shared_playback_contract(self, tmp_path):
+    @pytest.mark.parametrize("has_audio", [True, False])
+    def test_react_runtime_preserves_dialog_identity_with_or_without_audio(self, tmp_path, has_audio):
         audio_path = tmp_path / "alice.wav"
         audio_path.write_bytes(b"wav")
 
@@ -267,8 +264,6 @@ class TestCharacterDialogUiHandler:
                 is_set=lambda: False,
                 wait=lambda timeout=None: False,
             ),
-            dialog_channel=None,
-            current_audio_path=None,
             playback_controller=controller,
         )
         runtime = SimpleNamespace(ui_update_manager=ui, ui_playback=playback)
@@ -279,7 +274,8 @@ class TestCharacterDialogUiHandler:
 
         handler = CharacterDialogUiHandler()
         out = PresentationMessage(
-            audio_path=audio_path.as_posix(),
+            audio_path=audio_path.as_posix() if has_audio else "",
+            dialog_id="a" * 64,
             name="Alice",
             text="Hello",
             asset_id="1",
@@ -296,11 +292,16 @@ class TestCharacterDialogUiHandler:
         ), patch(
             "application.chat.presentation.handlers.presentation.get_asr_log",
             return_value=MagicMock(),
-        ), patch("sdk.logging.timing.tracker.stop_cross", return_value=None):
+        ):
             handler.handle(out)
 
-        ui.post_pause_asr.assert_called_once_with()
-        controller.play_and_wait.assert_called_once()
+        ui.update_dialog.assert_called_once_with("Alice", "Hello", "#abcdef", is_system=False, dialog_id="a" * 64)
+        if has_audio:
+            ui.post_pause_asr.assert_called_once_with()
+            controller.play_and_wait.assert_called_once()
+        else:
+            ui.post_pause_asr.assert_not_called()
+            controller.play_and_wait.assert_not_called()
 
 
 class TestHandlerChainAssembly:
@@ -323,3 +324,93 @@ class TestHandlerChainAssembly:
     def test_character_dialog_handler_is_last(self):
         handlers = list(get_ui_output_handlers())
         assert isinstance(handlers[-1], CharacterDialogUiHandler)
+
+    def test_plugin_ui_handler_failure_falls_through_and_replay_skips_plugin(self):
+        from application.chat.presentation.handlers.registry import UiOutputMessageDispatcher
+        from application.chat.presentation.replay import ReplayPresentationMessage
+        from sdk.handlers import UIOutputMessageHandler
+
+        seen: list[str] = []
+
+        class _BrokenPluginHandler(UIOutputMessageHandler):
+            def can_handle(self, out: PresentationMessage) -> bool:
+                seen.append("plugin_can_handle")
+                return True
+
+            def handle(self, out: PresentationMessage) -> None:
+                raise ModuleNotFoundError("No module named 'core.handlers.ui_message_handler'")
+
+        class _BuiltinFallbackHandler(UIOutputMessageHandler):
+            def can_handle(self, out: PresentationMessage) -> bool:
+                seen.append("builtin_can_handle")
+                return True
+
+            def handle(self, out: PresentationMessage) -> None:
+                seen.append(f"builtin_handle:{out.name}:{out.text}")
+
+        dispatcher = UiOutputMessageDispatcher(
+            [_BrokenPluginHandler(), _BuiltinFallbackHandler()],
+            live_only=1,
+        )
+        dispatcher.dispatch(
+            PresentationMessage(audio_path="", name="NARR", text="Hello", is_system_message=True)
+        )
+        assert seen == ["plugin_can_handle", "builtin_can_handle", "builtin_handle:NARR:Hello"]
+
+        seen.clear()
+        dispatcher.dispatch(
+            ReplayPresentationMessage(
+                replay_id="r1",
+                epoch=1,
+                index=0,
+                audio_path="",
+                name="Alice",
+                text="Hi",
+                is_system_message=False,
+            )
+        )
+        assert seen == ["builtin_can_handle", "builtin_handle:Alice:Hi"]
+
+
+def test_system_misc_handler_streams_structured_i18n_fields_without_polluting_history():
+    from application.chat.presentation.handlers.presentation import SystemMiscUiHandler
+    from application.chat.presentation.updates import StreamingUIUpdateManager
+    from application.media.resource_urls import UnconfiguredResourceUrls
+
+    events: list[dict] = []
+    history: list[str] = []
+    sink = SimpleNamespace(emit=events.append)
+    presenter = StreamingUIUpdateManager(
+        sink=sink,
+        chat_history=history,
+        resource_urls=UnconfiguredResourceUrls(),
+    )
+    playback = SimpleNamespace(
+        task_done_requested=SimpleNamespace(is_set=lambda: True, wait=lambda timeout=None: True)
+    )
+    runtime = SimpleNamespace(ui_update_manager=presenter, ui_playback=playback)
+    out = PresentationMessage(
+        audio_path="",
+        name="SYSTEM",
+        text="Failed to generate CG: OpenAI T2I authentication failed (HTTP 401).",
+        asset_id="-1",
+        is_system_message=True,
+        message_key="chat.cg.generateFailedDetail",
+        error_code="t2i_auth_failed",
+        error_params={"provider": "OpenAI", "status": 401},
+        record_history=False,
+    )
+
+    with patch(
+        "application.chat.presentation.handlers.presentation.get_app_runtime",
+        return_value=runtime,
+    ):
+        SystemMiscUiHandler().handle(out)
+
+    assert history == []
+    dialog_events = [event for event in events if event.get("type") == "dialog.end"]
+    assert len(dialog_events) == 1
+    assert dialog_events[0]["messageKey"] == "chat.cg.generateFailedDetail"
+    assert dialog_events[0]["errorCode"] == "t2i_auth_failed"
+    assert dialog_events[0]["errorParams"] == {"provider": "OpenAI", "status": 401}
+    assert all(event.get("type") != "history.replace" for event in events)

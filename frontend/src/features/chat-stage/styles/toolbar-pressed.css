@@ -1,0 +1,69 @@
+/*
+ * Pressed dialog-toolbar buttons (lock, AUTO, screen share, video call, an open settings or outfit
+ * panel, the overflow menu). The toolbar tab clears every button's background (dock-unified.css), so
+ * this sheet comes after it and fills a pressed button with the accent, rims it, and marks it with a
+ * bright bar along its bottom edge. --chat-toolbar-active-accent changes the colour on its own.
+ */
+.chat-stage {
+  --chat-toolbar-active-accent: var(--stage-accent);
+}
+
+.chat-stage
+  .dialog-toolbar-layer
+  :is(.dialog-stage-controls__button.button, .plugin-slot__icon-button.button)[data-active="true"],
+.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"])
+  .dialog-toolbar-layer[data-placement="dialog-top"]
+  :is(.dialog-stage-controls__button.button, .plugin-slot__icon-button.button)[data-active="true"] {
+  position: relative;
+  border-color: color-mix(in oklch, var(--chat-toolbar-active-accent) 78%, #fff 22%);
+  color: #fff;
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in oklch, var(--chat-toolbar-active-accent) 70%, transparent) 0%,
+      color-mix(in oklch, var(--chat-toolbar-active-accent) 42%, transparent) 100%
+    ),
+    rgba(10, 12, 30, 0.35);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklch, var(--chat-toolbar-active-accent) 72%, #fff 28%),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 0 14px color-mix(in oklch, var(--chat-toolbar-active-accent) 55%, transparent);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.chat-stage
+  .dialog-toolbar-layer
+  :is(.dialog-stage-controls__button.button, .plugin-slot__icon-button.button)[data-active="true"]::after {
+  position: absolute;
+  right: 22%;
+  bottom: 1px;
+  left: 22%;
+  height: 2px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--chat-toolbar-active-accent) 40%, #fff 60%);
+  box-shadow: 0 0 8px var(--chat-toolbar-active-accent);
+  content: "";
+  pointer-events: none;
+}
+
+.chat-stage
+  .dialog-toolbar-layer
+  :is(.dialog-stage-controls__button.button, .plugin-slot__icon-button.button)[data-active="true"]
+  :is(.button__icon, svg) {
+  color: #fff;
+  filter: drop-shadow(0 0 4px color-mix(in oklch, var(--chat-toolbar-active-accent) 80%, transparent));
+}
+
+.chat-stage
+  .dialog-toolbar-layer
+  :is(.dialog-stage-controls__button.button, .plugin-slot__icon-button.button)[data-active="true"]:hover:not(
+    :disabled
+  ) {
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in oklch, var(--chat-toolbar-active-accent) 82%, transparent) 0%,
+      color-mix(in oklch, var(--chat-toolbar-active-accent) 54%, transparent) 100%
+    ),
+    rgba(10, 12, 30, 0.35);
+}

@@ -5,20 +5,30 @@ Developer CLI (run from this repository root)::
 
     python -m sdk.cli --help
 
-Heavy imports (Qt, managers, …) load lazily so ``python -m sdk.cli`` works in
+Heavy imports (managers, …) load lazily so ``python -m sdk.cli`` works in
 minimal environments. Use explicit submodule imports when possible, e.g.
 ``from sdk.plugin import PluginBase``.
 
 Quick reference
 ---------------
+- :mod:`sdk.plugin` — 插件入口 (PluginBase)
+- :mod:`sdk.register` — 能力注册表 (PluginCapabilityRegistry, PluginDiscoveryRegistry)
+- :mod:`sdk.types` — 贡献与契约声明 (FrontendConfigContribution, FrontendPageContribution, FrontendChatUIContribution, OutputContractPatch, WorkflowContribution)
+- :mod:`sdk.ui_extensions` — 工作区/舞台 UI 扩展槽位与国际化加载 (FrontendSectionContribution, load_plugin_locales)
+- :mod:`sdk.frontend_ui` — 运行期浮层页面展示控制器 (FrontendUIController)
+- :mod:`sdk.frontend_user_input` — 前端动作用户文本提交控制器 (FrontendUserInputController)
+- :mod:`sdk.adapters` — 适配器抽象 (LLMAdapter, ASRAdapter, TTSAdapter, T2IAdapter, VisionAdapter, ModelAssetAdapter, DialogOutputFormat)
+- :mod:`sdk.tool_registry` — LLM 工具注册 (@tool 装饰器, ToolNotReady, notify_tool_ready)
+- :mod:`sdk.tool_effects` — LLM 工具调用效果声明 (ToolEffects, OperationEffects)
+- :mod:`sdk.hooks` — 生命周期钩子与上下文 (BeforeChatContext, BeforeCompactContext, MessageAddedContext)
+- :mod:`sdk.chat_init` — 聊天启动初始化钩子与进度/取消原语 (InitChatContext, ChatInitService)
+- :mod:`sdk.chat_lifecycle` — 聊天子进程与会话里程碑事件 (ChatProcessEvent, ChatSessionEvent)
+- :mod:`sdk.session_behavior` — 会话行为控制器契约 (BaseSessionBehavior, SessionBehaviorContribution)
+- :mod:`sdk.model_assets` — 插件模型资产声明与 Hugging Face 下载控制器 (ModelAssetContribution, ModelAssetsController)
+- :mod:`sdk.perception` — 实时游戏状态、事件与帧感知推送 (PerceptionController)
 - :mod:`sdk.messages` — 队列消息模型 (UserInputMessage, LLMDialogMessage, PresentationMessage)
 - :mod:`sdk.handlers` — 抽象处理器基类 (MessageHandler, UIOutputMessageHandler)
-- :mod:`sdk.adapters` — 适配器抽象 (LLMAdapter, ASRAdapter, TTSAdapter, T2IAdapter, VisionAdapter)
-- :mod:`sdk.plugin` — 插件入口 (PluginBase)
-- :mod:`sdk.types` — 贡献声明 (SettingsUIContribution, ToolsTabContribution, ChatUIContribution)
-- :mod:`sdk.tool_registry` — LLM 工具注册 (@tool 装饰器)
 - :mod:`sdk.agent` — 通用 Agent 任务、后端与角色委托契约
-- :mod:`sdk.register` — 能力注册表 (PluginCapabilityRegistry)
 - :mod:`sdk.manager` — 插件管理器 (PluginManager)
 - :mod:`sdk.chat_ui_theme` — chat_ui 主题 mod 校验/打包 (validate_manifest, pack_theme; CLI: ``python -m sdk.chat_ui_theme``)
 """
@@ -29,6 +39,7 @@ import importlib
 from typing import Any
 
 __all__ = [
+    "AgentActivityUpdated",
     "AgentArtifact",
     "AgentBackend",
     "AgentBackendCapabilities",
@@ -52,8 +63,19 @@ __all__ = [
     "apply_registered_tools",
     "ASRAdapter",
     "AvatarFormatContribution",
+    "BackgroundMediaView",
+    "BaseSessionBehavior",
     "BeforeChatContext",
     "BeforeCompactContext",
+    "BehaviorCommand",
+    "BehaviorOption",
+    "BehaviorStateEnvelope",
+    "BehaviorStateSnapshotLike",
+    "BehaviorTransition",
+    "CastBinding",
+    "CastingMap",
+    "CharacterSelectionConstraints",
+    "CharacterSummaryView",
     "ChatInitService",
     "ChatProcessContext",
     "ChatProcessEvent",
@@ -62,20 +84,39 @@ __all__ = [
     "ChatUIContribution",
     "ChatUIContext",
     "ChatOutputContract",
+    "CommandIdempotencyCache",
+    "CommandResolution",
+    "DEFAULT_DIALOG_FORMAT_ID",
+    "DialogFormatContribution",
+    "DialogFormatPromptContext",
+    "DialogOutfitHint",
+    "DialogOutfitHintContext",
+    "DialogOutputFormat",
+    "DialogPlayerHintContext",
+    "DialogStreamParser",
+    "DialogStreamSession",
+    "EffectGroupView",
+    "EffectItemView",
     "clear_shutdown_hooks",
     "FieldPatch",
+    "FrontendActionContext",
+    "FrontendActionContribution",
     "FrontendConfigAction",
     "FrontendChatUIContribution",
     "FrontendConfigContribution",
     "FrontendPageContribution",
+    "FrontendSectionContext",
+    "FrontendSectionContribution",
     "FrontendUserInputController",
     "FrontendUIController",
+    "load_plugin_locales",
     "ExceptionInfo",
     "format_llm_exception_message",
     "get_chat_ui_context",
     "HTTP_REASON_UNPAIRED_TOOL_MESSAGES",
     "HttpClientError",
     "HookRegistration",
+    "InteractionPolicy",
     "InitChatCancellationToken",
     "InitChatCancelled",
     "InitChatContext",
@@ -87,10 +128,22 @@ __all__ = [
     "LLMDialogMessage",
     "MessageHandler",
     "ModelAssetAdapter",
+    "ModelAssetContribution",
+    "ModelAssetsController",
     "ModelCapabilities",
     "ModelFiles",
+    "OfflineASRAdapter",
+    "OfflineASRResult",
+    "VoiceProsody",
+    "download_huggingface_model",
+    "download_registered_model_asset",
+    "inspect_huggingface_model",
+    "inspect_registered_model_asset",
+    "OperationEffects",
     "OutputContractPatch",
     "OutputFieldSpec",
+    "parse_behavior_command",
+    "PlaybackEndAction",
     "PluginBase",
     "PluginCapabilityRegistry",
     "PluginDescriptor",
@@ -101,16 +154,35 @@ __all__ = [
     "PluginManager",
     "PluginRegister",
     "PluginSettingsUIContext",
+    "PLUGIN_ALLOWED_STAGE_SLOTS",
+    "PLUGIN_REPLACEABLE_LAYERS",
     "PresentationMessage",
+    "RENPY_DIALOG_FORMAT_ID",
+    "STAGE_LAYER_CHROME_MODES",
+    "STAGE_LAYER_DOCK_ANCHORS",
+    "STAGE_LAYER_POINTER_MODES",
+    "STAGE_LAYER_SLOTS",
+    "extract_stage_layer_options",
+    "normalize_stage_layer_options",
     "registered_tool_entries",
     "register_shutdown_hook",
     "RequirementPatch",
     "RequirementSpec",
     "RuntimeDependencyError",
+    "SessionBehavior",
+    "SessionBehaviorContribution",
+    "SessionBehaviorFactory",
+    "SessionBehaviorInitContext",
+    "SessionLaunchContext",
+    "SessionPresentationProfile",
+    "SessionRuntimePort",
+    "SessionSetupSpec",
+    "SetupBlockRef",
     "ShutdownHookRegistration",
     "ShutdownHookRegistry",
     "classify_exception",
     "SettingsUIContribution",
+    "get_declared_tool_effects",
     "get_logger",
     "handle_main_exception",
     "http_client_error_from_exception",
@@ -133,15 +205,19 @@ __all__ = [
     "TTSOutputMessage",
     "MessageAddedContext",
     "tool",
+    "ToolEffects",
     "ToolsTabContribution",
     "TranscriptionCallback",
     "UIOutputMessageHandler",
     "UserInputMessage",
+    "UserInputInterceptResult",
+    "WindowTopBarPolicy",
     "WorkflowContribution",
     "VisionAdapter",
     "VisionAdapterFactory",
     "VisionAvailabilityProbe",
     "VisionFallbackContribution",
+    "XML_DIALOG_FORMAT_ID",
     "normalize_lang",
     "set_chat_ui_context",
     "SUPPORTED_LANGS",
@@ -150,6 +226,7 @@ __all__ = [
 
 _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     # ── agent contracts ──
+    "AgentActivityUpdated": ("sdk.agent", "AgentActivityUpdated"),
     "AgentArtifact": ("sdk.agent", "AgentArtifact"),
     "AgentBackend": ("sdk.agent", "AgentBackend"),
     "AgentBackendCapabilities": ("sdk.agent", "AgentBackendCapabilities"),
@@ -173,10 +250,34 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     # ── adapters ──
     "ASRAdapter": ("sdk.adapters", "ASRAdapter"),
     "AvatarFormatContribution": ("sdk.adapters", "AvatarFormatContribution"),
+    "DEFAULT_DIALOG_FORMAT_ID": ("sdk.adapters", "DEFAULT_DIALOG_FORMAT_ID"),
+    "DialogFormatContribution": ("sdk.adapters", "DialogFormatContribution"),
+    "DialogFormatPromptContext": ("sdk.adapters", "DialogFormatPromptContext"),
+    "DialogOutfitHint": ("sdk.adapters", "DialogOutfitHint"),
+    "DialogOutfitHintContext": ("sdk.adapters", "DialogOutfitHintContext"),
+    "DialogOutputFormat": ("sdk.adapters", "DialogOutputFormat"),
+    "DialogPlayerHintContext": ("sdk.adapters", "DialogPlayerHintContext"),
+    "DialogStreamParser": ("sdk.adapters", "DialogStreamParser"),
+    "RENPY_DIALOG_FORMAT_ID": ("sdk.adapters", "RENPY_DIALOG_FORMAT_ID"),
     "LLMAdapter": ("sdk.adapters", "LLMAdapter"),
     "ModelAssetAdapter": ("sdk.adapters", "ModelAssetAdapter"),
+    "ModelAssetContribution": ("sdk.model_assets", "ModelAssetContribution"),
+    "ModelAssetsController": ("sdk.model_assets", "ModelAssetsController"),
     "ModelCapabilities": ("sdk.adapters", "ModelCapabilities"),
     "ModelFiles": ("sdk.adapters", "ModelFiles"),
+    "OfflineASRAdapter": ("sdk.adapters", "OfflineASRAdapter"),
+    "OfflineASRResult": ("sdk.adapters", "OfflineASRResult"),
+    "VoiceProsody": ("sdk.adapters", "VoiceProsody"),
+    "download_huggingface_model": ("sdk.model_assets", "download_huggingface_model"),
+    "download_registered_model_asset": (
+        "sdk.model_assets",
+        "download_registered_model_asset",
+    ),
+    "inspect_huggingface_model": ("sdk.model_assets", "inspect_huggingface_model"),
+    "inspect_registered_model_asset": (
+        "sdk.model_assets",
+        "inspect_registered_model_asset",
+    ),
     "T2IAdapter": ("sdk.adapters", "T2IAdapter"),
     "TTSAdapter": ("sdk.adapters", "TTSAdapter"),
     "TranscriptionCallback": ("sdk.adapters", "TranscriptionCallback"),
@@ -184,6 +285,7 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "VisionAdapterFactory": ("sdk.adapters", "VisionAdapterFactory"),
     "VisionAvailabilityProbe": ("sdk.adapters", "VisionAvailabilityProbe"),
     "VisionFallbackContribution": ("sdk.adapters", "VisionFallbackContribution"),
+    "XML_DIALOG_FORMAT_ID": ("sdk.adapters", "XML_DIALOG_FORMAT_ID"),
     # ── messages ──
     "LLMDialogMessage": ("sdk.messages", "LLMDialogMessage"),
     "PresentationMessage": ("sdk.messages", "PresentationMessage"),
@@ -226,15 +328,28 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "ChatUIContext": ("sdk.chat_ui_context", "ChatUIContext"),
     "ChatOutputContract": ("sdk.types", "ChatOutputContract"),
     "FieldPatch": ("sdk.types", "FieldPatch"),
+    "FrontendActionContext": ("sdk.ui_extensions", "FrontendActionContext"),
+    "FrontendActionContribution": ("sdk.types", "FrontendActionContribution"),
     "FrontendConfigAction": ("sdk.types", "FrontendConfigAction"),
     "FrontendChatUIContribution": ("sdk.types", "FrontendChatUIContribution"),
     "FrontendConfigContribution": ("sdk.types", "FrontendConfigContribution"),
     "FrontendPageContribution": ("sdk.types", "FrontendPageContribution"),
+    "FrontendSectionContext": ("sdk.ui_extensions", "FrontendSectionContext"),
+    "FrontendSectionContribution": ("sdk.ui_extensions", "FrontendSectionContribution"),
+    "load_plugin_locales": ("sdk.ui_extensions", "load_plugin_locales"),
     "FrontendUserInputController": (
         "sdk.frontend_user_input",
         "FrontendUserInputController",
     ),
     "FrontendUIController": ("sdk.frontend_ui", "FrontendUIController"),
+    "PLUGIN_ALLOWED_STAGE_SLOTS": ("sdk.stage_layers", "PLUGIN_ALLOWED_STAGE_SLOTS"),
+    "PLUGIN_REPLACEABLE_LAYERS": ("sdk.stage_layers", "PLUGIN_REPLACEABLE_LAYERS"),
+    "STAGE_LAYER_CHROME_MODES": ("sdk.stage_layers", "STAGE_LAYER_CHROME_MODES"),
+    "STAGE_LAYER_DOCK_ANCHORS": ("sdk.stage_layers", "STAGE_LAYER_DOCK_ANCHORS"),
+    "STAGE_LAYER_POINTER_MODES": ("sdk.stage_layers", "STAGE_LAYER_POINTER_MODES"),
+    "STAGE_LAYER_SLOTS": ("sdk.stage_layers", "STAGE_LAYER_SLOTS"),
+    "extract_stage_layer_options": ("sdk.stage_layers", "extract_stage_layer_options"),
+    "normalize_stage_layer_options": ("sdk.stage_layers", "normalize_stage_layer_options"),
     "ExceptionInfo": ("sdk.exception.types", "ExceptionInfo"),
     "HTTP_REASON_UNPAIRED_TOOL_MESSAGES": (
         "sdk.exception.types",
@@ -258,6 +373,9 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "iter_registered_tools": ("sdk.tool_registry", "iter_registered_tools"),
     "registered_tool_entries": ("sdk.tool_registry", "registered_tool_entries"),
     "tool": ("sdk.tool_registry", "tool"),
+    "get_declared_tool_effects": ("sdk.tool_registry", "get_declared_tool_effects"),
+    "OperationEffects": ("sdk.tool_effects", "OperationEffects"),
+    "ToolEffects": ("sdk.tool_effects", "ToolEffects"),
     # ── logging ──
     "get_logger": ("sdk.logging", "get_logger"),
     "classify_exception": ("sdk.exception.types", "classify_exception"),
@@ -305,6 +423,55 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     # ── lang ──
     "normalize_lang": ("sdk.lang", "normalize_lang"),
     "SUPPORTED_LANGS": ("sdk.lang", "SUPPORTED_LANGS"),
+    # ── casting & session behavior ──
+    "BackgroundMediaView": ("sdk.session_presentation", "BackgroundMediaView"),
+    "CastBinding": ("sdk.casting", "CastBinding"),
+    "DialogStreamSession": ("sdk.session_presentation", "DialogStreamSession"),
+    "EffectGroupView": ("sdk.session_presentation", "EffectGroupView"),
+    "EffectItemView": ("sdk.session_presentation", "EffectItemView"),
+    "CastingMap": ("sdk.casting", "CastingMap"),
+    "BaseSessionBehavior": ("sdk.session_behavior", "BaseSessionBehavior"),
+    "BehaviorCommand": ("sdk.session_behavior", "BehaviorCommand"),
+    "BehaviorOption": ("sdk.session_behavior", "BehaviorOption"),
+    "BehaviorStateEnvelope": ("sdk.session_behavior", "BehaviorStateEnvelope"),
+    "BehaviorStateSnapshotLike": (
+        "sdk.session_behavior",
+        "BehaviorStateSnapshotLike",
+    ),
+    "BehaviorTransition": ("sdk.session_behavior", "BehaviorTransition"),
+    "CharacterSelectionConstraints": (
+        "sdk.session_setup",
+        "CharacterSelectionConstraints",
+    ),
+    "CharacterSummaryView": ("sdk.session_behavior", "CharacterSummaryView"),
+    "CommandIdempotencyCache": ("sdk.session_behavior", "CommandIdempotencyCache"),
+    "CommandResolution": ("sdk.session_behavior", "CommandResolution"),
+    "InteractionPolicy": ("sdk.session_behavior", "InteractionPolicy"),
+    "PlaybackEndAction": ("sdk.session_behavior", "PlaybackEndAction"),
+    "SessionBehavior": ("sdk.session_behavior", "SessionBehavior"),
+    "SessionBehaviorContribution": (
+        "sdk.session_behavior",
+        "SessionBehaviorContribution",
+    ),
+    "SessionBehaviorFactory": ("sdk.session_behavior", "SessionBehaviorFactory"),
+    "SessionBehaviorInitContext": (
+        "sdk.session_behavior",
+        "SessionBehaviorInitContext",
+    ),
+    "SessionLaunchContext": ("sdk.session_setup", "SessionLaunchContext"),
+    "SessionPresentationProfile": (
+        "sdk.session_presentation",
+        "SessionPresentationProfile",
+    ),
+    "SessionRuntimePort": ("sdk.session_behavior", "SessionRuntimePort"),
+    "SessionSetupSpec": ("sdk.session_setup", "SessionSetupSpec"),
+    "SetupBlockRef": ("sdk.session_setup", "SetupBlockRef"),
+    "UserInputInterceptResult": (
+        "sdk.session_behavior",
+        "UserInputInterceptResult",
+    ),
+    "WindowTopBarPolicy": ("sdk.session_behavior", "WindowTopBarPolicy"),
+    "parse_behavior_command": ("sdk.session_behavior", "parse_behavior_command"),
 }
 
 

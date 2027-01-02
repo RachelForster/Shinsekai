@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from sdk.llm_response import AnthropicResponseCodec, ChatResponse, OpenAIResponseCodec, ResponseDelta
+from sdk.adapters.llm_response import AnthropicResponseCodec, ChatResponse, OpenAIResponseCodec, ResponseDelta
 
 
 def response(text="", *, reasoning="", calls=()):

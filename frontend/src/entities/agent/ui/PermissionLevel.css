@@ -1,0 +1,34 @@
+.agent-permission-level {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.agent-permission-level p {
+  margin: 0;
+}
+
+/* Follows the surface it is on: a light settings page or the dark stage. */
+.agent-permission-level .section__description {
+  color: inherit;
+  opacity: 0.8;
+}
+
+.agent-permission-level__warning {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid #f0a63a;
+  border-radius: var(--radius-md);
+}
+
+.agent-permission-level__warning p {
+  white-space: pre-line;
+}
+
+.agent-permission-level__warning .button {
+  justify-content: flex-start;
+}
+
+.agent-permission-level__error {
+  color: var(--color-danger);
+}

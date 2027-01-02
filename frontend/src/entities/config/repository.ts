@@ -21,8 +21,16 @@ export function fetchLlmModels(input: { apiKey: string; baseUrl: string; provide
   return getPlatform().config.fetchLlmModels(input);
 }
 
+export function fetchTtsModels(input: { config: Record<string, unknown>; provider: string }) {
+  return getPlatform().config.fetchTtsModels(input);
+}
+
 export function testLlmConnection(input: { apiKey: string; baseUrl: string; model: string; provider: string }) {
   return getPlatform().config.testLlmConnection(input);
+}
+
+export function testComfyuiConnection(input: { baseUrl: string }) {
+  return getPlatform().config.testComfyuiConnection(input);
 }
 
 export function downloadTtsBundle(

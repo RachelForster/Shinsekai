@@ -49,6 +49,7 @@ class HookRegistration:
     legacy_hook: Callable[[list[dict[str, Any]]], None] | None = None
     weight: float = 1.0
     critical: bool = False
+    priority: int = 100
 
 
 @dataclass(frozen=True)
@@ -73,6 +74,15 @@ class BeforeCompactContext:
     messages: list[dict[str, Any]]
     older_messages: list[dict[str, Any]]
     recent_messages: list[dict[str, Any]]
+    session_id: str = ""
+    up_to_seq: int | None = None
+    extra_instructions: list[str] = field(default_factory=list)
+
+    def add_instruction(self, text: str) -> None:
+        """Append a deduplicated domain instruction for the compaction prompt."""
+        clean = str(text or "").strip()
+        if clean and clean not in self.extra_instructions:
+            self.extra_instructions.append(clean)
 
 
 @dataclass
@@ -80,6 +90,8 @@ class MessageAddedContext:
     role: str
     message: dict[str, Any]
     messages: list[dict[str, Any]]
+    session_id: str = ""
+    turn_seq: int | None = None
 
 
 @dataclass
@@ -192,6 +204,7 @@ class PluginHookDispatcher:
         legacy_hook: Callable[[list[dict[str, Any]]], None] | None = None,
         weight: float = 1.0,
         critical: bool = False,
+        priority: int = 100,
     ) -> None:
         event_key = self._normalize_event(event)
         if not callable(hook):
@@ -204,9 +217,12 @@ class PluginHookDispatcher:
             legacy_hook=legacy_hook,
             weight=float(weight),
             critical=bool(critical),
+            priority=int(priority),
         )
         self._next_order += 1
-        self._hooks[event_key].append(registration)
+        bucket = self._hooks[event_key]
+        bucket.append(registration)
+        bucket.sort(key=lambda item: (item.priority, item.order))
 
     def register_before_compact(
         self,
@@ -214,12 +230,14 @@ class PluginHookDispatcher:
         *,
         label: str = "",
         legacy_hook: Callable[[list[dict[str, Any]]], None] | None = None,
+        priority: int = 100,
     ) -> None:
         self.register(
             PluginHookEvent.BEFORE_COMPACT,
             hook,
             label=label,
             legacy_hook=legacy_hook,
+            priority=priority,
         )
 
     def register_message_added(
@@ -227,16 +245,18 @@ class PluginHookDispatcher:
         hook: Callable[[MessageAddedContext], None],
         *,
         label: str = "",
+        priority: int = 100,
     ) -> None:
-        self.register(PluginHookEvent.MESSAGE_ADDED, hook, label=label)
+        self.register(PluginHookEvent.MESSAGE_ADDED, hook, label=label, priority=priority)
 
     def register_before_chat(
         self,
         hook: Callable[[BeforeChatContext], None],
         *,
         label: str = "",
+        priority: int = 100,
     ) -> None:
-        self.register(PluginHookEvent.BEFORE_CHAT, hook, label=label)
+        self.register(PluginHookEvent.BEFORE_CHAT, hook, label=label, priority=priority)
 
     def register_init_chat(
         self,

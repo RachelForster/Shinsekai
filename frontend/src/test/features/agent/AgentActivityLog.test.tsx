@@ -1,6 +1,6 @@
 import { act, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AgentActivityLog } from "../../../features/agent/AgentActivityLog";
+import { AgentActivityLog } from "../../../entities/agent/ui/AgentActivityLog";
 import { emptyTranscript, type AgentActivityEntry } from "../../../entities/agent/events";
 import type { AgentTask } from "../../../shared/platform/agentTypes";
 import { I18nProvider } from "../../../shared/i18n";

@@ -1,0 +1,73 @@
+scene_id: knowledge_video
+title_key: perception.scene.knowledge_video.title
+description_key: perception.scene.knowledge_video.description
+delivery_hint_key: perception.delivery_reading_quiet
+priority: 80
+selectable: true
+aliases:
+  - knowledge
+  - lecture
+  - tutorial
+  - podcast
+match_rules:
+  any_of:
+    - explicit_scenes: ["knowledge_video"]
+    - cloud_scenes: ["knowledge_video"]
+    - min_subtitle_count_30s: 5
+      max_visual_cuts_30s: 2
+      has_active_game: false
+strategies:
+  mode_resolution:
+    id: hybrid_cloud_guided
+    params:
+      hysteresis_sec: 10.0
+  ingestion:
+    id: text_dominant
+    params:
+      vlm_diff_threshold: 0.24
+      slide_diff_threshold: 0.22
+      max_vlm_idle_sec: 25.0
+      min_vlm_interval_sec: 6.0
+      ocr_scope_mode: bottom
+      slide_ocr_scope_mode: full
+  vlm_perception:
+    id: on_demand_snapshot
+    params:
+      max_tokens: 160
+  memory:
+    id: knowledge_outline
+    params:
+      live_window_sec: 240.0
+      max_text_items: 160
+      max_text_chars: 2200
+      max_visual_beats: 3
+      episode_max_chars: 400
+      overall_max_chars: 800
+      max_recalled_episodes: 5
+      compact_min_chars: 1400
+      topic_change_min_chars: 400
+      compact_interval_sec: 240.0
+  freshness:
+    id: on_demand_sync_capture
+    params:
+      stale_after_sec: 1.5
+      max_wait_sec: 1.2
+  proactive:
+    - id: highlight_immediate
+      params:
+        ttl_sec: 15.0
+        min_salience: 0.60
+    - id: knowledge_point_pause
+      params:
+        ttl_sec: 10.0
+        salience_delta: -0.15
+        allow_without_audio: true
+    - id: live_bubble_pause_speak
+      params:
+        ttl_sec: 8.0
+        bubble_threshold: 0.45
+        speak_salience_delta: -0.05
+  context_render:
+    id: knowledge_notes
+    params:
+      suppress_visual_noise: true

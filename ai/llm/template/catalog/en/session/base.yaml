@@ -1,0 +1,14 @@
+default_empty_scenario: You act as an RPG system.
+standalone_fallback_system_prompt: 'Strictly follow the scenario setting and drive the interactive dialogue in JSON `{ "dialog": [...] }` format.'
+user_background_open: '[Active Displayed Background]'
+user_background_close: '[/Active Displayed Background]'
+bg_key_image: Image
+bg_key_group: Background Group
+bg_key_index: Background Index
+bg_key_description: Description
+standalone_player_address: '[Current Player] {name}'
+standalone_outfit_locked: ' (locked, do not change)'
+standalone_outfits_state: '[Current Outfit State] {lines}'
+standalone_stats_state: '[Current Stage Stats] {lines}'
+list_sep_semi: '; '
+list_sep_comma: ', '

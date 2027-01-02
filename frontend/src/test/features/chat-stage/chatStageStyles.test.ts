@@ -1,15 +1,21 @@
-// @ts-expect-error -- Vitest runs in Node; the browser bundle intentionally omits Node types.
+// @ts-ignore -- Vitest runs in Node; Node types may or may not be visible to the app tsconfig.
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-const controlsCss: string = readFileSync("src/features/chat-stage/styles/controls.css", "utf8");
+// The stage controls' styles, split by part; read together in the order chat-stage.css imports them.
+const controlsCss: string = ["top-stage-tools", "desktop-resize-handles", "stage-icon-buttons", "controls"]
+  .map((name) => readFileSync(`src/features/chat-stage/styles/${name}.css`, "utf8"))
+  .join("\n");
 const dialogLayerCss: string = readFileSync("src/features/chat-stage/styles/dialog-layer.css", "utf8");
 const inputLayerCss: string = readFileSync("src/features/chat-stage/styles/input-layer.css", "utf8");
 const mediaLayersCss: string = readFileSync("src/features/chat-stage/styles/media-layers.css", "utf8");
+const miniAvatarCss: string = readFileSync("src/features/chat-stage/styles/mini-avatar.css", "utf8");
 const optionsLayerCss: string = readFileSync("src/features/chat-stage/styles/options-layer.css", "utf8");
 const responsiveCss: string = readFileSync("src/features/chat-stage/styles/responsive.css", "utf8");
+const stageLayerHostCss: string = readFileSync("src/features/chat-stage/layers/StageLayerHost.css", "utf8");
 const themePickerCss: string = readFileSync("src/features/chat-stage/theme/chat-theme-picker.css", "utf8");
+const stageEntryCss: string = readFileSync("src/features/chat-stage/styles/stage-entry.css", "utf8");
 
 describe("chat stage immersive styles", () => {
   it("keeps the player portrait inset and vertically centered inside the dialog", () => {
@@ -72,7 +78,7 @@ describe("chat stage immersive styles", () => {
       .map((block) => block.match(/transform:\s*([^;]+);/)?.[1])
       .filter(Boolean);
 
-    expect(transforms).toEqual(["translateX(-50%) translateY(-8px)", "translateX(-50%)"]);
+    expect(transforms).toEqual(["translateX(-50%)", "translateX(-50%)"]);
   });
 
   it("positions sprites on absolute axes so neighboring sprites can overlap without reflow", () => {
@@ -126,9 +132,79 @@ describe("chat stage immersive styles", () => {
   });
 
   it("allows the runtime dialog width to override the narrow viewport fallback", () => {
-    const responsiveDialogBlock = responsiveCss.split(".dialog-stack {")[1]?.split("}")[0] ?? "";
+    const responsiveDialogBlock =
+      responsiveCss
+        .split('.dialog-stack:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {')[1]
+        ?.split("}")[0] ?? "";
 
     expect(responsiveDialogBlock).toContain("width: var(--chat-dialog-responsive-width, calc(100vw - 24px));");
     expect(responsiveDialogBlock).toContain("max-width: var(--chat-dialog-responsive-width, calc(100vw - 24px));");
+  });
+
+  it("enforces hidden stage layers and readable theme-safe surfaces in mini avatar mode", () => {
+    const hiddenBlock = mediaLayersCss.split(".chat-stage__layer--hidden {")[1]?.split("}")[0] ?? "";
+    const bubbleBlock = miniAvatarCss.split(".mini-avatar__bubble {")[1]?.split("}")[0] ?? "";
+    const bodyBlock = miniAvatarCss.split(".mini-avatar__bubble-body {")[1]?.split("}")[0] ?? "";
+    const optionsBlock = miniAvatarCss.split(".mini-avatar__bubble-options {")[1]?.split("}")[0] ?? "";
+    const optionButtonBlock = miniAvatarCss.split(".mini-avatar__option-button {")[1]?.split("}")[0] ?? "";
+
+    expect(hiddenBlock).toContain("display: none !important;");
+    expect(miniAvatarCss).toContain(".dialog-toolbar-layer");
+    expect(bubbleBlock).toContain("width: 308px;");
+    expect(bubbleBlock).toContain("max-height: 340px;");
+    expect(bodyBlock).toContain("font-size: 15px;");
+    expect(optionsBlock).toContain("max-height: 232px;");
+    expect(optionButtonBlock).toContain("font-size: 14px;");
+    expect(optionButtonBlock).toContain("white-space: normal;");
+    expect(miniAvatarCss).toContain("::-webkit-scrollbar-button");
+  });
+
+  it("keeps dialog stage controls on a single row with horizontal width adaptation", () => {
+    const railBlock = controlsCss.split(".dialog-stage-controls__rail {")[1]?.split("}")[0] ?? "";
+    const attachedToolbarBlock = dialogLayerCss.split(".dialog-layer__toolbar {")[1]?.split("}")[0] ?? "";
+    const detachedToolbarBlock = dialogLayerCss.split(".dialog-toolbar-layer {")[1]?.split("}")[0] ?? "";
+
+    expect(railBlock).toContain("flex-wrap: nowrap;");
+    expect(railBlock).toContain("white-space: nowrap;");
+    expect(attachedToolbarBlock).toContain("width: fit-content;");
+    expect(detachedToolbarBlock).toContain("width: fit-content;");
+    expect(controlsCss).toContain('.dialog-stage-controls[data-density="tight"]');
+    // Icon-only buttons apply in compact density; folded rows keep labels until compact is needed.
+    expect(controlsCss).toContain('.dialog-stage-controls[data-density="compact"]');
+    expect(controlsCss).toContain('.dialog-stage-controls[data-measuring="true"]');
+  });
+
+  it("lets framed stage sprites expand beyond their unscaled box while keeping viewport and mini-avatar clipping", () => {
+    const layerBlock = mediaLayersCss.split(".sprite-layer {")[1]?.split("}")[0] ?? "";
+    const framedSpriteBlock =
+      mediaLayersCss.split(".sprite-layer__image.character-visual--framed {")[1]?.split("}")[0] ?? "";
+    const miniVisualBlock = miniAvatarCss.split(".mini-avatar__visual {")[1]?.split("}")[0] ?? "";
+
+    expect(layerBlock).toContain("overflow: hidden;");
+    expect(framedSpriteBlock).toContain("overflow: visible;");
+    expect(miniVisualBlock).toContain("overflow: hidden;");
+  });
+
+  it("restores pointer events on hitbox descendants and preserves dialog-hover toolbar reveal inside slot wrappers", () => {
+    expect(stageLayerHostCss).toMatch(
+      /:where\(\.chat-stage__slot-layer\[data-pointer-mode="hitbox"\]\s+\[data-chat-stage-hitbox="true"\]\)\s*\{\s*pointer-events:\s*auto;\s*\}/,
+    );
+    expect(stageLayerHostCss).toContain(
+      '.chat-stage[data-stage-layered="true"]:has(\n    > .chat-stage__slot-layer[data-stage-layer-id="builtin:dialog-stack"] > .dialog-stack:hover\n  )\n  > .chat-stage__slot-layer[data-stage-layer-id="builtin:dialog-toolbar"]\n  > .dialog-toolbar-layer[data-reveal="hover"]\n  .dialog-stage-controls {',
+    );
+    expect(stageLayerHostCss).toContain(
+      '.chat-stage[data-stage-layered="true"]:has(\n    > .chat-stage__slot-layer[data-stage-layer-id="builtin:dialog-stack"] > .dialog-stack:hover\n  )\n  > .chat-stage__slot-layer[data-stage-layer-id="builtin:dialog-toolbar"]\n  > .dialog-toolbar-layer[data-reveal="hover"]\n  .dialog-stage-controls__surface {',
+    );
+  });
+});
+
+describe("top tools anchors", () => {
+  it("keeps the bottom anchors clear of the bottom safe area, not the top one", () => {
+    for (const anchor of ["bottom-left", "bottom", "bottom-right"]) {
+      const block =
+        stageEntryCss.split(`@container style(--chat-top-tools-anchor: ${anchor}) {`)[1]?.split("}")[0] ?? "";
+      expect(block).toContain("bottom: var(--stage-safe-bottom) !important;");
+      expect(block).not.toContain("--stage-safe-top");
+    }
   });
 });

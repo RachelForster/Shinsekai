@@ -1,34 +1,48 @@
-// UI 主题热切换 Provider（chat stage + logs）。
+// UI 主题热切换 Provider（chat stage）。
 //
-// 负责：拉取主题列表 + 当前 active → 解析为 CSS 变量/字体/打字机 → 提供给主题化页面；
-// 切换时**无重载**应用并持久化。M0 仅搭好 context/状态机与解析调用，真实热切换副作用（注入
-// @font-face、写 documentElement 变量、文件 watch）在 M5 补全。
+// 负责：拉取主题列表 + 当前 active → 解析为 CSS 变量/字体/打字机 → 提供给聊天舞台；
+// 切换时无重载应用并持久化。
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import {
   deleteChatTheme,
+  deleteChatThemeAsset,
+  exportChatTheme,
   getChatTheme,
   getActiveChatThemeId,
   getChatThemeManifest,
+  listChatThemeAssets,
   listChatThemes,
   saveChatTheme,
   setActiveChatTheme,
   uploadChatTheme,
+  uploadChatThemeAsset,
 } from "../../../entities/chat/repository";
-import { getPlatform } from "../../../shared/platform/platform";
+import { getPlatform, onPlatformModeChange } from "../../../shared/platform/platform";
+import { isRemotePcActive } from "../../../shared/platform/runtimeTarget";
 import { parseChatChromeTheme } from "../../../shared/theme/chatChromeTheme";
 import type { ChatThemePayload } from "../../../shared/theme/chatChromeTheme";
 import { DEFAULT_CHAT_THEME_ID, DEFAULT_TYPEWRITER_CPS, resolveChatTheme } from "../../../shared/theme/chatTheme";
 import type {
   ChatStageStyle,
+  ChatThemeAssetEntry,
+  ChatThemeExportResult,
   ChatThemeManifest,
   ChatThemeSummary,
   ResolvedChatTheme,
   SaveChatThemeInput,
 } from "../../../shared/theme/chatTheme";
 import { resetPersistedChatStageRuntimeThemeAppearance } from "../runtimeConfig";
+import {
+  cacheRemoteThemeManifest,
+  currentThemeSource,
+  forgetCachedRemoteTheme,
+  isSameThemeSource,
+  isValidThemeManifest,
+  readCachedRemoteThemeManifest,
+} from "./remoteThemeCache";
 import { useControlArtwork } from "./useControlArtwork";
 
 export interface ChatThemeContextValue {
@@ -51,6 +65,14 @@ export interface ChatThemeContextValue {
   saveTheme: (input: SaveChatThemeInput) => Promise<ChatThemeSummary>;
   /** 删除一个用户主题，删除后刷新列表。 */
   removeTheme: (id: string) => Promise<void>;
+  /** 列出主题目录内可用静态素材。 */
+  listThemeAssets: (id: string) => Promise<ChatThemeAssetEntry[]>;
+  /** 上传静态素材到用户主题目录。 */
+  uploadThemeAsset: (id: string, file: File, targetPath?: string) => Promise<ChatThemeAssetEntry>;
+  /** 删除用户主题目录内的静态素材。 */
+  deleteThemeAsset: (id: string, path: string) => Promise<void>;
+  /** 打包并导出主题归档。 */
+  exportTheme: (id: string) => Promise<ChatThemeExportResult>;
 }
 
 const ChatThemeContext = createContext<ChatThemeContextValue | null>(null);
@@ -71,20 +93,88 @@ export function ChatThemeProvider({ children }: { children: ReactNode }) {
   const [manifest, setManifest] = useState<ChatThemeManifest | null>(null);
   const [legacyTheme, setLegacyTheme] = useState<ChatThemePayload | null>(null);
   const [loading, setLoading] = useState(true);
+  const [platformEpoch, setPlatformEpoch] = useState(0);
+  // Bumped on every bridge switch so a list fetched from the previous bridge cannot overwrite the current one.
+  const platformGenerationRef = useRef(0);
 
   const refresh = useCallback(async () => {
+    const generation = platformGenerationRef.current;
     const list = await listChatThemes();
-    setThemes(list);
+    if (generation === platformGenerationRef.current) {
+      setThemes(list);
+    }
   }, []);
 
   const applyManifest = useCallback((next: ChatThemeManifest | null) => {
     setManifest(next);
   }, []);
 
+  const syncThemeFromActivePlatform = useCallback(
+    async (isMounted: () => boolean) => {
+      const source = currentThemeSource();
+      const applyCachedRemoteTheme = () => {
+        const cached = readCachedRemoteThemeManifest(source);
+        if (cached) {
+          setActiveId(cached.id);
+          applyManifest(cached);
+        }
+        return cached;
+      };
+      try {
+        const [persistedId, legacyPayload] = await Promise.all([
+          getActiveChatThemeId().catch(() => ""),
+          getChatTheme().catch(() => null),
+          refresh().then(
+            () => undefined,
+            () => undefined,
+          ),
+        ]);
+        if (!isMounted()) {
+          return;
+        }
+        const themeId = persistedId || DEFAULT_CHAT_THEME_ID;
+        const fetchedManifest = await getChatThemeManifest(themeId).catch(() =>
+          themeId === DEFAULT_CHAT_THEME_ID ? null : getChatThemeManifest(DEFAULT_CHAT_THEME_ID).catch(() => null),
+        );
+        if (!isMounted()) {
+          return;
+        }
+        const nextManifest: ChatThemeManifest | null = isValidThemeManifest(fetchedManifest) ? fetchedManifest : null;
+        // Only a live remote bridge that is still the active one may define (and cache) the PC's theme.
+        // While the PC is unreachable, reads fall through to the embedded local bridge, whose default
+        // theme must neither replace the PC's look nor be cached as it.
+        const confirmedRemote = source.kind === "remote" && isSameThemeSource(source);
+        if (source.kind !== "local" && (!confirmedRemote || !nextManifest)) {
+          applyCachedRemoteTheme();
+          return;
+        }
+        if (nextManifest && confirmedRemote) {
+          cacheRemoteThemeManifest(source, nextManifest);
+        }
+        setLegacyTheme(legacyPayload);
+        setActiveId(nextManifest?.id ?? null);
+        applyManifest(nextManifest);
+      } catch {
+        if (isMounted()) {
+          applyCachedRemoteTheme();
+        }
+      } finally {
+        if (isMounted()) {
+          setLoading(false);
+        }
+      }
+    },
+    [applyManifest, refresh],
+  );
+
   const switchTheme = useCallback(
     async (id: string) => {
+      const source = currentThemeSource();
       const next = await getChatThemeManifest(id);
       await setActiveChatTheme(id);
+      if (isSameThemeSource(source)) {
+        cacheRemoteThemeManifest(source, next);
+      }
       resetPersistedChatStageRuntimeThemeAppearance(next.tokens.global?.themeColor);
       setActiveId(id);
       applyManifest(next);
@@ -113,6 +203,7 @@ export function ChatThemeProvider({ children }: { children: ReactNode }) {
   const removeTheme = useCallback(
     async (id: string) => {
       await deleteChatTheme(id);
+      forgetCachedRemoteTheme(id);
       if (activeId === id) {
         setActiveId(null);
         applyManifest(null);
@@ -122,43 +213,57 @@ export function ChatThemeProvider({ children }: { children: ReactNode }) {
     [activeId, applyManifest, refresh],
   );
 
+  const listThemeAssets = useCallback((id: string) => listChatThemeAssets(id), []);
+
+  const uploadThemeAsset = useCallback(
+    async (id: string, file: File, targetPath?: string) => {
+      const entry = await uploadChatThemeAsset(id, file, targetPath);
+      if (entry.path.startsWith("preview.")) {
+        await refresh();
+      }
+      return entry;
+    },
+    [refresh],
+  );
+
+  const removeThemeAsset = useCallback((id: string, path: string) => deleteChatThemeAsset(id, path), []);
+
+  const exportThemePackage = useCallback((id: string) => exportChatTheme(id), []);
+
   useEffect(() => {
     let mounted = true;
-    (async () => {
-      try {
-        const [persistedId, legacyPayload] = await Promise.all([
-          getActiveChatThemeId().catch(() => ""),
-          getChatTheme().catch(() => null),
-          refresh().then(
-            () => undefined,
-            () => undefined,
-          ),
-        ]);
-        if (!mounted) {
-          return;
-        }
-        const themeId = persistedId || DEFAULT_CHAT_THEME_ID;
-        const nextManifest = await getChatThemeManifest(themeId).catch(() =>
-          themeId === DEFAULT_CHAT_THEME_ID ? null : getChatThemeManifest(DEFAULT_CHAT_THEME_ID).catch(() => null),
-        );
-        if (!mounted) {
-          return;
-        }
-        setLegacyTheme(legacyPayload);
-        setActiveId(nextManifest?.id ?? null);
-        applyManifest(nextManifest);
-      } catch {
-        // 占位：主题不可用时回退到 chat-stage.css 默认变量。
-      } finally {
-        if (mounted) {
-          setLoading(false);
-        }
-      }
-    })();
+    const isMounted = () => mounted;
+    void syncThemeFromActivePlatform(isMounted);
     return () => {
       mounted = false;
     };
-  }, [applyManifest, refresh]);
+  }, [platformEpoch, syncThemeFromActivePlatform]);
+
+  // Re-sync the custom theme when the active bridge changes (P2P connect / endpoint switch reset the platform)
+  // and when a remote-PC session returns to the foreground.
+  useEffect(() => {
+    const bumpEpoch = () => {
+      platformGenerationRef.current += 1;
+      setPlatformEpoch((prev) => prev + 1);
+    };
+    const unsubPlatform = onPlatformModeChange(bumpEpoch);
+
+    const handleVisibility = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible" && isRemotePcActive()) {
+        bumpEpoch();
+      }
+    };
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleVisibility);
+    }
+
+    return () => {
+      unsubPlatform();
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", handleVisibility);
+      }
+    };
+  }, []);
 
   const baseResolved = useMemo(() => {
     const fallbackStyle = parseChatChromeTheme(legacyTheme);
@@ -169,12 +274,14 @@ export function ChatThemeProvider({ children }: { children: ReactNode }) {
         typewriter: { cps: DEFAULT_TYPEWRITER_CPS },
       } satisfies ResolvedChatTheme;
     }
+    // Reference platformEpoch so asset URLs re-resolve against the active P2P/local bridge after mode switches.
+    void platformEpoch;
     const next = resolveChatTheme(manifest, (rel) => chatThemeAssetUrl(manifest.id, rel));
     return {
       ...next,
       style: { ...fallbackStyle, ...next.style },
     } satisfies ResolvedChatTheme;
-  }, [legacyTheme, manifest]);
+  }, [legacyTheme, manifest, platformEpoch]);
   const resolved = useControlArtwork(baseResolved);
 
   useEffect(() => {
@@ -228,8 +335,26 @@ export function ChatThemeProvider({ children }: { children: ReactNode }) {
       uploadTheme,
       saveTheme,
       removeTheme,
+      listThemeAssets,
+      uploadThemeAsset,
+      deleteThemeAsset: removeThemeAsset,
+      exportTheme: exportThemePackage,
     }),
-    [themes, activeId, resolved, loading, switchTheme, refresh, uploadTheme, saveTheme, removeTheme],
+    [
+      themes,
+      activeId,
+      resolved,
+      loading,
+      switchTheme,
+      refresh,
+      uploadTheme,
+      saveTheme,
+      removeTheme,
+      listThemeAssets,
+      uploadThemeAsset,
+      removeThemeAsset,
+      exportThemePackage,
+    ],
   );
 
   return <ChatThemeContext.Provider value={value}>{children}</ChatThemeContext.Provider>;

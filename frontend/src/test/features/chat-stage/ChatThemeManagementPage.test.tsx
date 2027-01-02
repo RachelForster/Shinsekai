@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatThemeManagementPage } from "../../../features/chat-stage/theme/ChatThemeManagementPage";
@@ -24,6 +24,11 @@ vi.mock("../../../features/chat-stage/theme/ChatThemeProvider", () => ({
   useOptionalChatTheme: () => themeContext,
 }));
 
+function CustomizerDestinationProbe() {
+  const location = useLocation();
+  return <h1>Chat theme customizer destination{location.search}</h1>;
+}
+
 function renderPage(activeThemeId = "windborne-adventure") {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   queryClient.setQueryData(configQueryKey, { system_config: { chat_ui_theme_id: activeThemeId } });
@@ -35,10 +40,7 @@ function renderPage(activeThemeId = "windborne-adventure") {
           <MemoryRouter initialEntries={["/settings/system/chat-themes"]}>
             <Routes>
               <Route element={<ChatThemeManagementPage />} path="/settings/system/chat-themes" />
-              <Route
-                element={<h1>Chat theme customizer destination</h1>}
-                path="/settings/system/chat-themes/customize"
-              />
+              <Route element={<CustomizerDestinationProbe />} path="/settings/system/chat-themes/customize" />
               <Route element={<h1>System settings destination</h1>} path="/settings/system" />
             </Routes>
           </MemoryRouter>
@@ -105,6 +107,18 @@ describe("ChatThemeManagementPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "自定义主题" }));
 
     expect(await screen.findByRole("heading", { name: "Chat theme customizer destination" })).toBeInTheDocument();
+  });
+
+  it("opens the customizer pre-selected for a specific card theme", async () => {
+    renderPage();
+
+    const editButtons = screen.getAllByRole("button", { name: "编辑样式" });
+    expect(editButtons.length).toBeGreaterThanOrEqual(2);
+    fireEvent.click(editButtons[1]);
+
+    expect(
+      await screen.findByRole("heading", { name: "Chat theme customizer destination?theme=custom-theme" }),
+    ).toBeInTheDocument();
   });
 
   it("updates and invalidates the config cache after applying a theme", async () => {

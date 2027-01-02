@@ -1,0 +1,167 @@
+{
+  "$schema": "../theme.schema.json",
+  "schema": 1,
+  "id": "werewolf-mystery",
+  "name": {
+    "zh_CN": "人狼之谜",
+    "en": "Werewolf Mystery",
+    "ja": "人狼の謎"
+  },
+  "author": "Bumin",
+  "version": "2.2.3",
+  "preview": "preview.png",
+  "description": {
+    "zh_CN": "悬疑视觉小说风格的主题：一条通栏的深色半透明台词带横过画面，名字条从左边伸进来、向右淡出；对白框和输入栏连成一体，输入栏下面是一排居中的“图标＋文字”按钮，白字带冷蓝色的光。选项是右侧的深色扁条。没有花纹、流星这类装饰动画，画面干净，适合推理、悬疑和夜晚的场景。",
+    "en": "A mystery visual-novel theme: a full-width dark translucent dialogue band crosses the picture, and the name strip runs in from the left and fades out to the right. The dialog and the input bar are one piece, with a centred row of icon-and-text buttons under the input field, white with a cold blue glow. Choices are flat dark bars on the right. There is no decorative animation, so the picture stays clean; it suits detective, suspense and night scenes.",
+    "ja": "ミステリー系ビジュアルノベル風のテーマ。画面を横切る半透明の暗い台詞帯と、左から伸びて右へ消えていく名前欄。対話欄と入力欄は一体で、入力欄の下に「アイコン＋文字」のボタンが中央に並び、白い文字が冷たい青に光ります。選択肢は右側の平たい暗色のバー。装飾アニメーションはなく、画面はすっきり。推理・サスペンス・夜の場面によく合います。"
+  },
+  "previewText": {
+    "zh_CN": "「……你也听见了吧？雾里的脚步声，比昨晚多了一个人。」",
+    "en": "\"...You heard it too, didn't you? There is one more set of footsteps in the fog than last night.\"",
+    "ja": "「……君にも聞こえただろう？霧の中の足音が、昨夜より一人分多い。」"
+  },
+  "tokens": {
+    "global": {
+      "themeColor": "#8FD0FF",
+      "fontFamily": "Microsoft YaHei UI, Microsoft YaHei, Yu Gothic UI, Segoe UI, sans-serif",
+      "scrimOpacity": 0.0,
+      "surfaceColor": "#0C1412"
+    },
+    "dialog": {
+      "background": "rgba(9, 15, 13, 0.50)",
+      "borderColor": "rgba(255, 255, 255, 0)",
+      "borderRadius": "0px",
+      "boxShadow": "none",
+      "chrome": "none",
+      "sheen": "none",
+      "color": "#FFFFFF",
+      "ctcColor": "#CFEAFF",
+      "backdropBlurPx": 0,
+      "heightPx": 128,
+      "widthPct": 100,
+      "offsetY": 0,
+      "padding": 18,
+      "paddingInlinePx": 96,
+      "textAlign": "left",
+      "textShadow": "0 2px 3px rgba(0, 0, 0, 0.90)",
+      "textSizePx": 22,
+      "textWeight": 500,
+      "lineHeight": 1.7,
+      "letterSpacingEm": 0.02,
+      "bleed": true,
+      "nameInputGapVh": 20
+    },
+    "name": {
+      "align": "left",
+      "background": "rgba(9, 15, 13, 0.50)",
+      "borderColor": "rgba(255, 255, 255, 0)",
+      "borderRadius": "0px",
+      "boxShadow": "none",
+      "color": "#FFFFFF",
+      "decoration": "none",
+      "sheen": "none",
+      "hideWhenStartOption": true,
+      "overlapPx": 0,
+      "padding": 10,
+      "textShadow": "0 2px 3px rgba(0, 0, 0, 0.90)",
+      "textSizePx": 21,
+      "textWeight": 500
+    },
+    "options": {
+      "background": "rgba(9, 15, 13, 0.66)",
+      "borderColor": "rgba(255, 255, 255, 0.16)",
+      "borderRadius": "2px",
+      "boxShadow": "none",
+      "color": "#F2FAFF",
+      "gap": 8,
+      "minHeightPx": 45,
+      "textSizePx": 18,
+      "textWeight": 500,
+      "minWidthVw": 16.0,
+      "maxWidthVw": 34.0,
+      "nameClearanceVh": 2.6,
+      "textShadow": "0 1px 2px rgba(0, 0, 0, 0.80)",
+      "hover": {
+        "background": "rgba(28, 52, 68, 0.78)",
+        "borderColor": "rgba(143, 208, 255, 0.62)",
+        "boxShadow": "inset 3px 0 0 #8FD0FF",
+        "color": "#FFFFFF"
+      },
+      "active": {
+        "background": "rgba(46, 98, 132, 0.86)",
+        "borderColor": "rgba(207, 234, 255, 0.86)",
+        "boxShadow": "inset 3px 0 0 #FFFFFF",
+        "color": "#FFFFFF"
+      },
+      "icon": "none",
+      "placement": "right",
+      "widthMode": "content"
+    },
+    "input": {
+      "background": "rgba(9, 15, 13, 0.50)",
+      "borderColor": "rgba(255, 255, 255, 0)",
+      "borderRadius": "0px",
+      "boxShadow": "none",
+      "color": "#FFFFFF",
+      "bottomInsetPx": 0,
+      "maxWidthPx": 900,
+      "fieldBackground": "rgba(255, 255, 255, 0.07)",
+      "fieldBorderRadius": "2px",
+      "sendPlacement": "inside",
+      "layout": "default",
+      "fieldStyle": "line",
+      "lineColor": "rgba(255, 255, 255, 0.42)"
+    },
+    "toolbar": {
+      "background": "rgba(9, 15, 13, 0)",
+      "borderColor": "rgba(255, 255, 255, 0)",
+      "borderRadius": "0px",
+      "boxShadow": "none",
+      "color": "#FFFFFF",
+      "captions": true,
+      "placement": "dialog-top",
+      "reveal": "always"
+    },
+    "send": {
+      "background": "rgba(143, 208, 255, 0.16)",
+      "borderColor": "rgba(143, 208, 255, 0.46)",
+      "borderRadius": "2px",
+      "boxShadow": "none",
+      "color": "#DDF1FF"
+    },
+    "typewriter": {
+      "cps": 36
+    },
+    "panel": {
+      "background": "rgba(9, 13, 12, 0.95)",
+      "borderColor": "rgba(255, 255, 255, 0.34)",
+      "borderRadius": "0px",
+      "boxShadow": "0 16px 40px rgba(0, 0, 0, 0.60)",
+      "color": "#F2FAFF",
+      "accentColor": "#8FD0FF",
+      "headerBackground": "linear-gradient(90deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.03) 100%)",
+      "headerColor": "#FFFFFF",
+      "controlBackground": "rgba(255, 255, 255, 0.05)",
+      "controlRadius": "0px"
+    },
+    "topTools": {
+      "background": "rgba(9, 13, 12, 0.82)",
+      "borderColor": "rgba(255, 255, 255, 0.34)",
+      "borderRadius": "0px",
+      "boxShadow": "none",
+      "color": "#FFFFFF",
+      "labelColor": "#8FD0FF",
+      "buttonBackground": "rgba(255, 255, 255, 0)",
+      "buttonColor": "#FFFFFF"
+    },
+    "status": {
+      "background": "rgba(9, 13, 12, 0.86)",
+      "borderColor": "rgba(255, 255, 255, 0.34)",
+      "borderRadius": "0px",
+      "boxShadow": "none",
+      "color": "#F2FAFF",
+      "accentColor": "#8FD0FF",
+      "errorColor": "#FF8A8A"
+    }
+  }
+}

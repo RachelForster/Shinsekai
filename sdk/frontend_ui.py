@@ -5,8 +5,10 @@ from __future__ import annotations
 import json
 import threading
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
+
+from sdk.stage_layers import normalize_stage_layer_options
 
 __all__ = ["FrontendUIController", "MAX_FRONTEND_UI_IDENTIFIER_LENGTH"]
 
@@ -81,8 +83,8 @@ class FrontendUIController:
 
     Instances are created by :meth:`sdk.register.PluginCapabilityRegistry.frontend_ui`
     while the plugin is being initialized. Runtime presentation is intentionally
-    limited to ``overlay`` so a background plugin cannot navigate the user's Chat
-    window away from the active conversation.
+    limited to ``overlay`` and ``layer`` so a background plugin cannot
+    navigate the user's Chat window away from the active conversation.
     """
 
     __slots__ = ("_plugin_id",)
@@ -105,26 +107,50 @@ class FrontendUIController:
         mode: str = "overlay",
         payload: Mapping[str, Any] | None = None,
         presentation_id: str | None = None,
+        slot: str | None = None,
+        order: int | None = None,
+        replaces: Sequence[str] | None = None,
+        pointer_mode: str | None = None,
+        region: str | Mapping[str, Any] | None = None,
+        chrome: str | None = None,
+        keep_mounted: bool | None = None,
+        opaque_surface: bool | None = None,
     ) -> str:
         """Present one registered page and return its plugin-scoped presentation ID."""
         clean_page_id = _clean_identifier(page_id, label="page_id")
         clean_mode = str(mode or "overlay").strip().lower()
-        if clean_mode != "overlay":
-            raise ValueError("Runtime plugin pages currently support only overlay mode")
+        if clean_mode not in {"overlay", "layer"}:
+            raise ValueError(
+                "Runtime plugin pages currently support only overlay or layer mode"
+            )
+        layer_fields = normalize_stage_layer_options(
+            slot=slot,
+            order=order,
+            replaces=replaces,
+            pointer_mode=pointer_mode,
+            region=region,
+            chrome=chrome,
+            keep_mounted=keep_mounted,
+            opaque_surface=opaque_surface,
+            strict=True,
+        )
+        if clean_mode == "overlay" and layer_fields.get("slot") not in (None, "floating"):
+            clean_mode = "layer"
         clean_presentation_id = _clean_identifier(
             presentation_id or uuid.uuid4().hex,
             label="presentation_id",
         )
-        _dispatch_runtime_event(
-            {
-                "type": "plugin.page.present",
-                "mode": "overlay",
-                "pageId": clean_page_id,
-                "payload": _normalized_payload(payload),
-                "pluginId": self._plugin_id,
-                "presentationId": clean_presentation_id,
-            }
-        )
+        event: dict[str, Any] = {
+            "type": "plugin.page.present",
+            "mode": clean_mode,
+            "pageId": clean_page_id,
+            "payload": _normalized_payload(payload),
+            "pluginId": self._plugin_id,
+            "presentationId": clean_presentation_id,
+        }
+        if layer_fields:
+            event.update(layer_fields)
+        _dispatch_runtime_event(event)
         return clean_presentation_id
 
     def dismiss_page(self, presentation_id: str) -> None:

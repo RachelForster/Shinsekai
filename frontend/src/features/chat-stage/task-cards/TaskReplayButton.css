@@ -1,0 +1,39 @@
+.task-replay {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.task-replay__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border: 1px solid var(--stage-glass-soft);
+  border-radius: 999px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.task-replay__button:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--stage-glass-soft);
+}
+
+.task-replay__button:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.task-replay__button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.task-replay__note {
+  margin: 0;
+  font-size: 12px;
+  opacity: 0.8;
+}

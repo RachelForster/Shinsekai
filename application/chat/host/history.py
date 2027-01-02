@@ -10,19 +10,30 @@ from datetime import datetime
 from application.chat.presentation.user_display import sanitize_user_display_name
 from core.messaging.dialog_tokens import (
     SYSTEM_HISTORY_NAMES,
+    SYSTEM_UI_SKIP,
     is_option_history_name,
     normalize_character_name,
 )
+from sdk.host.voice_tags import strip_voice_tone_tags
+from core.chat_history.models import (
+    is_compact_summary_message,
+    is_synthetic_internal_message,
+    without_synthetic_internal_messages,
+)
 from core.chat_history.storage import (
     chat_history_active_path,
+    chat_history_branch_tree_path,
+    chat_history_db_path,
     chat_history_download_path,
+    read_active_chat_history,
+    write_active_history_snapshot,
 )
 from core.chat_history.text import (
     DEFAULT_USER_DISPLAY_NAME,
     parse_assistant_dialog_content,
 )
 from application.chat.history.paths import is_unc_history_path
-from sdk.path_utils import reject_control_chars
+from sdk.host.path_utils import reject_control_chars
 
 
 def _history_entry_role_from_text(text: str) -> str:
@@ -66,7 +77,10 @@ def _serialize_history_entries_from_messages(
 ) -> list[dict[str, Any]]:
     if not isinstance(messages, list):
         return []
+    from core.chat_history.identity import CHAT_TURN_ID, DialogIdentities
+
     entries: list[dict[str, Any]] = []
+    identities = DialogIdentities()
     user_index = 0
     row_index = 0
     user_name = (
@@ -77,6 +91,11 @@ def _serialize_history_entries_from_messages(
             continue
         role = str(message.get("role") or "").strip()
         if role == "user":
+            if is_compact_summary_message(message):
+                continue
+            identities = DialogIdentities(str(message.get(CHAT_TURN_ID) or ""))
+            if is_synthetic_internal_message(message):
+                continue
             text = str(
                 message.get("display_content") or message.get("content") or ""
             ).strip()
@@ -97,17 +116,28 @@ def _serialize_history_entries_from_messages(
             continue
         if role != "assistant":
             continue
+        explicit_turn_id = str(message.get(CHAT_TURN_ID) or "")
+        if explicit_turn_id and explicit_turn_id != identities.turn_id:
+            identities = DialogIdentities(explicit_turn_id)
         for item in parse_assistant_dialog_content(message.get("content", "")):
             if not isinstance(item, dict):
                 continue
+            dialog_id = identities.next(item)
             speaker = str(item.get("character_name") or "").strip()
             speech = str(item.get("speech") or "").strip()
+            if (
+                speech
+                and normalize_character_name(speaker) not in SYSTEM_UI_SKIP
+                and not is_option_history_name(speaker)
+            ):
+                speech = strip_voice_tone_tags(speech)
             if not speech:
                 continue
             plain = f"{speaker}: {speech}" if speaker else speech
             entries.append(
                 {
                     "id": f"history-{row_index}",
+                    **({"dialogId": dialog_id} if dialog_id else {}),
                     "role": _history_entry_role_from_text(plain),
                     "text": plain,
                 }
@@ -173,13 +203,11 @@ class HistoryProjection:
         history_path = self.resolve(state, history_raw) if history_raw else None
         if history_path is not None and is_unc_history_path(history_path):
             return []
-        history_file = (
-            chat_history_active_path(history_path) if history_path is not None else None
-        )
-        if history_file is None or not history_file.is_file():
+        if history_path is None:
             return []
         return _serialize_history_entries_from_messages(
-            self.read(history_file), self.user_name(state)
+            read_active_chat_history(history_path, read_snapshot=self.read),
+            self.user_name(state),
         )
 
 
@@ -199,7 +227,21 @@ class HistoryDownloads:
         if not history_raw:
             raise FileNotFoundError("没有已关联的聊天历史文件。")
         history_path = self.resolve(state, history_raw)
-        history_file = chat_history_download_path(history_path)
+        history_file = chat_history_active_path(history_path)
+        if not is_unc_history_path(history_path):
+            messages = read_active_chat_history(history_path)
+            visible = without_synthetic_internal_messages(messages)
+            if (
+                len(visible) != len(messages)
+                or chat_history_db_path(history_path).is_file()
+                or Path(str(history_file) + ".tmp").is_file()
+                or (not history_file.is_file() and chat_history_branch_tree_path(history_path).is_file())
+            ):
+                # Export a user-facing copy: hidden trigger prompts stay only in the
+                # timeline, and the legacy snapshot is left intact until its journal
+                # is imported.
+                history_file = chat_history_download_path(history_path)
+                write_active_history_snapshot(history_file, visible)
         if not history_file.is_file():
             raise FileNotFoundError(history_file.as_posix())
         return history_file

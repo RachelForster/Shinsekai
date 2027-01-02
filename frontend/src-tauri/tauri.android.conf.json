@@ -1,0 +1,9 @@
+{
+  "build": {
+    "beforeBuildCommand": "pnpm build:mobile"
+  },
+  "bundle": {
+    "createUpdaterArtifacts": false,
+    "resources": null
+  }
+}

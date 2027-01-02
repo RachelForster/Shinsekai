@@ -72,6 +72,38 @@ def test_frontend_ui_controller_presents_and_dismisses_json_payload() -> None:
     ]
 
 
+    layer_id = controller.present_page(
+        "dashboard",
+        mode="layer",
+        presentation_id="layer-1",
+        slot="midground",
+        order=42,
+        replaces=("sprites",),
+        pointer_mode="none",
+        region={"kind": "safe"},
+        chrome="pill",
+        keep_mounted=False,
+        opaque_surface=True,
+    )
+    assert layer_id == "layer-1"
+    assert events[-1] == {
+        "type": "plugin.page.present",
+        "mode": "layer",
+        "pageId": "dashboard",
+        "payload": {},
+        "pluginId": "demo.plugin",
+        "presentationId": "layer-1",
+        "slot": "midground",
+        "order": 42,
+        "replaces": ["sprites"],
+        "pointerMode": "none",
+        "region": {"kind": "safe"},
+        "chrome": "pill",
+        "keepMounted": False,
+        "opaqueSurface": True,
+    }
+
+
 def test_frontend_ui_controller_rejects_unavailable_runtime_and_unsafe_payloads() -> None:
     controller = plugin_controller()
 
@@ -81,8 +113,12 @@ def test_frontend_ui_controller_rejects_unavailable_runtime_and_unsafe_payloads(
     _bind_frontend_ui_dispatcher(lambda event: None)
     with pytest.raises(ValueError, match="JSON-safe"):
         controller.present_page("dashboard", payload={"bad": object()})
-    with pytest.raises(ValueError, match="only overlay"):
+    with pytest.raises(ValueError, match="overlay or layer"):
         controller.present_page("dashboard", mode="navigate")
+    with pytest.raises(ValueError, match="Unsupported plugin stage layer slot"):
+        controller.present_page("dashboard", mode="layer", slot="chrome")
+    with pytest.raises(ValueError, match="cannot replace"):
+        controller.present_page("dashboard", mode="layer", replaces=("input",))
     with pytest.raises(ValueError, match="cannot exceed"):
         controller.present_page("dashboard", payload={"large": "x" * (16 * 1024)})
 

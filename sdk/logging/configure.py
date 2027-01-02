@@ -252,11 +252,11 @@ def shutdown_logging() -> None:
         queue_handler = _queue_handler
         _listener = None
         _queue_handler = None
-    if listener is not None:
-        listener.stop()
-        for handler in listener.handlers:
-            handler.close()
     if queue_handler is not None:
         root_logger = logging.getLogger()
         root_logger.removeHandler(queue_handler)
         queue_handler.close()
+    if listener is not None:
+        listener.stop()
+        for handler in listener.handlers:
+            handler.close()

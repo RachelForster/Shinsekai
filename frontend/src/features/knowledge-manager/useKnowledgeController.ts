@@ -212,6 +212,12 @@ export function useKnowledgeController() {
     // Also refresh after failed imports: earlier entries may already be persisted.
     void client.invalidateQueries({ queryKey: ["knowledge"] });
   };
+  const selectImportedKnowledge = (knowledgeId: string) => {
+    const trimmed = knowledgeId.trim();
+    if (!trimmed) return;
+    selectKnowledge(trimmed);
+    void client.invalidateQueries({ queryKey: ["knowledge"] });
+  };
   const page = searchTerm ? searchPage : entryPage;
   const totalPages = Math.max(1, Math.ceil((activeEntriesQuery.data?.memories.length ?? 0) / 8));
   useEffect(() => {
@@ -280,6 +286,7 @@ export function useKnowledgeController() {
     setCatalogPage,
     selectedKnowledge,
     selectKnowledge,
+    selectImportedKnowledge,
     searchInstances,
     refresh,
     refreshPending,

@@ -11,6 +11,7 @@ from core.knowledge.catalog import get_knowledge_entry_counts, list_store_entrie
 from application.knowledge.runtime import get_mem0
 from core.knowledge.bindings import get_knowledge_binding_counts
 from core.knowledge.coordination import knowledge_operation_lock
+from sdk.adapters.memory import NAMESPACE_KNOWLEDGE
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +37,7 @@ def preview_import(
     source_root: str | Path,
     config_manager: Any,
 ) -> dict[str, Any]:
+    from ai.llm.template.integrations.localization import resolve_template_locale
     from ai.memory.extraction import configured_memory_chunk_tokens
     from application.knowledge.import_knowledge import preview_knowledge_import
 
@@ -44,6 +46,7 @@ def preview_import(
         knowledge_id=knowledge_id,
         source_root=source_root,
         max_chunk_tokens=configured_memory_chunk_tokens(config_manager),
+        locale=resolve_template_locale(config_manager),
     )
 
 
@@ -56,6 +59,7 @@ def execute_import(
     progress_callback: Callable[[str, float, str, str | None], None],
     cancel_callback: Callable[[], None],
 ) -> dict[str, Any]:
+    from ai.llm.template.integrations.localization import resolve_template_locale
     from ai.memory.extraction import (
         configured_memory_chunk_tokens,
         create_configured_memory_adapter,
@@ -66,10 +70,12 @@ def execute_import(
         paths,
         knowledge_id=knowledge_id,
         source_root=source_root,
-        llm_adapter=create_configured_memory_adapter(config_manager),
+        llm_adapter=None,
+        llm_adapter_factory=lambda: create_configured_memory_adapter(config_manager),
         max_chunk_tokens=configured_memory_chunk_tokens(config_manager),
         progress_callback=progress_callback,
         cancel_callback=cancel_callback,
+        locale=resolve_template_locale(config_manager),
     )
 
 
@@ -106,9 +112,12 @@ def list_instances(
     """Merge both stores before matching IDs and paginating the directory."""
     try:
         store = get_mem0()
+        vs = store.vector_store
+        client = getattr(vs, "client", vs)
+        collection_name = getattr(vs, "collection_name", NAMESPACE_KNOWLEDGE)
         with knowledge_operation_lock:
             counts = get_knowledge_entry_counts(
-                store.vector_store.client, store.vector_store.collection_name, refresh=refresh,
+                client, collection_name, refresh=refresh,
             )
             bindings = get_knowledge_binding_counts()
             term = query.strip().casefold()

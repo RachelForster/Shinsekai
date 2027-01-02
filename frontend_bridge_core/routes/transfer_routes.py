@@ -8,6 +8,7 @@ from application.characters import CharacterOperation
 from application.diagnostics.logs import _log_snapshot
 from application.effects import EffectOperation
 from application.media.attachments import stage_uploaded_chat_attachments
+from application.media.staged_uploads import stage_uploaded_files
 from application.runtime.state import BridgeState
 from frontend_bridge_core.backgrounds import (
     _execute_background_request,
@@ -17,6 +18,7 @@ from frontend_bridge_core.characters import (
     _execute_character_request,
     character_response_payload,
 )
+from frontend_bridge_core.chat_theme_assets import upload_chat_theme_asset
 from frontend_bridge_core.chat_themes import install_theme_from_zip
 from frontend_bridge_core.effects import (
     effect_response_payload,
@@ -35,11 +37,13 @@ from frontend_bridge_core.routes.router import (
     TaskResponse,
 )
 from frontend_bridge_core.routes.uploads import UploadedFiles
+from frontend_bridge_core.i18n_helpers import bridge_error, bridge_tr
 from frontend_bridge_core.knowledge import (
     _preview_knowledge_import,
     _run_knowledge_import,
 )
-from sdk.path_utils import safe_project_path
+from sdk.exception import AppError
+from sdk.host.path_utils import safe_project_path
 
 
 def _uploads(request: ApiRequest) -> UploadedFiles:
@@ -222,10 +226,11 @@ def _preview_uploaded_character_memories(request: ApiRequest) -> JsonResponse:
 def _import_uploaded_character_memories(request: ApiRequest) -> TaskResponse:
     uploads = _uploads(request)
     name = str((request.query.get("name") or [""])[0]).strip()
+    target_label = name or bridge_tr(request.state, "char.default_label")
     return TaskResponse(
         kind="memory-import",
-        title=f"导入 {name or '角色'} 的长期记忆",
-        message="长期记忆导入任务已排队。",
+        title=bridge_tr(request.state, "task.memory_import_title", name=target_label),
+        message=bridge_tr(request.state, "task.memory_import_queued"),
         worker=lambda task_id: _run_character_memory_import(
             request.state,
             task_id,
@@ -251,10 +256,11 @@ def _preview_uploaded_knowledge(request: ApiRequest) -> JsonResponse:
 def _import_uploaded_knowledge(request: ApiRequest) -> TaskResponse:
     uploads = _uploads(request)
     knowledge_id = str((request.query.get("knowledge_id") or [""])[0]).strip()
+    target_label = knowledge_id or bridge_tr(request.state, "task.knowledge_default_label")
     return TaskResponse(
         kind="knowledge-import",
-        title=f"导入 {knowledge_id or '资料'} 的资料",
-        message="资料导入任务已排队。",
+        title=bridge_tr(request.state, "task.knowledge_import_title", name=target_label),
+        message=bridge_tr(request.state, "task.knowledge_import_queued"),
         worker=lambda task_id: _run_knowledge_import(
             request.state,
             task_id,
@@ -273,8 +279,24 @@ def _import_uploaded_log(request: ApiRequest) -> JsonResponse:
 def _upload_chat_theme(request: ApiRequest) -> JsonResponse:
     uploads = _uploads(request)
     if not uploads.paths:
-        raise ValueError("未收到主题压缩包")
+        raise bridge_error(ValueError, request.state, "theme_zip_missing")
     return JsonResponse(install_theme_from_zip(request.state, uploads.paths[0]))
+
+
+def _upload_chat_theme_asset(request: ApiRequest) -> JsonResponse:
+    uploads = _uploads(request)
+    if not uploads.paths:
+        raise bridge_error(ValueError, request.state, "theme_asset_missing")
+    target_path = str((request.query.get("targetPath") or [""])[0]).strip()
+    return JsonResponse(
+        upload_chat_theme_asset(
+            request.state,
+            request.params["theme_id"],
+            uploads.paths[0],
+            target_path=target_path,
+            source_root=uploads.root,
+        )
+    )
 
 
 def _upload_chat_attachments(request: ApiRequest) -> JsonResponse:
@@ -282,7 +304,34 @@ def _upload_chat_attachments(request: ApiRequest) -> JsonResponse:
     return JsonResponse({"attachments": stage_uploaded_chat_attachments(uploads.paths)})
 
 
+def _stage_uploaded_files(request: ApiRequest) -> JsonResponse:
+    uploads = _uploads(request)
+    project_root = Path(getattr(request.state, "project_root_dir", "") or Path.cwd())
+    try:
+        paths = stage_uploaded_files(uploads.paths, project_root=project_root)
+    except (ValueError, FileNotFoundError) as exc:
+        raise AppError(
+            "files_stage_upload_invalid",
+            fallback_message="Uploaded files are invalid or missing.",
+            http_status=400,
+        ) from exc
+    except OSError as exc:
+        raise AppError(
+            "files_stage_upload_failed",
+            fallback_message="Failed to stage uploaded files.",
+            http_status=500,
+        ) from exc
+    return JsonResponse({"paths": paths})
+
+
 TRANSFER_ROUTES = (
+    Route(
+        methods=frozenset({"POST"}),
+        pattern="/api/files/stage-upload",
+        handler=_stage_uploaded_files,
+        body_kind=BodyKind.MULTIPART,
+        name="files.stage_upload",
+    ),
     Route(
         methods=frozenset({"POST"}),
         pattern="/api/knowledge/import-preview-upload",
@@ -381,6 +430,13 @@ TRANSFER_ROUTES = (
         handler=_upload_chat_theme,
         body_kind=BodyKind.MULTIPART,
         name="chat.themes.upload",
+    ),
+    Route(
+        methods=frozenset({"POST"}),
+        pattern="/api/chat/themes/{theme_id}/assets/upload",
+        handler=_upload_chat_theme_asset,
+        body_kind=BodyKind.MULTIPART,
+        name="chat.themes.assets.upload",
     ),
     Route(
         methods=frozenset({"POST"}),

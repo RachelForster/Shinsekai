@@ -19,6 +19,7 @@ from sdk.agent import (
     AgentSessionRequest,
     AgentTaskRequest,
 )
+from test.unit.application.agent.gate_support import ApproveWrites
 from test.unit.application.agent.test_management import applied, host_tool
 
 
@@ -234,13 +235,14 @@ def test_assistant_long_tool_workflow_respects_only_explicit_limits(
                     lifetime="detached",
                 )
             )
-            task = wait_for(
-                lambda: (
-                    task
-                    if (task := client.get_task(receipt.task_id)).status.is_terminal
-                    else None
+            with ApproveWrites(client):
+                task = wait_for(
+                    lambda: (
+                        task
+                        if (task := client.get_task(receipt.task_id)).status.is_terminal
+                        else None
+                    )
                 )
-            )
             assert task.limits.max_tool_calls == max_tool_calls
             if max_tool_calls is None:
                 assert task.status == "succeeded"
@@ -360,7 +362,7 @@ def test_application_services_has_one_agent_owner(monkeypatch, tmp_path):
     calls = []
 
     class Runtime:
-        def __init__(self, config, root, *, tools):
+        def __init__(self, config, root, *, tools, app_folders=None):
             calls.append((config, root, tools))
 
         def start(self):

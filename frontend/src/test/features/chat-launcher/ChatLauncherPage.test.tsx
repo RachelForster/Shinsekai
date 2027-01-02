@@ -38,7 +38,9 @@ vi.mock("../../../entities/character/repository", () => ({
   listCharacters: () => mocks.listCharacters(),
 }));
 vi.mock("../../../entities/template/repository", () => ({
+  dialogFormatsQueryKey: ["templates", "dialog-formats"],
   getTemplateSession: () => mocks.getTemplateSession(),
+  listDialogFormats: () => Promise.resolve([]),
   listTemplates: () => mocks.listTemplates(),
   saveTemplateSession: (session: TemplateLaunchSession) => mocks.saveTemplateSession(session),
   templatesQueryKey: ["templates"],
@@ -357,10 +359,12 @@ describe("ChatLauncherPage", () => {
     expect(mocks.launchChat).toHaveBeenCalledWith(
       expect.objectContaining({
         backgroundName: "school",
+        characterPromptMode: "compact",
         characters: ["Mio", "Aki"],
         historyPath: "D:/history/session.json",
         initSpritePath: "D:/sprites/init.png",
         mediaSelectionMode: "semantic",
+        primaryCharacters: ["Mio"],
         resetHistory: false,
         roomId: "room-7",
         scenario: "festival night",

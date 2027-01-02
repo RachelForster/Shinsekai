@@ -10,19 +10,36 @@ import { RegisterPmxLoader } from "babylon-mmd/esm/Loader/pmxLoader.pure";
 import { MmdRuntime } from "babylon-mmd/esm/Runtime/mmdRuntime";
 import { MmdStandardMaterialProxy } from "babylon-mmd/esm/Runtime/mmdStandardMaterialProxy";
 
-import type { ApplyMode, AvatarAttention, AvatarMount, AvatarSession } from "../../contracts";
+import type { ApplyMode, AvatarAttention, AvatarMount, AvatarSession, MouthVisemes } from "../../contracts";
+import { BlinkMotion, type BlinkCue } from "../../blinkMotion";
+import { BreathingMotion } from "../../breathingMotion";
+import { GazeMotion } from "../../gazeMotion";
+import {
+  MOUTH_VISEME_KEYS,
+  NEUTRAL_MOUTH_VISEMES,
+  clampMouthVisemes,
+  hasActiveVisemes,
+  smoothMouthVisemes,
+} from "../../mouthVisemes";
 import { ParameterTransition } from "../../parameterTransition";
 import { TalkingHeadMotion } from "../../talkingHeadMotion";
 import { avatarRenderSize } from "../../renderSize";
-import { BreathingMotion, createBreathingPose } from "./breathing";
+import { createBreathingPose } from "./breathing";
 import { BreezeMotion, createBreezePose } from "./breeze";
 import { createHeadPose } from "./headPose";
-import { GazeMotion, createGazePose } from "./gaze";
-import { BlinkMotion, type BlinkCue } from "./blink";
+import { createGazePose } from "./gaze";
 import { createView } from "./view";
 import { loadMotion, MmdMotionPlayer } from "./motion";
 import { createRestingPose } from "./restingPose";
-import { detectBindings, neutralState, parseState, validateControls, type MmdControls, type MmdState } from "./state";
+import {
+  detectBindings,
+  detectVisemeBindings,
+  neutralState,
+  parseState,
+  validateControls,
+  type MmdControls,
+  type MmdState,
+} from "./state";
 export { Editor } from "./Editor";
 
 function packagePath(raw: string): string {
@@ -136,6 +153,8 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
       ],
     };
     const bindings = detectBindings(controls.morphs);
+    const visemeBindings = detectVisemeBindings(controls.morphs);
+    const visemeKeys = MOUTH_VISEME_KEYS.filter((key) => Boolean(visemeBindings[key]));
     const breathingPose = createBreathingPose(model.runtimeBones, parsed.bones);
     const breathing = new BreathingMotion();
     const breezePose = createBreezePose(model.runtimeBones, parsed.bones, parsed.rigidBodies);
@@ -166,6 +185,8 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
     let attention: AvatarAttention = "idle";
     let mouth = 0;
     let smoothMouth = 0;
+    let visemes: MouthVisemes = { ...NEUTRAL_MOUTH_VISEMES };
+    let smoothVisemes: MouthVisemes = { ...NEUTRAL_MOUTH_VISEMES };
     let hasApplied = false;
     const transition = new ParameterTransition();
     const names = controls.morphs.map((item) => item.name);
@@ -221,11 +242,38 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
           );
         if (mode !== "edit") {
           smoothMouth += (mouth - smoothMouth) * Math.min(1, dt * (mouth > smoothMouth ? 18 : 10));
-          if (current.mouthMorph)
+          smoothVisemes = smoothMouthVisemes(
+            smoothVisemes,
+            visemes,
+            Math.min(1, dt * 18),
+            Math.min(1, dt * 10),
+            mouth > 0 || smoothMouth > 0.001 ? smoothMouth : 1,
+          );
+          const visemesActive =
+            Boolean(current.mouthMorph) &&
+            current.mouthMorph === bindings.mouthMorph &&
+            visemeKeys.length >= 2 &&
+            (hasActiveVisemes(visemes) || hasActiveVisemes(smoothVisemes));
+          if (visemesActive) {
+            let overflow = 0;
+            for (const key of MOUTH_VISEME_KEYS) {
+              if (!visemeBindings[key]) overflow += smoothVisemes[key];
+            }
+            for (const key of visemeKeys) {
+              const morphName = visemeBindings[key]!;
+              const weight = Math.min(
+                1,
+                morphName === current.mouthMorph ? smoothVisemes[key] + overflow : smoothVisemes[key],
+              );
+              if (weight > 0)
+                model.morph.setMorphWeight(morphName, Math.max(model.morph.getMorphWeight(morphName), weight));
+            }
+          } else if (current.mouthMorph) {
             model.morph.setMorphWeight(
               current.mouthMorph,
               Math.max(model.morph.getMorphWeight(current.mouthMorph), smoothMouth),
             );
+          }
         }
         const breath = breathing.sample(dt, ambientMotion && !motions.isAnimating);
         const speech = talkingHead.sample(dt, ambientMotion && !motions.hasPose);
@@ -296,15 +344,20 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
         capabilities.mouth = Boolean(current.mouthMorph);
         capabilities.blink = Boolean(current.blinkMorph);
         mode = nextMode;
-        if (mode === "edit") {
+        if (mode === "edit" || !current.mouthMorph) {
           smoothMouth = mouth = 0;
-          talkingHead.reset();
+          visemes = { ...NEUTRAL_MOUTH_VISEMES };
+          smoothVisemes = { ...NEUTRAL_MOUTH_VISEMES };
         }
+        if (mode === "edit") talkingHead.reset();
         hasApplied = true;
       },
       readState: () => structuredClone(current),
       setMouthOpen(value) {
         if (!disposed) mouth = Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
+      },
+      setMouthVisemes(value) {
+        if (!disposed) visemes = clampMouthVisemes(value);
       },
       setSpeechLevel(value) {
         if (!disposed) {

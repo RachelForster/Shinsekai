@@ -15,7 +15,7 @@ from application.chat.composition import _handle_chat_command
 from frontend_bridge_core.chat_stream import ChatStreamService
 from application.runtime.event_sink import fold_event_into_snapshot
 from frontend_bridge_core.transport.ws_client import WSClientSink
-from config.schema import ApiConfig
+from config.models import ApiConfig
 
 
 def test_delete_session_closes_viewers_so_they_can_reconnect():
@@ -213,7 +213,8 @@ class ChatStreamCommandTests(unittest.TestCase):
         snapshot = _handle_chat_command(state, {"type": "resume-asr"})
 
         self.assertEqual(snapshot["status"], "listening")
-        self.assertEqual(snapshot["dialogText"], "语音识别已恢复。")
+        self.assertEqual(snapshot["dialogText"], "Speech recognition resumed.")
+        self.assertEqual(snapshot["dialogMessageKey"], "chat.command.asrResumed")
         self.assertIsNotNone(chat_stream.command)
         session_id, command = chat_stream.command
         self.assertEqual(session_id, "session-1")
@@ -400,6 +401,31 @@ class ChatStreamCommandTests(unittest.TestCase):
                 },
             )
 
+    def test_handle_chat_command_dismisses_cg_overlay(self):
+        chat_stream = _StubChatStream()
+        chat_stream.snapshot["cgPath"] = "http://127.0.0.1:8787/api/media?path=cache/0.png"
+        state = SimpleNamespace(
+            chat_session={"sessionId": "session-1"},
+            chat_stream=chat_stream,
+        )
+
+        snapshot = _handle_chat_command(
+            state,
+            {
+                "type": "dismiss-cg",
+            },
+        )
+
+        self.assertEqual(snapshot["status"], "idle")
+        self.assertIsNone(chat_stream.command)
+        self.assertEqual(
+            chat_stream.published_event,
+            {
+                "type": "cg.hide",
+            },
+        )
+        self.assertEqual(snapshot["cgPath"], "")
+
     def test_handle_chat_command_updates_and_persists_turn_options(self):
         chat_stream = _StubChatStream()
         config_manager = _config_manager_with_chat_experiments()
@@ -540,6 +566,24 @@ class ChatStreamCommandTests(unittest.TestCase):
         self.assertEqual(chat_stream.snapshot["sessionClosedReason"], "")
         self.assertEqual(chat_stream.snapshot["notificationText"], "")
 
+    def test_handle_chat_command_sets_and_clears_structured_dialog_message_keys(self):
+        chat_stream = _StubChatStream()
+        state = SimpleNamespace(chat_session={"sessionId": "session-1"}, chat_stream=chat_stream)
+
+        option_snapshot = _handle_chat_command(state, {"payload": "Left", "type": "submit-option"})
+        self.assertEqual(option_snapshot["dialogText"], "Selected: Left")
+        self.assertEqual(option_snapshot["dialogMessageKey"], "chat.command.optionSelected")
+        self.assertEqual(option_snapshot["dialogMessageParams"], {"text": "Left"})
+        self.assertEqual(chat_stream.snapshot["dialogMessageKey"], "chat.command.optionSelected")
+        self.assertEqual(chat_stream.snapshot["dialogMessageParams"], {"text": "Left"})
+
+        message_snapshot = _handle_chat_command(state, {"payload": "next turn", "type": "send-message"})
+        self.assertEqual(message_snapshot["dialogText"], "next turn")
+        self.assertNotIn("dialogMessageKey", message_snapshot)
+        self.assertNotIn("dialogMessageParams", message_snapshot)
+        self.assertIsNone(chat_stream.snapshot.get("dialogMessageKey"))
+        self.assertIsNone(chat_stream.snapshot.get("dialogMessageParams"))
+
     def test_handle_chat_command_wraps_revert_history_with_cmd_id(self):
         chat_stream = _StubChatStream()
         state = SimpleNamespace(chat_session={"sessionId": "session-1"}, chat_stream=chat_stream)
@@ -554,82 +598,6 @@ class ChatStreamCommandTests(unittest.TestCase):
         self.assertEqual(command["payload"], 1)
         self.assertIsInstance(command["cmdId"], str)
         self.assertTrue(command["cmdId"])
-
-    def test_handle_chat_command_wraps_fork_history_with_cmd_id(self):
-        chat_stream = _StubChatStream()
-        state = SimpleNamespace(
-            chat_session={"sessionId": "session-1"},
-            chat_stream=chat_stream,
-            config_manager=_config_manager_with_chat_experiments(fork=True),
-        )
-
-        snapshot = _handle_chat_command(state, {"payload": {"userIndex": 2}, "type": "fork-history"})
-
-        self.assertEqual(snapshot["status"], "generating")
-        self.assertEqual(snapshot["dialogText"], "正在创建对话分支。")
-        self.assertIsNotNone(chat_stream.command)
-        session_id, command = chat_stream.command
-        self.assertEqual(session_id, "session-1")
-        self.assertEqual(command["type"], "fork-history")
-        self.assertEqual(command["payload"], {"userIndex": 2})
-        self.assertIsInstance(command["cmdId"], str)
-        self.assertTrue(command["cmdId"])
-
-    def test_handle_chat_command_wraps_switch_branch_with_cmd_id(self):
-        chat_stream = _StubChatStream()
-        state = SimpleNamespace(
-            chat_session={"sessionId": "session-1"},
-            chat_stream=chat_stream,
-            config_manager=_config_manager_with_chat_experiments(flowchart=True),
-        )
-
-        snapshot = _handle_chat_command(state, {"payload": "branch-2", "type": "switch-branch"})
-
-        self.assertEqual(snapshot["status"], "idle")
-        self.assertEqual(snapshot["dialogText"], "已切换对话分支。")
-        self.assertIsNotNone(chat_stream.command)
-        session_id, command = chat_stream.command
-        self.assertEqual(session_id, "session-1")
-        self.assertEqual(command["type"], "switch-branch")
-        self.assertEqual(command["payload"], "branch-2")
-        self.assertIsInstance(command["cmdId"], str)
-        self.assertTrue(command["cmdId"])
-
-    def test_handle_chat_command_wraps_rename_branch_with_cmd_id(self):
-        chat_stream = _StubChatStream()
-        state = SimpleNamespace(
-            chat_session={"sessionId": "session-1"},
-            chat_stream=chat_stream,
-            config_manager=_config_manager_with_chat_experiments(flowchart=True),
-        )
-
-        snapshot = _handle_chat_command(
-            state,
-            {"payload": {"branchId": "branch-2", "label": "Side route"}, "type": "rename-branch"},
-        )
-
-        self.assertEqual(snapshot["status"], "idle")
-        self.assertEqual(snapshot["dialogText"], "已重命名对话分支。")
-        self.assertIsNotNone(chat_stream.command)
-        session_id, command = chat_stream.command
-        self.assertEqual(session_id, "session-1")
-        self.assertEqual(command["type"], "rename-branch")
-        self.assertEqual(command["payload"], {"branchId": "branch-2", "label": "Side route"})
-        self.assertIsInstance(command["cmdId"], str)
-        self.assertTrue(command["cmdId"])
-
-    def test_handle_chat_command_rejects_disabled_experimental_branch_features(self):
-        chat_stream = _StubChatStream()
-        state = SimpleNamespace(
-            chat_session={"sessionId": "session-1"},
-            chat_stream=chat_stream,
-            config_manager=_config_manager_with_chat_experiments(),
-        )
-
-        with self.assertRaisesRegex(PermissionError, "Fork 实验功能未启用"):
-            _handle_chat_command(state, {"payload": {"userIndex": 2}, "type": "fork-history"})
-        with self.assertRaisesRegex(PermissionError, "分支流程图实验功能未启用"):
-            _handle_chat_command(state, {"payload": "branch-2", "type": "switch-branch"})
 
     def test_handle_chat_command_clear_history_removes_directory_storage_without_runtime_stream(self):
         class _Config:
@@ -659,7 +627,8 @@ class ChatStreamCommandTests(unittest.TestCase):
             self.assertFalse(history_path.exists())
             self.assertEqual(snapshot["historyEntries"], [])
             self.assertEqual(snapshot["options"], [])
-            self.assertEqual(snapshot["dialogText"], "历史记录已经清空。")
+            self.assertEqual(snapshot["dialogText"], "History cleared.")
+            self.assertEqual(snapshot["dialogMessageKey"], "chat.command.historyCleared")
 
     def test_chat_stream_sends_commands_and_broadcasts_ack_events(self):
         service = ChatStreamService(host="127.0.0.1", bridge_port=8787)

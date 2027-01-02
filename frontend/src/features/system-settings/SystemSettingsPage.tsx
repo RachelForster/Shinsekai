@@ -1,202 +1,75 @@
-import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Palette, RefreshCw, Save } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useMemo } from "react";
+import { Save, Smartphone } from "lucide-react";
 
-import {
-  buildPayloadFromSchema,
-  hasSchemaErrors,
-  type SchemaErrorMap,
-  systemConfigFormSchema,
-  validatePayloadFromSchema,
-} from "../../entities/config/schema";
-import { chatThemeQueryKey, listChatThemes, setActiveChatTheme } from "../../entities/chat/repository";
-import { configQueryKey, detectNetworkProxy, getAppConfig, saveSystemConfig } from "../../entities/config/repository";
-import type { SystemConfig } from "../../entities/config/types";
-import { useOptionalChatTheme } from "../chat-stage/theme/ChatThemeProvider";
-import { useAppState } from "../../shared/app-state/AppState";
-import { isTauriDesktop } from "../../shared/desktop/desktopApi";
+import { openExternal } from "../../entities/files/repository";
 import { useI18n } from "../../shared/i18n";
-import { applyThemeColor } from "../../shared/theme/appTheme";
-import { DEFAULT_CHAT_THEME_ID, chatThemeDisplayName } from "../../shared/theme/chatTheme";
+import { getRuntimeTarget } from "../../shared/platform/runtimeTarget";
+import { usePluginPageSectionDescriptors } from "../../shared/plugin/PluginPageSections";
+import { PluginSlot } from "../../shared/plugin/PluginSlot";
 import {
   AsyncButton,
   Button,
   EmptyState,
+  PageSectionHost,
   PageSectionNav,
   QueryErrorState,
-  SchemaDrivenForm,
-  SchemaFieldGrid,
-  Select,
-  useToast,
+  useVisibleSectionNavItems,
 } from "../../shared/ui";
-import { DesktopRuntimeSection } from "./DesktopRuntimeSection";
-import { DesktopBackgroundSection } from "./DesktopBackgroundSection";
+import { useSystemSettingsController } from "./controllers/useSystemSettingsController";
+import { SYSTEM_SETTINGS_SECTIONS } from "./systemSections";
+import type { SystemSettingsPageContext } from "./systemSettingsContext";
 // Shared page layout classes (.page, .section, .form-grid, .field-row) come from shared/theme/settings-base.css
 import "./SystemSettingsPage.css";
 
-const systemConfigPageSchema = systemConfigFormSchema
-  .map((group) => {
-    if (group.id !== "ui") {
-      return group;
-    }
-    return {
-      ...group,
-      fields: group.fields.filter((field) => field.name !== "ui_language" && field.name !== "chat_ui_theme_id"),
-    };
-  })
-  .filter((group) => group.id !== "voice" && group.id !== "music-cover");
+const ANDROID_DOWNLOAD_URL = "https://rachelforster.github.io/Shinsekai/";
 
-const systemGeneralGroups = systemConfigPageSchema.filter((group) => group.id === "ui");
-const systemNetworkProxyGroup = systemConfigPageSchema.find((group) => group.id === "network-proxy");
-const systemRemainingGroups = systemConfigPageSchema.filter(
-  (group) => group.id !== "ui" && group.id !== "network-proxy",
-);
+function SystemSettingsReadyView({ ctx, handleSave }: { ctx: SystemSettingsPageContext; handleSave: () => void }) {
+  const { t } = useI18n();
+  const showAndroidDownload = getRuntimeTarget() !== "mobile";
+  const pluginSections = usePluginPageSectionDescriptors<SystemSettingsPageContext>(
+    { page: "system" },
+    { context: { page: "system" }, defaultSlot: "body", orderBase: 1000 },
+  );
+  const allSections = useMemo(() => [...SYSTEM_SETTINGS_SECTIONS, ...pluginSections], [pluginSections]);
+  const navItems = useVisibleSectionNavItems(allSections, ctx);
 
-function networkProxySourceLabel(source: string) {
-  switch (source) {
-    case "environment":
-      return "环境变量";
-    case "process-environment":
-      return "当前进程环境变量";
-    case "windows":
-      return "Windows 系统代理";
-    case "macos":
-      return "macOS 系统代理";
-    case "gnome":
-      return "GNOME 系统代理";
-    case "kde":
-      return "KDE 系统代理";
-    default:
-      return source;
-  }
+  return (
+    <div className="page system-page">
+      <header className="page__header">
+        <div>
+          <h1 className="page__title">{t("system.title")}</h1>
+        </div>
+        <div className="page__actions">
+          <PluginSlot context={{ page: "system" }} maxInline={2} slot="system-header-actions" />
+          {showAndroidDownload ? (
+            <Button
+              icon={<Smartphone aria-hidden className="button__icon" />}
+              onClick={() => void openExternal(ANDROID_DOWNLOAD_URL)}
+              variant="ghost"
+            >
+              {t("system.action.downloadAndroid")}
+            </Button>
+          ) : null}
+          <AsyncButton
+            icon={<Save aria-hidden className="button__icon" />}
+            loading={ctx.savePending}
+            onClick={handleSave}
+            variant="primary"
+          >
+            {t("common.save")}
+          </AsyncButton>
+        </div>
+        <PageSectionNav ariaLabel={t("system.title")} items={navItems} />
+      </header>
+
+      <PageSectionHost ctx={ctx} sections={allSections} />
+    </div>
+  );
 }
 
 export function SystemSettingsPage() {
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const { showToast } = useToast();
-  const { language, t } = useI18n();
-  const { dispatch } = useAppState();
-  const chatTheme = useOptionalChatTheme();
-  const configQuery = useQuery({ queryFn: getAppConfig, queryKey: configQueryKey });
-  const chatThemesQuery = useQuery({ queryFn: listChatThemes, queryKey: chatThemeQueryKey });
-  const { data, isLoading } = configQuery;
-  const [draft, setDraft] = useState<SystemConfig | null>(null);
-  const [errors, setErrors] = useState<SchemaErrorMap<SystemConfig>>({});
-  const themeOptions = useMemo(
-    () =>
-      [...(chatThemesQuery.data ?? [])].sort((left, right) =>
-        chatThemeDisplayName(left, language).localeCompare(chatThemeDisplayName(right, language)),
-      ),
-    [chatThemesQuery.data, language],
-  );
-  const fallbackThemeId =
-    themeOptions.find((theme) => theme.id === DEFAULT_CHAT_THEME_ID)?.id ?? themeOptions[0]?.id ?? "";
-  const selectedThemeId =
-    (themeOptions.some((theme) => theme.id === draft?.chat_ui_theme_id) ? draft?.chat_ui_theme_id : fallbackThemeId) ??
-    "";
-  const systemSectionNavItems = [
-    ...(isTauriDesktop() ? [{ id: "system-runtime", label: t("system.runtime.title") }] : []),
-    ...(isTauriDesktop() ? [{ id: "system-background", label: t("desktop.background.title") }] : []),
-    ...systemGeneralGroups.map((group) => ({ id: `system-${group.id}`, label: group.title })),
-    { id: "system-chat-theme", label: t("chat.theme.title") },
-    ...(systemNetworkProxyGroup ? [{ id: "system-network-proxy", label: systemNetworkProxyGroup.title }] : []),
-    ...systemRemainingGroups.map((group) => ({ id: `system-${group.id}`, label: group.title })),
-  ];
-
-  useEffect(() => {
-    if (data?.system_config) {
-      setDraft({ ...data.system_config, chat_ui_runtime_mode: "react" });
-      setErrors({});
-      applyThemeColor(data.system_config.theme_color);
-      if (["zh_CN", "en", "ja"].includes(data.system_config.ui_language)) {
-        dispatch({ language: data.system_config.ui_language as "zh_CN" | "en" | "ja", type: "setLanguage" });
-      }
-    }
-  }, [data?.system_config, dispatch]);
-
-  useEffect(() => {
-    applyThemeColor(draft?.theme_color);
-  }, [draft?.theme_color]);
-
-  useEffect(() => {
-    if (!draft || themeOptions.length === 0 || draft.chat_ui_theme_id === selectedThemeId) {
-      return;
-    }
-    setDraft({
-      ...draft,
-      chat_ui_theme_id: selectedThemeId,
-    });
-  }, [draft, selectedThemeId, themeOptions.length]);
-
-  const saveMutation = useMutation({
-    async mutationFn(payload: SystemConfig) {
-      const saved = await saveSystemConfig({ ...payload, chat_ui_runtime_mode: "react" });
-      const themeId = (saved.chat_ui_theme_id || payload.chat_ui_theme_id || "").trim();
-      if (themeId) {
-        const previousThemeId = (data?.system_config.chat_ui_theme_id || "").trim();
-        if (themeId !== previousThemeId) {
-          if (chatTheme) {
-            await chatTheme.switchTheme(themeId);
-          } else {
-            await setActiveChatTheme(themeId);
-          }
-        }
-      }
-      return { ...saved, chat_ui_theme_id: themeId };
-    },
-    onError(error) {
-      showToast({
-        kind: "error",
-        message: error instanceof Error ? error.message : t("system.error.saveFallback"),
-        title: t("common.saveFailed"),
-      });
-    },
-    onSuccess(saved) {
-      queryClient.invalidateQueries({ queryKey: configQueryKey });
-      applyThemeColor(saved.theme_color);
-      if (["zh_CN", "en", "ja"].includes(saved.ui_language)) {
-        dispatch({ language: saved.ui_language as "zh_CN" | "en" | "ja", type: "setLanguage" });
-      }
-      showToast({ kind: "success", title: t("system.toast.saved") });
-    },
-  });
-
-  const detectNetworkProxyMutation = useMutation({
-    mutationFn: detectNetworkProxy,
-    onError(error) {
-      showToast({
-        kind: "error",
-        message: error instanceof Error ? error.message : "无法读取当前系统代理配置。",
-        title: "检测系统代理失败",
-      });
-    },
-    onSuccess(result) {
-      const hasProxy = Boolean(result.http_proxy_url || result.https_proxy_url || result.socks5_proxy_url);
-      const sourceLabel = networkProxySourceLabel(result.source);
-      setDraft((current) =>
-        current
-          ? {
-              ...current,
-              http_proxy_url: result.http_proxy_url,
-              https_proxy_url: result.https_proxy_url,
-              network_proxy_enabled: hasProxy || current.network_proxy_enabled,
-              socks5_proxy_url: result.socks5_proxy_url,
-            }
-          : current,
-      );
-      showToast({
-        kind: hasProxy ? "success" : "info",
-        message: hasProxy
-          ? sourceLabel
-            ? `来源：${sourceLabel}`
-            : undefined
-          : "没有读取到 HTTP / HTTPS / SOCKS5 代理。",
-        title: hasProxy ? "已填入检测到的代理" : "未检测到系统代理",
-      });
-    },
-  });
+  const { t } = useI18n();
+  const { configQuery, ctx, handleSave, isLoading } = useSystemSettingsController();
 
   if (configQuery.isError) {
     return (
@@ -210,137 +83,9 @@ export function SystemSettingsPage() {
     );
   }
 
-  if (isLoading || !draft) {
+  if (isLoading || !ctx) {
     return <EmptyState title={t("system.loading")} />;
   }
 
-  return (
-    <div className="page system-page">
-      <header className="page__header">
-        <div>
-          <h1 className="page__title">{t("system.title")}</h1>
-        </div>
-        <div className="page__actions">
-          <AsyncButton
-            icon={<Save aria-hidden className="button__icon" />}
-            loading={saveMutation.isPending}
-            onClick={() => {
-              const nextErrors = validatePayloadFromSchema(systemConfigPageSchema, draft);
-              setErrors(nextErrors);
-              if (hasSchemaErrors(nextErrors)) {
-                showToast({
-                  kind: "error",
-                  message: t("common.fixInvalidFields"),
-                  title: t("common.validationFailed"),
-                });
-                return;
-              }
-              saveMutation.mutate({
-                ...draft,
-                ...buildPayloadFromSchema(systemConfigPageSchema, draft),
-                chat_ui_runtime_mode: "react",
-              });
-            }}
-            variant="primary"
-          >
-            {t("common.save")}
-          </AsyncButton>
-        </div>
-        <PageSectionNav ariaLabel={t("system.title")} items={systemSectionNavItems} />
-      </header>
-      <DesktopRuntimeSection />
-      <DesktopBackgroundSection />
-      <SchemaDrivenForm
-        disabled={saveMutation.isPending}
-        errors={errors}
-        groups={systemGeneralGroups}
-        onChange={setDraft}
-        sectionIdPrefix="system-"
-        value={draft}
-      />
-      <section className="section system-chat-theme page-section-anchor" id="system-chat-theme">
-        <div className="section__header">
-          <h2 className="section__title">{t("chat.theme.title")}</h2>
-          <div className="section__actions">
-            <Button
-              icon={<Palette aria-hidden className="button__icon" />}
-              onClick={() => navigate("/settings/system/chat-themes")}
-            >
-              {t("chat.theme.open")}
-            </Button>
-          </div>
-        </div>
-        <div className="field-row">
-          <span className="field-row__label">
-            <Palette aria-hidden className="system-chat-theme__icon" />
-            <label className="field-row__label-text" htmlFor="chat_ui_theme_id">
-              {t("chat.theme.title")}
-            </label>
-          </span>
-          <span className="field-row__control">
-            <Select
-              aria-describedby="chat_ui_theme_id-help"
-              disabled={saveMutation.isPending || chatThemesQuery.isLoading || themeOptions.length === 0}
-              id="chat_ui_theme_id"
-              onChange={(event) => setDraft({ ...draft, chat_ui_theme_id: event.target.value })}
-              value={selectedThemeId}
-            >
-              {themeOptions.map((theme) => (
-                <option key={theme.id} value={theme.id}>
-                  {chatThemeDisplayName(theme, language)}
-                  {theme.source === "builtin"
-                    ? ` · ${t("chat.theme.sourceBuiltin")}`
-                    : ` · ${t("chat.theme.sourceUser")}`}
-                </option>
-              ))}
-            </Select>
-            <span className="field-row__help" id="chat_ui_theme_id-help">
-              这是 React Stage 的聊天主题。
-            </span>
-            {chatThemesQuery.isLoading ? <span className="field-row__help">{t("system.loading")}</span> : null}
-            {!chatThemesQuery.isLoading && themeOptions.length === 0 ? (
-              <span className="field-row__help">{t("chat.theme.empty")}</span>
-            ) : null}
-            {chatThemesQuery.isError ? (
-              <span className="field-error">
-                {chatThemesQuery.error instanceof Error ? chatThemesQuery.error.message : t("chat.theme.error.apply")}
-              </span>
-            ) : null}
-          </span>
-        </div>
-      </section>
-      {systemNetworkProxyGroup ? (
-        <section className="section schema-section system-network-proxy page-section-anchor" id="system-network-proxy">
-          <div className="section__header">
-            <h2 className="section__title">{systemNetworkProxyGroup.title}</h2>
-            <div className="section__actions">
-              <AsyncButton
-                disabled={saveMutation.isPending}
-                icon={<RefreshCw aria-hidden className="button__icon" />}
-                loading={detectNetworkProxyMutation.isPending}
-                onClick={() => detectNetworkProxyMutation.mutate()}
-              >
-                检测当前系统代理
-              </AsyncButton>
-            </div>
-          </div>
-          <SchemaFieldGrid
-            disabled={saveMutation.isPending}
-            errors={errors}
-            group={systemNetworkProxyGroup}
-            onChange={setDraft}
-            value={draft}
-          />
-        </section>
-      ) : null}
-      <SchemaDrivenForm
-        disabled={saveMutation.isPending}
-        errors={errors}
-        groups={systemRemainingGroups}
-        onChange={setDraft}
-        sectionIdPrefix="system-"
-        value={draft}
-      />
-    </div>
-  );
+  return <SystemSettingsReadyView ctx={ctx} handleSave={handleSave} />;
 }

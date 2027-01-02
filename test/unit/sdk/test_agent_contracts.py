@@ -82,7 +82,7 @@ def _event(kind: str = "message.delta", *, seq: int = 1, **payload) -> AgentEven
 
 
 def test_design_submission_and_receipt_are_executable_contract_examples():
-    design = Path(__file__).resolve().parents[3] / "docs" / "AGENT_SYSTEM_DESIGN_zh-CN.md"
+    design = Path(__file__).resolve().parents[3] / "docs" / "agent" / "AGENT_SYSTEM_DESIGN_zh-CN.md"
     examples = re.findall(r"```json\s*\n(.*?)\n```", design.read_text(encoding="utf-8"), re.S)
     request = AgentTaskRequest.model_validate(json.loads(examples[0]))
     receipt = AgentTaskReceipt.model_validate(json.loads(examples[1]))

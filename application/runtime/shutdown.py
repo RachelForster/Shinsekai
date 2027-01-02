@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+from core.chat_history.sqlite_session_store import close_all_session_stores
 from sdk.hooks import iter_shutdown_hooks
 
 
@@ -13,6 +14,7 @@ def shutdown_chat_runtime(
     workflow: Any | None = None,
     services: Any | None = None,
     pre_shutdown: Callable[[], None] | None = None,
+    settle_playback: Callable[[], None] | None = None,
     plugin_shutdown: Callable[[], None] | None = None,
     tts_shutdown: Callable[[], None] | None = None,
     save_history: Callable[[], None] | None = None,
@@ -24,8 +26,10 @@ def shutdown_chat_runtime(
     """Run chat runtime shutdown steps in a resilient, testable sequence.
 
     ``pre_shutdown`` quiesces event producers before session closure is
-    published. Each step is attempted even if an earlier one fails. Callers may
-    provide an ``on_error`` hook for logging.
+    published. ``settle_playback`` runs once the workers (and with them playback)
+    have stopped, before runtimes close and the history is saved. Each step is
+    attempted even if an earlier one fails. Callers may provide an ``on_error``
+    hook for logging.
     """
 
     steps: list[tuple[str, Callable[[], None]]] = []
@@ -35,8 +39,16 @@ def shutdown_chat_runtime(
         steps.append(("emit_session_closed", emit_session_closed))
     if workflow is not None and hasattr(workflow, "stop"):
         steps.append(("workflow_stop", workflow.stop))
+    if settle_playback is not None:
+        steps.append(("settle_playback", settle_playback))
+    close_runtimes = (
+        getattr(services, "close_runtimes", None) if services is not None else None
+    )
     if services is not None:
-        steps.append(("application_services_close", services.close))
+        if callable(close_runtimes):
+            steps.append(("application_services_close_runtimes", close_runtimes))
+        else:
+            steps.append(("application_services_close", services.close))
     # Persist the conversation before plugin and memory shutdown hooks. Those
     # hooks may perform network work, and the parent process may enforce an
     # overall shutdown deadline.
@@ -49,6 +61,9 @@ def shutdown_chat_runtime(
         steps.append(("tts_shutdown", tts_shutdown))
     if save_background is not None:
         steps.append(("save_background", save_background))
+    steps.append(("close_session_stores", close_all_session_stores))
+    if services is not None and callable(close_runtimes):
+        steps.append(("application_services_close", services.close))
     if close_stream_sink is not None:
         steps.append(("close_stream_sink", close_stream_sink))
 

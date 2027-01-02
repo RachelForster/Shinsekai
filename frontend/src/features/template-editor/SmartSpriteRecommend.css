@@ -1,0 +1,107 @@
+.smart-sprite-banner {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid color-mix(in srgb, #e59c3c 55%, var(--color-border));
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, #e59c3c 10%, var(--color-surface));
+}
+
+.smart-sprite-banner__content {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.smart-sprite-banner__icon {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: #e59c3c;
+}
+
+.smart-sprite-banner__text {
+  min-width: 0;
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.smart-sprite-banner__actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+.smart-sprite-banner__actions .button {
+  min-height: 30px;
+  padding-block: 3px;
+  white-space: nowrap;
+}
+
+.smart-sprite-dialog {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.smart-sprite-dialog__body {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.smart-sprite-dialog__description,
+.smart-sprite-dialog__hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.smart-sprite-dialog__description {
+  color: var(--color-text-primary);
+}
+
+.smart-sprite-dialog__hint {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid color-mix(in srgb, #e59c3c 45%, var(--color-border));
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, #e59c3c 10%, var(--color-bg-input));
+  color: var(--color-text-primary);
+}
+
+.smart-sprite-dialog__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.smart-sprite-dialog__chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 2px 10px;
+  border: 1px solid color-mix(in srgb, #e59c3c 55%, var(--color-border));
+  border-radius: 999px;
+  background: color-mix(in srgb, #e59c3c 12%, var(--color-bg-input));
+  color: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: 560;
+}
+
+@media (max-width: 640px) {
+  .smart-sprite-banner {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .smart-sprite-banner__actions {
+    justify-content: flex-end;
+  }
+}

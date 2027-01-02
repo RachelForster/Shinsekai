@@ -1,7 +1,7 @@
 """Integration tests: full handler chain assembly and dispatch routing.
 
 Real handler handle() methods have deep dependencies (ConfigManager singleton,
-TTS manager, pygame, etc.) so this file tests chain assembly order and
+TTS manager, voice playback, etc.) so this file tests chain assembly order and
 dispatcher routing logic with mocks.  Handler can_handle logic is covered
 extensively in unit/handlers/.
 """
@@ -67,7 +67,12 @@ class TestDialogMediaHandlerChainAssembly:
         builtin_types = [
             t
             for t in types
-            if t.__module__.startswith("application.chat.presentation.handlers.dialog_media")
+            if t.__module__.startswith(
+                (
+                    "application.chat.presentation.handlers.dialog_media",
+                    "application.chat.presentation.handlers.character_media",
+                )
+            )
         ]
         assert builtin_types[-1] == CharacterMediaHandler
 

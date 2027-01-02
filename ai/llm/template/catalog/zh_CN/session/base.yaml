@@ -1,0 +1,14 @@
+default_empty_scenario: 你扮演一个RPG系统。
+standalone_fallback_system_prompt: '请严格依据场景设定，用 JSON `{ "dialog": [...] }` 格式驱动交互对话。'
+user_background_open: '[当前显示背景]'
+user_background_close: '[/当前显示背景]'
+bg_key_image: 图片
+bg_key_group: 背景组
+bg_key_index: 背景编号
+bg_key_description: 描述
+standalone_player_address: 【当前主控称呼】{name}
+standalone_outfit_locked: （已锁定，请勿更换）
+standalone_outfits_state: 【当前服装状态】{lines}
+standalone_stats_state: 【当前舞台数值】{lines}
+list_sep_semi: ；
+list_sep_comma: ，

@@ -1,7 +1,12 @@
 .dialog-stack {
   position: absolute;
   left: 50%;
-  bottom: max(16px, var(--chat-dialog-stack-bottom), calc(var(--stage-control-stack-height) + 12px));
+  bottom: max(
+    16px,
+    var(--chat-dialog-stack-bottom),
+    var(--chat-dialog-toolbar-clearance, 0px),
+    calc(var(--stage-control-stack-height) + 12px)
+  );
   z-index: 5;
   display: block;
   width: min(var(--chat-dialog-width), var(--chat-dialog-runtime-width));
@@ -58,14 +63,15 @@
 .dialog-layer__toolbar {
   position: absolute;
   top: calc(100% + var(--chat-dialog-toolbar-gap));
-  right: 0;
-  left: 0;
+  left: 50%;
   z-index: 3;
   display: flex;
-  min-width: 0;
+  width: fit-content;
+  min-width: min(calc(100% * var(--chat-dialog-runtime-scale, 1)), var(--chat-dialog-toolbar-available-width));
+  max-width: var(--chat-dialog-toolbar-available-width);
   justify-content: center;
   pointer-events: none;
-  transform: scale(var(--chat-dialog-runtime-inverse-scale));
+  transform: translateX(-50%) scale(var(--chat-dialog-runtime-inverse-scale));
   transform-origin: bottom center;
 }
 
@@ -75,8 +81,16 @@
   bottom: var(--chat-dialog-toolbar-layer-bottom);
   z-index: 6;
   display: flex;
-  width: var(--chat-dialog-toolbar-layer-width);
-  max-width: var(--chat-dialog-toolbar-layer-max-width);
+  width: fit-content;
+  min-width: min(
+    var(--chat-dialog-toolbar-layer-width),
+    calc(var(--chat-dialog-toolbar-layer-max-width) / var(--chat-toolbar-runtime-scale, 1)),
+    var(--chat-dialog-toolbar-available-width)
+  );
+  max-width: min(
+    calc(var(--chat-dialog-toolbar-layer-max-width) / var(--chat-toolbar-runtime-scale, 1)),
+    var(--chat-dialog-toolbar-available-width)
+  );
   min-height: var(--chat-dialog-toolbar-reserved-height);
   align-items: flex-end;
   justify-content: center;
@@ -94,7 +108,7 @@
   display: inline-flex;
   width: fit-content;
   min-width: 88px;
-  max-width: min(52vw, 360px);
+  max-width: var(--chat-name-max-width, min(52vw, 360px));
   min-height: var(--chat-name-min-height, clamp(24px, 13%, 28px));
   align-items: center;
   justify-content: var(--chat-name-justify-content);
@@ -216,8 +230,8 @@
   font-family: var(--chat-dialog-text-runtime-font-family, var(--font-chat));
   font-size: var(--chat-dialog-text-runtime-font-size, 17px);
   font-weight: var(--chat-dialog-text-runtime-font-weight, 400);
-  line-height: 1.9;
-  letter-spacing: 0.01em;
+  line-height: var(--chat-dialog-line-height, 1.9);
+  letter-spacing: var(--chat-dialog-letter-spacing, 0.01em);
   white-space: pre-wrap;
   direction: var(--chat-dialog-render-direction, var(--chat-dialog-text-direction));
   text-align: var(--chat-dialog-text-align);
@@ -284,9 +298,9 @@
   height: 0;
   margin-left: 0.45em;
   vertical-align: 0.02em;
-  border-right: 6px solid transparent;
-  border-left: 6px solid transparent;
-  border-top: 8px solid var(--chat-ctc-color, var(--stage-accent));
+  border-right: 0.34em solid transparent;
+  border-left: 0.34em solid transparent;
+  border-top: 0.45em solid var(--chat-ctc-color, var(--stage-accent));
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
   pointer-events: none;
   animation: chat-stage-ctc 1.15s ease-in-out infinite;
@@ -313,7 +327,7 @@
   --player-portrait-inset: clamp(8px, 1.5vw, 16px);
   --player-portrait-gap: clamp(12px, 1.5vw, 20px);
   --player-portrait-size: min(
-    clamp(64px, 20vw, 160px),
+    var(--chat-player-portrait-max-size, clamp(64px, 20vw, 160px)),
     max(0px, calc(var(--player-portrait-height) - 2 * var(--player-portrait-inset)))
   );
   --player-portrait-text-inset: calc(var(--player-portrait-size) + var(--player-portrait-gap));
@@ -321,4 +335,8 @@
 
 .dialog-layer-shell[data-player-portrait="true"] .dialog-layer__body {
   padding-left: var(--player-portrait-text-inset);
+}
+
+.chat-stage[data-viewport-vn="true"] .dialog-layer-shell[data-player-portrait="true"] {
+  --player-portrait-height: var(--chat-dialog-portrait-height, var(--chat-dialog-height));
 }

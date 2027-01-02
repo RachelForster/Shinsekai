@@ -148,7 +148,7 @@ class {class_name}(PluginBase):
 
         values = {{"enabled": True}}
 
-        register.register_frontend_config(
+        register.register_frontend_config_page(
             FrontendConfigContribution(
                 page_id="{page_id}",
                 title="{display_name}",

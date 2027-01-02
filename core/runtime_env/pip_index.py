@@ -142,6 +142,7 @@ def _load_runtime_manifest(source_root: Path | None) -> dict[str, object] | None
         candidates.append(Path(env_path))
     for root in _source_root_candidates(source_root):
         candidates.append(root / "frontend" / "src-tauri" / "runtime_manifest.json")
+        candidates.append(root / "runtime_manifest.json")
     for candidate in candidates:
         try:
             with candidate.expanduser().resolve().open("r", encoding="utf-8") as file:

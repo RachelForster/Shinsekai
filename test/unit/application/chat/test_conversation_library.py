@@ -170,7 +170,11 @@ def test_chat_title_is_independent_of_template_name_and_keeps_renames(state):
 
 
 def test_delete_removes_history_branches_story_and_legacy_alias_but_keeps_other_files(state):
+    from application.story.prompt_turns import PromptTurnJournal
+
     path = history(state)
+    journal = PromptTurnJournal(str(path))
+    journal.save({"message": {"content": "interrupted turn"}})
     write(path / "branches.json", {})
     write(path / "story-v2.json", {})
     write(path / "story-prompt-binding.json", {"storyPath": "original.json"})
@@ -182,6 +186,7 @@ def test_delete_removes_history_branches_story_and_legacy_alias_but_keeps_other_
     delete_conversation(state, item["id"])
     assert not (path / "active.json").exists()
     assert not path.with_suffix(".json").exists()
+    assert not journal.path.exists()
     assert list(path.iterdir()) == [path / "keep.txt"]
     assert (other / "active.json").is_file()
     assert len(list_conversations(state)) == 1
@@ -384,3 +389,58 @@ def test_registered_legacy_file_keeps_its_identity_after_branch_migration(state)
     assert entries[0]["id"] == original_id
     assert entries[0]["hasSettings"] is True
     assert saved_conversation_launch(state, directory)["system"] == "original"
+
+
+def test_conversation_details_includes_launch_behavior_id(state):
+    werewolf_path = history(state)
+    remember_conversation(
+        state,
+        werewolf_path,
+        {
+            "characters": ["Alice"],
+            "behaviorId": "werewolf",
+            "behaviorConfig": {"playerCount": 6},
+        },
+    )
+    novel_path = Path(state.history_dir) / "novel_story"
+    novel_path.mkdir(parents=True, exist_ok=True)
+    write(novel_path / "active.json", [])
+    remember_conversation(
+        state,
+        novel_path,
+        {
+            "characters": ["Alice"],
+            "behaviorId": "novel_theater",
+            "novelDocId": "doc-1",
+        },
+    )
+    plain_path = Path(state.history_dir) / "plain_chat"
+    plain_path.mkdir(parents=True, exist_ok=True)
+    write(plain_path / "active.json", [])
+    remember_conversation(state, plain_path, {"characters": ["Alice"]})
+
+    entries = {entry["historyPath"]: entry for entry in list_conversations(state)}
+    assert entries[werewolf_path.as_posix()]["behaviorId"] == "werewolf"
+    assert entries[novel_path.as_posix()]["behaviorId"] == "novel_theater"
+    assert entries[plain_path.as_posix()]["behaviorId"] == ""
+
+
+def test_remember_conversation_syncs_nested_editor_session_output_format(state):
+    path = history(state)
+    remember_conversation(
+        state,
+        path,
+        {
+            "characters": ["Alice"],
+            "outputFormat": "json_v1",
+            "editorSession": {
+                "outputFormat": "removed_plugin_fmt",
+                "selectedCharacters": ["Alice"],
+            },
+        },
+    )
+
+    conv_id = list_conversations(state)[0]["id"]
+    payload = conversation_launch_payload(state, conv_id)
+    assert payload["outputFormat"] == "json_v1"
+    assert payload["editorSession"]["outputFormat"] == "json_v1"

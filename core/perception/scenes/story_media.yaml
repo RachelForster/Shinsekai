@@ -1,0 +1,63 @@
+scene_id: story_media
+title_key: perception.scene.story_media.title
+description_key: perception.scene.story_media.description
+delivery_hint_key: perception.delivery_story_media
+priority: 60
+selectable: true
+aliases:
+  - story
+  - anime
+  - movie
+  - drama
+match_rules:
+  any_of:
+    - explicit_scenes: ["story_media"]
+    - cloud_scenes: ["story_media"]
+    - min_subtitle_count_30s: 4
+      moods: ["serious", "sad", "tense"]
+strategies:
+  mode_resolution:
+    id: hybrid_cloud_guided
+    params:
+      hysteresis_sec: 8.0
+  ingestion:
+    id: balanced_media
+    params:
+      vlm_diff_threshold: 0.06
+      min_vlm_interval_sec: 2.0
+      ocr_scope_mode: bottom
+  vlm_perception:
+    id: slim_2b_gguf
+    params:
+      max_tokens: 160
+  memory:
+    id: episodic_story
+    params:
+      live_window_sec: 90.0
+      max_text_items: 48
+      max_visual_beats: 10
+      episode_max_chars: 180
+      overall_max_chars: 300
+      max_recalled_episodes: 3
+  freshness:
+    id: on_demand_sync_capture
+    params:
+      stale_after_sec: 1.5
+      max_wait_sec: 1.2
+  proactive:
+    - id: highlight_immediate
+      params:
+        ttl_sec: 15.0
+        min_salience: 0.60
+    - id: live_bubble_pause_speak
+      params:
+        ttl_sec: 8.0
+        bubble_threshold: 0.45
+        speak_salience_delta: 0.01
+    - id: strict_freshness_drop
+      params:
+        ttl_sec: 8.0
+        allow_without_audio: true
+        salience_delta: 0.01
+  context_render:
+    id: story_companion

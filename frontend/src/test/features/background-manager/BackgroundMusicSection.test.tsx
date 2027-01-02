@@ -86,21 +86,56 @@ describe("BackgroundMusicSection", () => {
     expect(props.onDelete).toHaveBeenCalledWith(2);
   });
 
+  it.each([
+    ["one line", false, "60px"],
+    ["two lines on a phone", true, "104px"],
+  ])("gives each track %s", (_name, phone, height) => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      addEventListener: () => undefined,
+      matches: phone && query === "(max-width: 760px)",
+      removeEventListener: () => undefined,
+    }));
+    try {
+      const { container } = renderSection();
+      const slots = Array.from(container.querySelectorAll<HTMLElement>(".background-bgm-list__slot"));
+      expect(slots.map((slot) => slot.style.height)).toEqual([height, height, height]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("routes toolbar actions through public callbacks", () => {
-    const { props } = renderSection({
+    const { container, props } = renderSection({
       selectedBgmIndexSet: new Set([1]),
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Upload BGM" }));
-    expect(screen.getByRole("dialog", { name: "Select BGM files" })).toBeInTheDocument();
+    const headerActions = container.querySelector(".section__header .page__actions");
+    expect(headerActions).not.toBeNull();
+    expect(Array.from(headerActions!.querySelectorAll("button")).map((button) => button.textContent?.trim())).toEqual([
+      "Delete selected BGM",
+      "Delete all",
+      "Batch tags",
+      "Upload music",
+    ]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Batch BGM tags" }));
+    const clickSpy = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => {});
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Upload music" }));
+      const input = screen.getByLabelText("Select BGM files", { selector: "input" });
+      expect(input).toHaveAttribute("type", "file");
+      expect(input).toHaveAttribute("multiple");
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      clickSpy.mockRestore();
+    }
+
+    fireEvent.click(screen.getByRole("button", { name: "Batch tags" }));
     expect(props.onOpenBulkTags).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole("button", { name: "Delete selected BGM" }));
     expect(props.onBatchDelete).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete all BGM" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete all" }));
     expect(props.onClearAll).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole("button", { name: "File name ascending" }));
@@ -116,8 +151,8 @@ describe("BackgroundMusicSection", () => {
       selectedBgmIndexSet: new Set([1]),
     });
 
-    expect(screen.getByRole("button", { name: "Upload BGM" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Upload music" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Delete selected BGM" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Delete all BGM" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Delete all" })).toBeDisabled();
   });
 });

@@ -1,9 +1,9 @@
 import { useMemo } from "react";
 
-import { useI18n } from "../../shared/i18n";
+import { resolveStructuredMessage, useI18n } from "../../shared/i18n";
 import type { MessageKey } from "../../shared/i18n";
 import type { ChatSnapshot, TaskSnapshot } from "../../shared/platform/types";
-import { Button, Dialog, TaskProgress } from "../../shared/ui";
+import { Button, Dialog, Mascot, TaskProgress } from "../../shared/ui";
 
 import "./ChatInitializationDialog.css";
 
@@ -84,8 +84,25 @@ export function ChatInitializationDialog({
   );
   const taskLabels =
     phaseFamily === "memory" ? { message: "", phase: "", status: t("chat.init.inProgress") } : undefined;
+  const structuredTaskError =
+    task?.status === "failed"
+      ? resolveStructuredMessage(
+          {
+            errorCode: task.errorCode,
+            errorParams: task.errorParams,
+            fallback: task.error || task.message,
+            messageKey: task.messageKey,
+            messageParams: task.messageParams,
+          },
+          t,
+        )
+      : undefined;
   const visibleError =
-    error || task?.errorUserMessage || task?.error || (task?.status === "failed" ? task.message : "");
+    error ||
+    task?.errorUserMessage ||
+    structuredTaskError ||
+    task?.error ||
+    (task?.status === "failed" ? task.message : "");
 
   return (
     <Dialog
@@ -100,7 +117,7 @@ export function ChatInitializationDialog({
       <div className="chat-initialization-dialog__content">
         <div className="chat-initialization-dialog__hero">
           <div className="chat-initialization-dialog__mascot" aria-hidden>
-            <img alt="" draggable={false} src="/chat-init-catgirl.gif" />
+            <Mascot mood="starting" />
           </div>
           <div className="chat-initialization-dialog__copy">
             <strong>{pending ? phaseLabel : t("chat.init.failed")}</strong>

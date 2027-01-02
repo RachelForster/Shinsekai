@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { configQueryKey, ttsBundleRecommendationQueryKey } from "../../../entities/config/repository";
-import { reloadPluginService } from "../../../features/plugin-manager/pluginReload";
+import { reloadPluginService, subscribePluginServiceReload } from "../../../features/plugin-manager/pluginReload";
 import { sampleConfig } from "../../../shared/platform/sampleData";
 
 const mocks = vi.hoisted(() => ({
@@ -182,5 +182,23 @@ describe("pluginReload", () => {
     expect(fetchConfig).toHaveBeenCalledTimes(2);
     await expect(queryClient.fetchQuery(recommendationQuery)).resolves.toEqual(recommendation);
     expect(fetchRecommendation).toHaveBeenCalledTimes(1);
+  });
+
+  it("notifies reload listeners only after the plugin bridge reports ready", async () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribePluginServiceReload(listener);
+    try {
+      mocks.restartDesktopBridge.mockResolvedValue({ bridgeUrl: "http://127.0.0.1:8787" });
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(() => healthResponse({ ok: true, plugins: { status: "ready" } })),
+      );
+
+      await reloadPluginService(queryClient);
+
+      expect(listener).toHaveBeenCalledTimes(1);
+    } finally {
+      unsubscribe();
+    }
   });
 });

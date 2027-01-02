@@ -7,7 +7,7 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path, PureWindowsPath
 from typing import Any
 
-from sdk.path_utils import reject_control_chars, safe_existing_path
+from sdk.host.path_utils import reject_control_chars, safe_existing_path
 
 
 IMAGE_MEDIA_SUFFIXES = frozenset(

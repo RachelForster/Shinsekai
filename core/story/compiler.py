@@ -9,7 +9,7 @@ import json
 import math
 from typing import Any, Iterable, Mapping
 
-from sdk.path_utils import is_portable_relative_path
+from sdk.host.path_utils import is_portable_relative_path
 
 from .diagnostics import (
     DiagnosticSeverity,

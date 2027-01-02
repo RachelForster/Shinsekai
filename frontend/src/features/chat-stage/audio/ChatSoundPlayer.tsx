@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Volume2 } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
@@ -7,29 +7,63 @@ import { currentChatRendererId } from "../../../shared/platform/chatRenderer";
 import { stageAssetUrl } from "../chatStageUtils";
 import type { ChatAudioCommand } from "../state/types";
 import { SoundPlayer, type VoicePlaybackSignal } from "./soundPlayer";
-import { routeAvatarVoice, routeAvatarSpeechEvent } from "../../../modules/character-visual";
+import type { RecordingAudio } from "./stageAudioMixer";
+import { VoiceMeter } from "./VoiceMeter";
+import { routeAvatarMouthVisemes, routeAvatarSpeechEvent, routeAvatarVoice } from "../../../modules/character-visual";
 
-export function ChatSoundPlayer({
-  bgmPath,
-  bgmVolume,
-  effectVolume,
-  commands,
-  onPlaybackSignal,
-}: {
+export interface ChatSoundPlayerHandle {
+  recordAudio: () => RecordingAudio;
+}
+
+interface ChatSoundPlayerProps {
+  voicePaused?: boolean;
+  ambientEffects?: Array<{ audioUrl?: string; key: string }>;
   bgmPath?: string;
   bgmVolume: number;
   effectVolume: number;
   commands: ChatAudioCommand[];
   onPlaybackSignal: (signal: VoicePlaybackSignal) => void;
-}) {
+}
+
+export const ChatSoundPlayer = forwardRef<ChatSoundPlayerHandle, ChatSoundPlayerProps>(function ChatSoundPlayer(
+  { ambientEffects, bgmPath, bgmVolume, effectVolume, commands, onPlaybackSignal, voicePaused = false },
+  ref,
+) {
   const playerRef = useRef<SoundPlayer | null>(null);
   const processedCommandIdsRef = useRef(new Set<string>());
   const [locked, setLocked] = useState(false);
+  const [player, setPlayer] = useState<SoundPlayer | null>(null);
   const { t } = useI18n();
 
-  if (!playerRef.current && typeof Audio !== "undefined") {
-    playerRef.current = new SoundPlayer(undefined, routeAvatarVoice, routeAvatarSpeechEvent);
-  }
+  useEffect(() => {
+    if (typeof Audio === "undefined") return;
+    const player = new SoundPlayer(
+      undefined,
+      routeAvatarVoice,
+      routeAvatarSpeechEvent,
+      undefined,
+      routeAvatarMouthVisemes,
+    );
+    playerRef.current = player;
+    setPlayer(player);
+    return () => {
+      player.dispose();
+      playerRef.current = null;
+      setPlayer(null);
+      processedCommandIdsRef.current.clear();
+    };
+  }, []);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      recordAudio: () => {
+        if (!playerRef.current) throw new Error("Stage audio is unavailable");
+        return playerRef.current.recordAudio();
+      },
+    }),
+    [],
+  );
 
   useEffect(() => {
     const player = playerRef.current;
@@ -40,6 +74,9 @@ export function ChatSoundPlayer({
   }, []);
 
   useEffect(() => playerRef.current?.subscribeVoiceSignal(onPlaybackSignal), [onPlaybackSignal]);
+  useEffect(() => {
+    playerRef.current?.setVoicePaused(voicePaused);
+  }, [voicePaused]);
 
   useEffect(() => {
     playerRef.current?.setBgm(stageAssetUrl(bgmPath), bgmVolume);
@@ -48,6 +85,15 @@ export function ChatSoundPlayer({
   useEffect(() => {
     playerRef.current?.setEffectVolume(effectVolume);
   }, [effectVolume]);
+
+  useEffect(() => {
+    playerRef.current?.setAmbientAudio(
+      (ambientEffects ?? []).map((effect) => ({
+        key: `ambient:${effect.key}`,
+        url: effect.audioUrl ? stageAssetUrl(effect.audioUrl) : "",
+      })),
+    );
+  }, [ambientEffects]);
 
   useEffect(() => {
     const player = playerRef.current;
@@ -82,6 +128,9 @@ export function ChatSoundPlayer({
         case "voice-stop":
           player.stopVoice(command.playbackId);
           break;
+        case "voice-prefetch":
+          player.prefetchVoice(stageAssetUrl(command.url));
+          break;
         case "effect-play":
           player.playEffect(stageAssetUrl(command.url));
           break;
@@ -101,17 +150,10 @@ export function ChatSoundPlayer({
     }
   }, [commands]);
 
-  useEffect(
-    () => () => {
-      playerRef.current?.dispose();
-      playerRef.current = null;
-    },
-    [],
-  );
-
   return (
     <>
       <span aria-hidden data-bgm-src={stageAssetUrl(bgmPath)} data-chat-stage-audio-player hidden />
+      <VoiceMeter player={player} />
       {locked ? (
         <aside className="chat-stage__audio-unlock" data-chat-stage-hitbox="true" role="status">
           <p>{t("chat.audio.unlockHint")}</p>
@@ -126,4 +168,4 @@ export function ChatSoundPlayer({
       ) : null}
     </>
   );
-}
+});

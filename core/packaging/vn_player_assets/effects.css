@@ -1,0 +1,140 @@
+/* Sprite framing, entrance animations, and character motion effects */
+.vn-sprite-motion {
+  --sprite-motion-duration: 600ms;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transform-origin: calc(
+      var(--sprite-axis-center, 50%) + var(--vn-sprite-runtime-offset-x, 0px) + var(--sprite-offset-x, 0px)
+    )
+    calc(100% + var(--vn-sprite-runtime-offset-y, 0px) + var(--sprite-offset-y, 0px));
+  will-change: transform, filter;
+}
+
+.vn-sprite--framed {
+  overflow: visible;
+}
+
+.vn-sprite-framing-surface {
+  position: absolute;
+  inset: 0;
+}
+
+.vn-sprite-static-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom center;
+  user-select: none;
+}
+
+@keyframes vn-sprite-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes vn-sprite-slide {
+  from { transform: translateY(16px); }
+  to { transform: translateY(0); }
+}
+
+.vn-sprite-motion[data-motion="shake"] {
+  animation: vn-motion-shake var(--sprite-motion-duration) ease-out both;
+}
+
+.vn-sprite-motion[data-motion="tremble"] {
+  animation: vn-motion-tremble var(--sprite-motion-duration) linear both;
+}
+
+.vn-sprite-motion[data-motion="jump"] {
+  animation: vn-motion-jump var(--sprite-motion-duration) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.vn-sprite-motion[data-motion="bounce"] {
+  animation: vn-motion-bounce var(--sprite-motion-duration) ease-in-out both;
+}
+
+.vn-sprite-motion[data-motion="nod"] {
+  animation: vn-motion-nod var(--sprite-motion-duration) ease-in-out both;
+}
+
+.vn-sprite-motion[data-motion="tilt"] {
+  animation: vn-motion-tilt var(--sprite-motion-duration) ease-in-out both;
+}
+
+.vn-sprite-motion[data-motion="flash"] {
+  animation: vn-motion-flash var(--sprite-motion-duration) ease-out both;
+}
+
+.vn-sprite-motion[data-motion="sink"] {
+  animation: vn-motion-sink var(--sprite-motion-duration) ease-in-out both;
+}
+
+.vn-sprite-motion[data-motion="lean_in"] {
+  animation: vn-motion-lean-in var(--sprite-motion-duration) ease-out both;
+}
+
+@keyframes vn-motion-shake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  15%, 45%, 75% { transform: translate3d(-14px, 0, 0); }
+  30%, 60%, 90% { transform: translate3d(14px, 0, 0); }
+}
+
+@keyframes vn-motion-tremble {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  12%, 36%, 60%, 84% { transform: translate3d(-4px, 2px, 0); }
+  24%, 48%, 72%, 92% { transform: translate3d(4px, -2px, 0); }
+}
+
+@keyframes vn-motion-jump {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  35% { transform: translate3d(0, -28px, 0); }
+  70% { transform: translate3d(0, 4px, 0); }
+  85% { transform: translate3d(0, -6px, 0); }
+}
+
+@keyframes vn-motion-bounce {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(0, -16px, 0); }
+  50% { transform: translate3d(0, 0, 0); }
+  75% { transform: translate3d(0, -12px, 0); }
+}
+
+@keyframes vn-motion-nod {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  30% { transform: translate3d(0, 14px, 0); }
+  65% { transform: translate3d(0, 4px, 0); }
+  82% { transform: translate3d(0, 10px, 0); }
+}
+
+@keyframes vn-motion-tilt {
+  0%, 100% { transform: rotate(0deg); }
+  35%, 65% { transform: rotate(4.5deg); }
+}
+
+@keyframes vn-motion-flash {
+  0%, 100% { filter: brightness(1); }
+  30% { filter: brightness(1.85); }
+  60% { filter: brightness(1.25); }
+}
+
+@keyframes vn-motion-sink {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  45%, 70% { transform: translate3d(0, 22px, 0); }
+}
+
+@keyframes vn-motion-lean-in {
+  0%, 100% { transform: scale(1) translate3d(0, 0, 0); }
+  45%, 65% { transform: scale(1.06) translate3d(0, -8px, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vn-sprite-content,
+  .vn-sprite-motion[data-motion] {
+    transition-duration: 0.01ms !important;
+    animation: none !important;
+  }
+}

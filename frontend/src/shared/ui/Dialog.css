@@ -18,6 +18,11 @@
   box-shadow: 0 22px 58px var(--color-shadow);
 }
 
+/* A dialog that cannot be closed yet holds the focus itself; it is no control, so it shows no ring. */
+.dialog:focus {
+  outline: 0;
+}
+
 .dialog__header,
 .dialog__body,
 .dialog__footer {
@@ -57,4 +62,13 @@
   justify-content: flex-end;
   gap: var(--space-2);
   border-top: 1px solid var(--color-border);
+}
+
+/* In the desktop shell a dialog's header doubles as a handle for moving the window. */
+.dialog__header {
+  -webkit-app-region: drag;
+}
+
+.dialog__header :is(button, a, input, select, textarea) {
+  -webkit-app-region: no-drag;
 }

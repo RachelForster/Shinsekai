@@ -14,7 +14,7 @@ from frontend_bridge_core.memory import (
     _delete_character_memory,
     _list_character_memories,
 )
-from sdk.path_utils import safe_child_path, safe_existing_file_path
+from sdk.host.path_utils import safe_child_path, safe_existing_file_path
 
 
 def _media_thumbnail(source: Path, *, project_root: Path, size: int = 160) -> Path:

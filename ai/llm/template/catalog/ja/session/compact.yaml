@@ -1,0 +1,25 @@
+compact_system: あなたは長文の会話を簡潔かつ正確な要約へと圧縮する専門アシスタントです。ユーザーの重要な情報と現在の話題を保持してください。
+compact_user_intro: |-
+  以下の会話履歴を簡潔な要約に圧縮してください。要約では次の点を守ってください：
+  1. 重要な情報・決定事項・主要な話題を保持する
+  2. 些末な細部や重複する内容は省く
+  3. 時系列と論理的な一貫性を保つ
+  4. 日本語で客観的かつ正確に要約する
+compact_history_heading: 会話履歴：
+compact_role_user: ユーザー
+compact_role_assistant: アシスタント
+compact_role_tool: ツール:{name}
+compact_user_outro: 会話の要約を出力してください：
+compact_extra_requirements_heading: 追加の要約要件：
+compact_failed_fallback: 圧縮に失敗しました。元の会話履歴を参照してください。
+compact_omitted_history: 【履歴要約】これより前の履歴は省略されました。保持されているシステム設定・要約・直近の会話を踏まえて続けてください。
+standalone_compact_system: あなたは物語記憶のアーカイブアシスタントであり、簡潔で正確な対話要約を出力します。
+standalone_compact_existing_heading: 【これまでのあらすじ要約】
+standalone_compact_new_turns_heading: 【統合・圧縮する新規対話ログ】
+standalone_compact_instruction: 上記の情報を簡潔で客観的な日本語のローリング要約に統合し、重要な人間関係の変化・約束・感情の転機・現在の場面状態を保持し、逐語的な羅列は避けてください。
+standalone_compact_speaker_user: プレイヤー
+standalone_compact_speaker_narrator: ナレーション
+standalone_compact_truncated_suffix: "\n...(序盤の詳細は要約済み)"
+standalone_checkpoint_context: |-
+  【これまでの会話の要約（第 {up_to_seq} ターンまで・物語とキャラクター状態の引き継ぎ用）】
+  {summary}

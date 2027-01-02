@@ -51,7 +51,9 @@ describe("entity repositories", () => {
         }),
         downloadTtsBundle: vi.fn().mockResolvedValue({ path: "/runtime", provider: "genie-tts" }),
         fetchLlmModels: vi.fn().mockResolvedValue([{ id: "deepseek-chat", tags: ["chat"] }]),
+        fetchTtsModels: vi.fn().mockResolvedValue([{ id: "seed-icl-2.0", tags: [] }]),
         testLlmConnection: vi.fn().mockResolvedValue({ message: "ok" }),
+        testComfyuiConnection: vi.fn().mockResolvedValue({ ok: true, code: "connected" as const }),
         get: vi.fn().mockResolvedValue(sampleConfig),
         getMemoryStatus: vi.fn().mockResolvedValue({ status: "ready" }),
         getTtsBundleRecommendation: vi.fn().mockResolvedValue({ gpus: [], kind: "genie", platform: "linux" }),
@@ -59,6 +61,7 @@ describe("entity repositories", () => {
         saveSystem: vi.fn().mockResolvedValue(systemConfig),
       },
       files: {
+        openT2iWorkflowFolder: vi.fn().mockResolvedValue({ path: "/app/ai/t2i/workflows" }),
         modelUrl: vi.fn(() => "/api/avatar/file"),
         browse: vi.fn().mockResolvedValue({ cwd: "/tmp", entries: [], roots: [] }),
         fileUrl: vi.fn((path: string) => `file://${path}`),
@@ -70,16 +73,28 @@ describe("entity repositories", () => {
       },
       templates: {
         generate: vi.fn().mockResolvedValue(template),
+        getPresets: vi.fn().mockResolvedValue({ groups: [], presets: [] }),
         getSession: vi.fn().mockResolvedValue(null),
         list: vi.fn().mockResolvedValue(sampleTemplates),
+        listDialogFormats: vi.fn().mockResolvedValue([
+          { id: "xml_v1", label: "XML / HTML Tags", builtin: true },
+          { id: "json_v1", label: "JSON", builtin: true },
+        ]),
         save: vi.fn().mockResolvedValue(template),
+        savePresets: vi.fn().mockResolvedValue({ groups: [], presets: [] }),
+        saveLaunch: vi.fn().mockResolvedValue({ characterNames: ["Nanami"], templateId: "default" }),
         saveSession: vi.fn().mockResolvedValue({ characterNames: ["Nanami"], templateId: "default" }),
+        saveSetupDraft: vi.fn().mockResolvedValue({ characterNames: ["Nanami"], templateId: "default" }),
       },
     };
     const { config, files, template: templates } = await loadRepositories(platform);
 
     await expect(config.getAppConfig()).resolves.toBe(sampleConfig);
     await config.fetchLlmModels({ apiKey: "key", baseUrl: "https://api.example.test", provider: "Deepseek" });
+    await expect(
+      config.fetchTtsModels({ config: { api_key: "key", voice: "S_1" }, provider: "doubao-tts" }),
+    ).resolves.toEqual([{ id: "seed-icl-2.0", tags: [] }]);
+    await config.testComfyuiConnection({ baseUrl: "http://localhost:8189" });
     await config.testLlmConnection({
       apiKey: "key",
       baseUrl: "https://api.example.test",
@@ -94,6 +109,8 @@ describe("entity repositories", () => {
     await config.saveApiConfig(apiConfig);
     await config.saveSystemConfig(systemConfig);
     await files.browseFiles({ path: "/tmp", showHidden: true });
+    await expect(files.openT2iWorkflowFolder()).resolves.toEqual({ path: "/app/ai/t2i/workflows" });
+    expect(platform.files.openT2iWorkflowFolder).toHaveBeenCalledTimes(1);
     expect(files.fileUrl("/tmp/a.png")).toBe("file:///tmp/a.png");
     expect(files.modelFileUrl("C:\\models\\alice.model3.json")).toBe("/api/avatar/file");
     expect(platform.files.modelUrl).toHaveBeenCalledWith("C:\\models\\alice.model3.json", "alice.model3.json");
@@ -105,6 +122,8 @@ describe("entity repositories", () => {
     });
     await files.openExternal("https://example.test");
     await templates.listTemplates();
+    await templates.getUserPromptPresets();
+    await templates.saveUserPromptPresets({ groups: ["Style"], presets: [] });
     await templates.saveTemplate(template);
     await templates.generateTemplate({
       backgroundName: "默认房间",
@@ -141,6 +160,10 @@ describe("entity repositories", () => {
       baseUrl: "https://api.example.test",
       provider: "Deepseek",
     });
+    expect(platform.config.fetchTtsModels).toHaveBeenCalledWith({
+      config: { api_key: "key", voice: "S_1" },
+      provider: "doubao-tts",
+    });
     expect(platform.config.testLlmConnection).toHaveBeenCalledWith({
       apiKey: "key",
       baseUrl: "https://api.example.test",
@@ -148,6 +171,7 @@ describe("entity repositories", () => {
       provider: "Deepseek",
     });
     expect(platform.config.downloadTtsBundle).toHaveBeenCalledWith({ kind: "genie" }, taskOptions);
+    expect(platform.config.testComfyuiConnection).toHaveBeenCalledWith({ baseUrl: "http://localhost:8189" });
     expect(platform.config.cancelTtsBundleDownload).toHaveBeenCalledWith("task-1");
     expect(platform.config.detectNetworkProxy).toHaveBeenCalledWith();
     expect(platform.files.browse).toHaveBeenCalledWith({ path: "/tmp", showHidden: true });
@@ -191,6 +215,7 @@ describe("entity repositories", () => {
     const paths = Array.from({ length: 130 }, (_, index) => `/tmp/background-${index}.png`);
     const platform = {
       files: {
+        openT2iWorkflowFolder: vi.fn().mockResolvedValue({ path: "/app/ai/t2i/workflows" }),
         modelUrl: vi.fn(() => "/api/avatar/file"),
         browse: vi.fn().mockResolvedValue({ cwd: "/tmp", entries: [], roots: [] }),
         fileUrl: vi.fn((path: string) => `file://${path}`),
@@ -216,6 +241,7 @@ describe("entity repositories", () => {
     const paths = ["/tmp/background-a.png", "/tmp/background-b.png"];
     const platform = {
       files: {
+        openT2iWorkflowFolder: vi.fn().mockResolvedValue({ path: "/app/ai/t2i/workflows" }),
         modelUrl: vi.fn(() => "/api/avatar/file"),
         browse: vi.fn().mockResolvedValue({ cwd: "/tmp", entries: [], roots: [] }),
         fileUrl: vi.fn((path: string) => `file://${path}`),
@@ -252,6 +278,7 @@ describe("entity repositories", () => {
     const paths = Array.from({ length: 130 }, (_, index) => `/tmp/background-${index}.png`);
     const platform = {
       files: {
+        openT2iWorkflowFolder: vi.fn().mockResolvedValue({ path: "/app/ai/t2i/workflows" }),
         modelUrl: vi.fn(() => "/api/avatar/file"),
         browse: vi.fn().mockResolvedValue({ cwd: "/tmp", entries: [], roots: [] }),
         fileUrl: vi.fn((path: string) => `file://${path}`),
@@ -283,6 +310,7 @@ describe("entity repositories", () => {
       backgrounds: {
         autoLabelImages: vi.fn().mockResolvedValue({}),
         delete: vi.fn().mockResolvedValue(undefined),
+        resetSelfPersona: vi.fn(),
         deleteAllBgm: vi.fn().mockResolvedValue(background),
         deleteAllImages: vi.fn().mockResolvedValue(background),
         deleteBgm: vi.fn().mockResolvedValue(background),
@@ -298,13 +326,36 @@ describe("entity repositories", () => {
         uploadImages: vi.fn().mockResolvedValue(background),
       },
       characters: {
+        deletionGuard: vi.fn(),
         importModel: vi.fn().mockResolvedValue(character),
         importModelStates: vi.fn().mockResolvedValue(character),
+        bootstrapModelStates: vi.fn().mockResolvedValue(character),
+        deleteModelStates: vi.fn().mockResolvedValue(character),
         saveModelState: vi.fn().mockResolvedValue(character),
         autoLabelSprites: vi.fn().mockResolvedValue({}),
+        planSprites: vi.fn().mockResolvedValue({ items: [] }),
+        renderSprite: vi.fn().mockResolvedValue({}),
+        animateSprite: vi.fn().mockResolvedValue({}),
+        getSpriteMouthSetup: vi.fn(),
+        configureSpriteMouth: vi.fn(),
+        importSpriteMouthModels: vi.fn(),
+        downloadSpriteMouthModels: vi.fn(),
+        installSpriteMouthRuntime: vi.fn(),
+        generateSpriteMouth: vi.fn(),
+        readSpriteMouth: vi.fn(),
+        saveSpriteMouths: vi.fn(),
+        removeSpriteMouth: vi.fn(),
+        captureSpriteFrame: vi.fn().mockResolvedValue({}),
+        removeSpriteBackground: vi.fn().mockResolvedValue({}),
+        importGeneratedSprites: vi.fn().mockResolvedValue(character),
         delete: vi.fn().mockResolvedValue(undefined),
+        resetSelfPersona: vi.fn(),
         deleteAllSprites: vi.fn().mockResolvedValue(character),
         deleteMemory: vi.fn().mockResolvedValue({ agentId: "Nanami", count: 0, memories: [] }),
+        deleteMemories: vi.fn().mockResolvedValue({ agentId: "Nanami", count: 0, memories: [] }),
+        exportMemories: vi.fn().mockResolvedValue({ agentId: "Nanami", count: 0, text: "" }),
+        pinMemory: vi.fn().mockResolvedValue({ agentId: "Nanami", count: 0, memories: [] }),
+        awakenMemory: vi.fn().mockResolvedValue({ agentId: "Nanami", count: 0, memories: [] }),
         deleteSprite: vi.fn().mockResolvedValue(character),
         deleteSpriteVoice: vi.fn().mockResolvedValue(character),
         ensureBriefs: vi.fn().mockResolvedValue({ characters: [character], generatedNames: [] }),
@@ -324,6 +375,7 @@ describe("entity repositories", () => {
           savedCount: 1,
         }),
         list: vi.fn().mockResolvedValue([character]),
+        revision: vi.fn().mockResolvedValue("catalog-v1"),
         listMemories: vi.fn().mockResolvedValue({ agentId: "Nanami", count: 0, memories: [] }),
         previewMemoryImport: vi.fn().mockResolvedValue({
           chunkCount: 1,
@@ -339,14 +391,44 @@ describe("entity repositories", () => {
         }),
         remember: vi.fn().mockResolvedValue({ agentId: "Nanami", count: 1, memories: [] }),
         searchMemories: vi.fn().mockResolvedValue({ agentId: "Nanami", count: 1, memories: [] }),
+        analyzeSpriteTransitions: vi.fn(),
+        generateSpriteTransition: vi.fn(),
+        saveSpriteTransitions: vi.fn(),
         save: vi.fn().mockResolvedValue(character),
         saveEmotionTags: vi.fn().mockResolvedValue(character),
         saveSpriteScale: vi.fn().mockResolvedValue(character),
+        saveSpriteGroups: vi.fn().mockResolvedValue(character),
+        autoGroupSprites: vi.fn().mockResolvedValue({
+          characterName: "Nanami",
+          avatarType: "static",
+          groups: [],
+          spriteGroups: ["默认"],
+          assignments: {},
+          changedCount: 0,
+        }),
         saveSpriteVoiceText: vi.fn().mockResolvedValue(character),
         saveSpriteVoiceType: vi.fn().mockResolvedValue(character),
         translateFields: vi.fn().mockResolvedValue({ characterSetting: "kind", emotionTags: "happy", name: "Nanami" }),
         uploadSpriteVoice: vi.fn().mockResolvedValue(character),
         uploadSprites: vi.fn().mockResolvedValue(character),
+        uploadVoiceReferences: vi.fn().mockResolvedValue(character),
+        updateVoiceReferences: vi.fn().mockResolvedValue(character),
+        deleteVoiceReferences: vi.fn().mockResolvedValue(character),
+        annotateVoiceReferences: vi.fn().mockResolvedValue({
+          annotatedCount: 1,
+          character,
+          failedCount: 0,
+          failures: [],
+          skippedCount: 0,
+        }),
+        smartPickVoiceReferences: vi.fn().mockResolvedValue({
+          character,
+          eligibleCount: 1,
+          emotionBuckets: ["happy"],
+          pickedCount: 1,
+          scannedCount: 2,
+        }),
+        cancelVoiceReferenceTask: vi.fn().mockResolvedValue({ cancelRequested: true, id: "vr-task-1" }),
       },
     };
     const { background: backgrounds, character: characters } = await loadRepositories(platform);
@@ -367,6 +449,13 @@ describe("entity repositories", () => {
     await characters.saveCharacter(character, "Old Nanami");
     const modelImport = { name: "Nanami", avatar_type: "l2d", source_path: "/tmp/alice.model3.json" };
     await expect(characters.importCharacterModel(modelImport)).resolves.toBe(character);
+    await expect(
+      characters.bootstrapCharacterModelStates({
+        name: "Nanami",
+        avatar_type: "l2d",
+        model_path: "/tmp/alice.model3.json",
+      }),
+    ).resolves.toBe(character);
     const modelState = {
       name: "Nanami",
       avatar_type: "l2d",
@@ -383,6 +472,9 @@ describe("entity repositories", () => {
     await characters.searchCharacterMemories({ name: "Nanami", query: "tea" });
     await characters.rememberCharacterMemory("Nanami", "likes tea");
     await characters.deleteCharacterMemory("Nanami", "memory-1");
+    await characters.deleteCharacterMemories("Nanami", ["memory-1", "memory-2"]);
+    await characters.exportCharacterMemories({ name: "Nanami", memoryIds: ["memory-1"] });
+    await characters.listCharacterMemories("Nanami", { offset: 200, limit: 200 });
     const historyFile = new File(["User: hello"], "history.json");
     await characters.previewCharacterMemoryImport("Nanami", [historyFile]);
     await characters.importCharacterMemories("Nanami", [historyFile]);
@@ -395,8 +487,20 @@ describe("entity repositories", () => {
     await characters.saveSpriteVoiceText("Nanami", 0, "hello");
     await characters.deleteSpriteVoice("Nanami", 0);
     await characters.autoLabelCharacterSprites("Nanami");
+    await characters.uploadCharacterVoiceReferences({ name: "Nanami", paths: ["/tmp/happy.wav"] });
+    await characters.updateCharacterVoiceReferences({
+      items: [{ emotion: "happy", id: "v1", lang: "zh", text: "Hi", trigger_tag: "happy" }],
+      name: "Nanami",
+    });
+    await characters.deleteCharacterVoiceReferences({ ids: ["v1"], name: "Nanami" });
+    await characters.annotateCharacterVoiceReferences({ name: "Nanami" });
+    await characters.smartPickCharacterVoiceReferences({ folderPath: "/tmp/voices", maxCount: 6, name: "Nanami" });
+    await characters.cancelCharacterVoiceReferenceTask("vr-task-1");
 
     expect(platform.backgrounds.save).toHaveBeenCalledWith(background, "Old Room");
+    expect(platform.characters.deleteMemories).toHaveBeenCalledWith("Nanami", ["memory-1", "memory-2"]);
+    expect(platform.characters.exportMemories).toHaveBeenCalledWith({ name: "Nanami", memoryIds: ["memory-1"] });
+    expect(platform.characters.listMemories).toHaveBeenCalledWith("Nanami", { offset: 200, limit: 200 });
     expect(platform.backgrounds.autoLabelImages).toHaveBeenCalledWith("Room", undefined);
     expect(platform.backgrounds.deleteImage).toHaveBeenCalledWith("Room", 1);
     expect(platform.backgrounds.uploadImages).toHaveBeenCalledWith({
@@ -417,6 +521,22 @@ describe("entity repositories", () => {
       voicePath: "/tmp/a.wav",
       voiceText: "hello",
     });
+    expect(platform.characters.uploadVoiceReferences).toHaveBeenCalledWith({
+      name: "Nanami",
+      paths: ["/tmp/happy.wav"],
+    });
+    expect(platform.characters.updateVoiceReferences).toHaveBeenCalledWith({
+      items: [{ emotion: "happy", id: "v1", lang: "zh", text: "Hi", trigger_tag: "happy" }],
+      name: "Nanami",
+    });
+    expect(platform.characters.deleteVoiceReferences).toHaveBeenCalledWith({ ids: ["v1"], name: "Nanami" });
+    expect(platform.characters.annotateVoiceReferences).toHaveBeenCalledWith({ name: "Nanami" });
+    expect(platform.characters.smartPickVoiceReferences).toHaveBeenCalledWith({
+      folderPath: "/tmp/voices",
+      maxCount: 6,
+      name: "Nanami",
+    });
+    expect(platform.characters.cancelVoiceReferenceTask).toHaveBeenCalledWith("vr-task-1");
   });
 
   it("delegates plugin, MCP, tool, music cover, and chat operations", async () => {
@@ -430,10 +550,19 @@ describe("entity repositories", () => {
         reconfigureConversation: vi.fn(),
         prepareConversation: vi.fn(),
         renameConversation: vi.fn(),
+        updateConversationSettings: vi.fn(),
         deleteConversation: vi.fn(),
         close: vi.fn().mockResolvedValue(sampleChatSnapshot),
         command: vi.fn().mockResolvedValue(sampleChatSnapshot),
         getHistory: vi.fn().mockResolvedValue(sampleChatSnapshot.historyEntries ?? []),
+        getHistoryVoice: vi.fn().mockResolvedValue([]),
+        prepareReplay: vi.fn(),
+        startReplay: vi.fn(),
+        generateReplayVoice: vi.fn(),
+        cancelReplay: vi.fn(),
+        controlReplay: vi.fn(),
+        exportPlayableVn: vi.fn(),
+        getReplay: vi.fn(),
         getRuntimeStatus: vi.fn().mockResolvedValue({
           chatProcessRunning: false,
           chatRuntimeClosing: false,
@@ -452,10 +581,23 @@ describe("entity repositories", () => {
         uploadAttachments: vi.fn().mockResolvedValue({ attachments: [] }),
         saveTheme: vi.fn().mockResolvedValue({ id: "custom", name: {}, source: "user" }),
         deleteTheme: vi.fn().mockResolvedValue(undefined),
+        listThemeAssets: vi.fn().mockResolvedValue([]),
+        uploadThemeAsset: vi
+          .fn()
+          .mockResolvedValue({ path: "assets/bg.png", url: "/api/media", kind: "image", size: 4 }),
+        deleteThemeAsset: vi.fn().mockResolvedValue(undefined),
+        exportTheme: vi
+          .fn()
+          .mockResolvedValue({ path: "data/export/chat_themes/custom.zip", downloadUrl: "/api/download" }),
+        generateTheme: vi.fn().mockResolvedValue({
+          manifest: { schema: 1, id: "ai-star", name: {}, tokens: {} },
+          summary: "Starlight",
+        }),
         subscribeEvents: vi.fn().mockReturnValue(unsubscribe),
       },
       effects: {
         delete: vi.fn().mockResolvedValue(undefined),
+        resetSelfPersona: vi.fn(),
         deleteAllAudio: vi.fn().mockResolvedValue(effect),
         deleteAudio: vi.fn().mockResolvedValue(effect),
         deleteImage: vi.fn().mockResolvedValue(effect),
@@ -468,6 +610,11 @@ describe("entity repositories", () => {
         uploadAudio: vi.fn().mockResolvedValue(effect),
         uploadImages: vi.fn().mockResolvedValue(effect),
         uploadImageAudio: vi.fn().mockResolvedValue(effect),
+        uploadAmbient: vi.fn().mockResolvedValue(effect),
+        deleteAmbient: vi.fn().mockResolvedValue(effect),
+        saveAmbientTags: vi.fn().mockResolvedValue(effect),
+        saveAmbientLayers: vi.fn().mockResolvedValue(effect),
+        uploadAmbientAudio: vi.fn().mockResolvedValue(effect),
       },
       logs: {
         exportDiagnostics: vi.fn().mockResolvedValue("/tmp/diagnostics.zip"),
@@ -494,6 +641,9 @@ describe("entity repositories", () => {
         getUi: vi.fn().mockResolvedValue({ pages: [], pluginId: "core-tools" }),
         install: vi.fn().mockResolvedValue({ id: "core-tools" }),
         list: vi.fn().mockResolvedValue([]),
+        listPageSections: vi.fn().mockResolvedValue([]),
+        listSessionBehaviors: vi.fn().mockResolvedValue([]),
+        listSidebarPages: vi.fn().mockResolvedValue([]),
         listSlotContributions: vi.fn().mockResolvedValue([]),
         status: vi.fn().mockResolvedValue({ status: "ready" }),
         repoTags: vi.fn().mockResolvedValue(["v0.1.0"]),
@@ -538,6 +688,23 @@ describe("entity repositories", () => {
             tags: ["shinsekai"],
           },
         }),
+        runPageSectionAction: vi.fn().mockResolvedValue({
+          kind: "success",
+          message: "ok",
+          result: {},
+          section: {
+            id: "sec",
+            navLabel: "Sec",
+            order: 1,
+            page: "system",
+            pluginId: "core-tools",
+            pluginVersion: "1.0",
+            renderer: "schema",
+            slot: "main",
+            title: "Sec",
+            description: "",
+          },
+        }),
         runUiAction: vi.fn().mockResolvedValue({
           message: "ok",
           page: {
@@ -556,6 +723,22 @@ describe("entity repositories", () => {
           kind: "success",
           message: "ok",
           pluginId: "core-tools",
+        }),
+        savePageSectionValues: vi.fn().mockResolvedValue({
+          kind: "success",
+          message: "saved",
+          section: {
+            id: "sec",
+            navLabel: "Sec",
+            order: 1,
+            page: "system",
+            pluginId: "core-tools",
+            pluginVersion: "1.0",
+            renderer: "schema",
+            slot: "main",
+            title: "Sec",
+            description: "",
+          },
         }),
         saveUiConfig: vi.fn().mockResolvedValue({ message: "ok", values: {} }),
         setEnabled: vi.fn().mockResolvedValue({ id: "core-tools" }),
@@ -602,6 +785,11 @@ describe("entity repositories", () => {
       manifest: { id: "custom", name: { en: "Custom" }, schema: 1, tokens: {} },
     });
     await chat.deleteChatTheme("uploaded");
+    await chat.listChatThemeAssets("custom");
+    await chat.uploadChatThemeAsset("custom", new File(["x"], "bg.png", { type: "image/png" }), "assets/bg.png");
+    await chat.deleteChatThemeAsset("custom", "assets/bg.png");
+    await chat.exportChatTheme("custom");
+    await chat.generateChatTheme({ mode: "fresh", prompt: "Hoshina starlight" });
     expect(chat.subscribeChatEvents(listener)).toBe(unsubscribe);
     expect(platform.chat.getRuntimeStatus).toHaveBeenCalledTimes(1);
     await effects.listEffects();
@@ -657,7 +845,12 @@ describe("entity repositories", () => {
     await plugin.runAppUpdate({ refKind: "tag", tagName: "v0.1.0" }, taskOptions);
     await plugin.installPlugin({ source: "repo", tagName: "v0.1.0" }, taskOptions);
     await plugin.listPluginSlotContributions();
+    await plugin.listPluginSessionBehaviors();
     await plugin.runPluginSlotContribution("core-tools", "demo");
+    await plugin.listPluginSidebarPages();
+    await plugin.listPluginPageSections({ entityId: "Alice", entityType: "character", page: "characters" });
+    await plugin.savePluginSectionValues("core-tools", "sec", { flag: true }, { page: "system" });
+    await plugin.runPluginSectionAction("core-tools", "sec", "sync", { flag: true }, { page: "system" });
     await plugin.setPluginEnabled("core-tools", false);
     await plugin.uninstallPlugin("core-tools");
     await plugin.getMcpConfig();
@@ -682,6 +875,7 @@ describe("entity repositories", () => {
     expect(platform.chat.resumeLast).toHaveBeenNthCalledWith(3, taskOptions, { enableMobileAccess: false });
     expect(platform.runtime.installMissingDependency).toHaveBeenCalledWith({ moduleName: "mem0" }, taskOptions);
     expect(platform.chat.uploadTheme).toHaveBeenCalledWith(themeArchive);
+    expect(platform.chat.generateTheme).toHaveBeenCalledWith({ mode: "fresh", prompt: "Hoshina starlight" });
     expect(platform.effects.uploadAudio).toHaveBeenCalledWith({
       audioTags: "spark",
       name: "Spark",
@@ -690,6 +884,7 @@ describe("entity repositories", () => {
     expect(platform.logs.import).toHaveBeenCalledWith(["/tmp/shinsekai.log"]);
     expect(platform.logs.import).toHaveBeenCalledTimes(2);
     expect(platform.plugins.status).toHaveBeenCalledTimes(1);
+    expect(platform.plugins.listSessionBehaviors).toHaveBeenCalledTimes(1);
     expect(platform.plugins.appUpdateRun).toHaveBeenCalledWith({ refKind: "tag", tagName: "v0.1.0" }, taskOptions);
     expect(platform.plugins.install).toHaveBeenCalledWith({ source: "repo", tagName: "v0.1.0" }, taskOptions);
     expect(platform.mcp.previewTools).toHaveBeenCalledWith(sampleMcpConfig, taskOptions);

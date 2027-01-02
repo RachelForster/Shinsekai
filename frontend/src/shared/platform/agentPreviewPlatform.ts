@@ -1,11 +1,23 @@
+import { translateRuntimeMessage } from "../i18n/runtimeLanguage";
 import { PlatformRequestError } from "./errors";
-import type { AgentEvent, AgentPlatform, AgentSession, AgentTask, AgentTaskStatus } from "./agentTypes";
+import type {
+  AgentApprovalLevel,
+  AgentEvent,
+  AgentOrigin,
+  AgentPlatform,
+  AgentSession,
+  AgentTask,
+  AgentTaskStatus,
+} from "./agentTypes";
+import { createPreviewSubscriptions } from "./agentPreviewSubscriptions";
+import { withPreviewFallback } from "./slices/previewFallback";
 
 export function createAgentPreviewPlatform(): AgentPlatform {
   const sessions: AgentSession[] = [];
   const tasks: AgentTask[] = [];
   const events = new Map<string, AgentEvent[]>();
   const closed = new Set<string>();
+  let approvalLevel: AgentApprovalLevel = "manual";
   const terminal = (status: AgentTaskStatus) => ["succeeded", "failed", "cancelled", "interrupted"].includes(status);
   const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
   const snapshot = () => ({
@@ -16,6 +28,7 @@ export function createAgentPreviewPlatform(): AgentPlatform {
     modelRef: "preview-model",
     configurationChanged: false,
     queuePaused: false,
+    approvalLevel,
     error: null,
     preview: true,
   });
@@ -35,10 +48,71 @@ export function createAgentPreviewPlatform(): AgentPlatform {
       payload,
     });
   };
-  return {
+  const begin = (sessionId: string, input: { requestId: string; text: string }, origin?: AgentOrigin) => {
+    const task: AgentTask = {
+      taskId: `at_${crypto.randomUUID()}`,
+      sessionId,
+      requestId: input.requestId,
+      input: { text: input.text },
+      status: "running",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      error: null,
+      result: null,
+      origin,
+    };
+    tasks.push(task);
+    events.set(task.taskId, []);
+    append(task, "task.status", { status: "running" });
+    append(task, "activity.updated", {
+      activityId: "preview-reply",
+      kind: "model",
+      name: "thinking",
+      status: "running",
+      target: "",
+    });
+    const text = translateRuntimeMessage("plat.preview.agent.reply");
+    setTimeout(() => {
+      if (!terminal(task.status)) {
+        append(task, "activity.updated", {
+          activityId: "preview-reply",
+          kind: "model",
+          name: "responding",
+          status: "running",
+          target: "",
+        });
+        append(task, "message.delta", { messageId: "reply", delta: text.slice(0, 30) });
+      }
+    }, 150);
+    setTimeout(() => {
+      if (terminal(task.status)) return;
+      append(task, "message.completed", { messageId: "reply", text });
+      append(task, "activity.updated", {
+        activityId: "preview-reply",
+        kind: "model",
+        name: "responding",
+        status: "succeeded",
+        target: "",
+      });
+      task.status = "succeeded";
+      task.updatedAt = new Date().toISOString();
+      task.result = { summary: text, artifacts: [], effects: [], warnings: [] };
+      append(task, "task.completed", { status: "succeeded", result: task.result });
+    }, 650);
+    return task;
+  };
+  const talk = { conversationId: "preview-talk", branchId: "main" };
+  const talkTasks = () => tasks.filter((item) => item.origin?.conversationId === talk.conversationId);
+  return withPreviewFallback<AgentPlatform>("agent", {
     runtime: async () => snapshot(),
     start: async () => snapshot(),
     resumeQueue: async () => snapshot(),
+    setApprovalLevel: async (level, confirmed) => {
+      if (level === "full" && !confirmed) throw new PlatformRequestError("Not confirmed", 400, "INVALID_REQUEST");
+      approvalLevel = level;
+      return snapshot();
+    },
+    ...createPreviewSubscriptions(),
     listBackends: async () => ({
       backends: [
         {
@@ -86,58 +160,45 @@ export function createAgentPreviewPlatform(): AgentPlatform {
       }
       if (closed.has(sessionId) || !sessions.some((item) => item.sessionId === sessionId))
         throw new PlatformRequestError("Session not found", 400, "INVALID_REQUEST");
-      const task: AgentTask = {
-        taskId: `at_${crypto.randomUUID()}`,
-        sessionId,
-        requestId: input.requestId,
-        input: { text: input.text },
-        status: "running",
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        error: null,
-        result: null,
-      };
-      tasks.push(task);
-      events.set(task.taskId, []);
-      append(task, "task.status", { status: "running" });
-      append(task, "activity.updated", {
-        activityId: "preview-reply",
-        kind: "model",
-        name: "thinking",
-        status: "running",
-        target: "",
-      });
-      const text =
-        "这是助手聊天的浏览器预览。连接新世界应用后，可以使用已配置的模型与助手对话。\n\nThis is a browser preview. Connect to the Shinsekai app to chat with your configured model.";
-      setTimeout(() => {
-        if (!terminal(task.status)) {
-          append(task, "activity.updated", {
-            activityId: "preview-reply",
-            kind: "model",
-            name: "responding",
-            status: "running",
-            target: "",
-          });
-          append(task, "message.delta", { messageId: "reply", delta: text.slice(0, 30) });
-        }
-      }, 150);
-      setTimeout(() => {
-        if (terminal(task.status)) return;
-        append(task, "message.completed", { messageId: "reply", text });
-        append(task, "activity.updated", {
-          activityId: "preview-reply",
-          kind: "model",
-          name: "responding",
-          status: "succeeded",
-          target: "",
-        });
-        task.status = "succeeded";
-        task.updatedAt = new Date().toISOString();
-        task.result = { summary: text, artifacts: [], effects: [], warnings: [] };
-        append(task, "task.completed", { status: "succeeded", result: task.result });
-      }, 650);
+      const task = begin(sessionId, input);
       return { taskId: task.taskId, status: task.status };
     },
+    // Role chats never delegate in preview or standalone mode, so the stage shows no cards.
+    listChatTasks: async () => {
+      throw new PlatformRequestError("Agent runtime is unavailable", 503, "BACKEND_UNAVAILABLE");
+    },
+    replayChatTask: async () => {
+      throw new PlatformRequestError("Agent runtime is unavailable", 503, "BACKEND_UNAVAILABLE");
+    },
+    // The sample character answers small talk itself and hands a question over.
+    talkToCharacter: async ({ text }) => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      // A greeting is answered, anything longer is a job.
+      if (text.length < 10) return { reply: translateRuntimeMessage("plat.preview.talk.reply", { text }) };
+      begin(
+        "preview-talk",
+        { requestId: crypto.randomUUID(), text },
+        {
+          kind: "roleplay",
+          callerId: "roleplay:preview",
+          ...talk,
+          chatInstanceId: "preview",
+          sourceTurnId: "preview",
+          contextEpoch: 0,
+        },
+      );
+      return { reply: translateRuntimeMessage("plat.preview.talk.handedOver") };
+    },
+    tellTalkResult: async (taskId) => ({
+      reply: getTask(taskId).status === "succeeded" ? translateRuntimeMessage("plat.preview.talk.result") : "",
+    }),
+    leaveTalk: async () => {
+      for (const task of talkTasks()) if (!terminal(task.status)) task.status = "cancelled";
+    },
+    listTalkTasks: async () => ({
+      scope: talk,
+      tasks: clone(talkTasks()),
+    }),
     getTask: async (taskId) => clone(getTask(taskId)),
     readEvents: async (taskId, afterSeq) => {
       getTask(taskId);
@@ -159,5 +220,5 @@ export function createAgentPreviewPlatform(): AgentPlatform {
     readArtifact: async () => {
       throw new PlatformRequestError("Artifact not found", 400, "INVALID_REQUEST");
     },
-  };
+  });
 }

@@ -3,16 +3,21 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import ExitStack
+from typing import Any
 
 from ai.llm.dialog_repair import repair_dialog_output
 from ai.llm.request_runner import RequestRunner, RequestedRound
+from ai.llm.template.integrations.localization import LocaleInput
 from ai.llm.tool_session import ToolSession
-from core.messaging.dialog_output import has_valid_dialog_output
+from core.chat_history.identity import CHAT_OUTPUT_FORMAT
+from core.messaging.dialog_output import has_valid_dialog_output, is_silent_dialog_output
+from ai.llm.formats import resolve_dialog_format
 from core.messaging.stream_events import STREAM_DIALOG_REPAIR_KEY, STREAM_REASONING_DELTA_KEY
+from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID
 from sdk.adapters.llm import LLMAdapter
-from sdk.llm_response import ChatResponse
+from sdk.adapters.llm_response import ChatResponse
 
 
 class ChatLoop:
@@ -20,7 +25,10 @@ class ChatLoop:
         self, adapter: LLMAdapter, tools: ToolSession,
         requests: RequestRunner, *, cancelled: Callable[[], bool],
         append_message: Callable[..., None], generation_config: dict,
-        media_selection_mode: str, logger,
+        media_selection_mode: str, logger, locale: LocaleInput = None,
+        speaker_requires_media: Callable[[str], bool] | None = None,
+        bound_speakers: Sequence[str] = (),
+        output_format: str = DEFAULT_DIALOG_FORMAT_ID,
     ) -> None:
         self.adapter = adapter
         self.append_message = append_message
@@ -30,16 +38,51 @@ class ChatLoop:
         self.generation_config = generation_config
         self.media_selection_mode = media_selection_mode
         self.logger = logger
+        self.locale = locale
+        self.speaker_requires_media = speaker_requires_media
+        self.bound_speakers: tuple[str, ...] = tuple(bound_speakers)
+        self.dialog_format = resolve_dialog_format(output_format)
+        self.output_format = self.dialog_format.format_id
 
-    def _request(self, stream: bool, kwargs: dict) -> RequestedRound:
-        return self.requests.request(stream=stream, generation_kwargs={**self.generation_config, **kwargs})
+    def _request(
+        self,
+        stream: bool,
+        kwargs: dict,
+        *,
+        dialog_output_required: bool = False,
+    ) -> RequestedRound:
+        merged = {**self.generation_config, **kwargs}
+        if dialog_output_required and "response_format" not in merged:
+            if self.dialog_format.api_response_format is not None:
+                merged["response_format"] = dict(self.dialog_format.api_response_format)
+            elif self.dialog_format.format_id != DEFAULT_DIALOG_FORMAT_ID:
+                # OpenAIAdapter defaults omitted response_format to json_object; keep
+                # non-JSON custom plugin formats on plain text unless overridden.
+                merged["response_format"] = {"type": "text"}
+        try:
+            return self.requests.request(
+                stream=stream,
+                generation_kwargs=merged,
+                normalize_output_format=dialog_output_required,
+            )
+        except TypeError:
+            return self.requests.request(stream=stream, generation_kwargs=merged)
 
-    def _persist_assistant(self, response: ChatResponse) -> bool:
+    def _persist_assistant(
+        self,
+        response: ChatResponse,
+        *,
+        dialog_output_required: bool = False,
+        assistant_metadata: Mapping[str, Any] | None = None,
+    ) -> bool:
         if self.cancelled():
             return False
-        metadata = self.adapter.assistant_message_metadata(response.reasoning)
+        metadata = dict(self.adapter.assistant_message_metadata(response.reasoning) or {})
         if not response.content.strip() and not metadata:
             return False
+        if dialog_output_required and response.content.strip():
+            metadata[CHAT_OUTPUT_FORMAT] = self.output_format
+            metadata.update(assistant_metadata or {})  # e.g. the playback-pending mark of a dialog reply
         self.append_message("assistant", response.content, **metadata)
         return True
 
@@ -64,11 +107,25 @@ class ChatLoop:
             self.adapter, response.content, request.context.messages,
             request.context.generation_kwargs, cancelled=self.cancelled,
             event_logger=self.logger, media_selection_mode=self.media_selection_mode,
+            speaker_requires_media=self.speaker_requires_media,
+            bound_speakers=self.bound_speakers,
+            output_format_id=self.output_format, locale=self.locale,
         )
 
-    def sync(self, *, dialog_output_required: bool = False, **kwargs) -> str:
+    def _silent(self, response: ChatResponse, silence_allowed: bool) -> bool:
+        """A turn that may stay silent said nothing: no repair, nothing to keep."""
+        return silence_allowed and is_silent_dialog_output(response.content, format_id=self.output_format)
+
+    def sync(
+        self, *, dialog_output_required: bool = False, silence_allowed: bool = False,
+        assistant_metadata: Mapping[str, Any] | None = None, **kwargs,
+    ) -> str:
         while True:
-            request = self._request(False, kwargs)
+            request = self._request(
+                False,
+                kwargs,
+                dialog_output_required=dialog_output_required,
+            )
             if not request.response:
                 self.requests.complete(request, outcome="no_response")
                 return ""
@@ -85,20 +142,38 @@ class ChatLoop:
                 if self.cancelled():
                     return ""
                 continue
+            if self._silent(response, silence_allowed):
+                return response.content
             if dialog_output_required:
                 self._repair(response, request)
             if self.cancelled():
                 return ""
-            self._persist_assistant(response)
+            self._persist_assistant(
+                response,
+                dialog_output_required=dialog_output_required,
+                assistant_metadata=assistant_metadata,
+            )
             return response.content
 
-    def stream(self, *, dialog_output_required: bool = False, **kwargs) -> Iterator[str | dict[str, str]]:
+    def stream(
+        self, *, dialog_output_required: bool = False, silence_allowed: bool = False,
+        assistant_metadata: Mapping[str, Any] | None = None, **kwargs,
+    ) -> Iterator[str | dict[str, str]]:
         while True:
             if self.tools._current_tool_definitions() and not self.adapter.supports_streaming_tools:
                 # Preserve the public stream contract while retaining provider metadata.
-                yield from self.sync(dialog_output_required=dialog_output_required, **kwargs)
+                yield from self.sync(
+                    dialog_output_required=dialog_output_required,
+                    silence_allowed=silence_allowed,
+                    assistant_metadata=assistant_metadata,
+                    **kwargs,
+                )
                 return
-            request = self._request(True, kwargs)
+            request = self._request(
+                True,
+                kwargs,
+                dialog_output_required=dialog_output_required,
+            )
             if request.response is None:
                 self.requests.complete(request, outcome="no_response")
                 return
@@ -142,16 +217,28 @@ class ChatLoop:
                 if self.cancelled():
                     return
                 continue
+            if self._silent(response, silence_allowed):
+                return
             needs_repair = dialog_output_required and not has_valid_dialog_output(
-                response.content, media_selection_mode=self.media_selection_mode,
+                response.content,
+                media_selection_mode=self.media_selection_mode,
+                speaker_requires_media=self.speaker_requires_media,
+                format_id=self.output_format,
             )
             if needs_repair:
                 self._repair(response, request)
             if self.cancelled():
                 return
-            persisted = self._persist_assistant(response)
+            persisted = self._persist_assistant(
+                response,
+                dialog_output_required=dialog_output_required,
+                assistant_metadata=assistant_metadata,
+            )
             if persisted and needs_repair and has_valid_dialog_output(
-                response.content, media_selection_mode=self.media_selection_mode,
+                response.content,
+                media_selection_mode=self.media_selection_mode,
+                speaker_requires_media=self.speaker_requires_media,
+                format_id=self.output_format,
             ):
                 yield {STREAM_DIALOG_REPAIR_KEY: response.content}
             return

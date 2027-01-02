@@ -37,6 +37,7 @@ import {
   AsyncButton,
   Button,
   EmptyState,
+  FieldHelpTooltip,
   FilePicker,
   QueryErrorState,
   Select,
@@ -78,8 +79,20 @@ export function ChatLauncherPage() {
   const sessionFetched = sessionQuery.isFetched;
   const appConfig = configQuery.data;
   const [templateId, setTemplateId] = useState("");
-  const [backgroundName, setBackgroundName] = useState(TRANSPARENT_BACKGROUND_NAME);
   const [backgroundNames, setBackgroundNames] = useState<string[]>([TRANSPARENT_BACKGROUND_NAME]);
+  const backgroundName = backgroundNames[0] || TRANSPARENT_BACKGROUND_NAME;
+  const toggleBackgroundName = (name: string) => {
+    if (name === TRANSPARENT_BACKGROUND_NAME) {
+      setBackgroundNames([TRANSPARENT_BACKGROUND_NAME]);
+      return;
+    }
+    setBackgroundNames((current) => {
+      const next = current.includes(name) ? current.filter((item) => item !== name) : [...current, name];
+      const unique = [...new Set(next)];
+      const opaque = unique.filter((item) => item !== TRANSPARENT_BACKGROUND_NAME);
+      return opaque.length ? opaque : [TRANSPARENT_BACKGROUND_NAME];
+    });
+  };
   const [selectedEffects, setSelectedEffects] = useState<string[]>([]);
   const [selectedCharacters, setSelectedCharacters] = useState<string[]>([]);
   const [historyPath, setHistoryPath] = useState("");
@@ -92,10 +105,20 @@ export function ChatLauncherPage() {
 
   const selectedTemplate = templates.find((template) => template.id === templateId) ?? templates[0];
   const activeTemplateId = selectedTemplate?.id ?? "";
+  const backgroundsLoaded = backgroundsQuery.isFetched;
   const backgroundOptions = useMemo(() => {
     const names = backgrounds.map((background) => background.name);
-    return names.includes(TRANSPARENT_BACKGROUND_NAME) ? names : [...names, TRANSPARENT_BACKGROUND_NAME];
-  }, [backgrounds]);
+    const withTransparent = names.includes(TRANSPARENT_BACKGROUND_NAME)
+      ? names
+      : [...names, TRANSPARENT_BACKGROUND_NAME];
+    if (!backgroundsLoaded) {
+      const missing = backgroundNames.filter((name) => name && !withTransparent.includes(name));
+      if (missing.length) {
+        return [...missing, ...withTransparent];
+      }
+    }
+    return withTransparent;
+  }, [backgroundNames, backgrounds, backgroundsLoaded]);
   const failedQuery = [charactersQuery, backgroundsQuery, templatesQuery, sessionQuery, configQuery].find(
     (query) => query.isError,
   );
@@ -107,16 +130,21 @@ export function ChatLauncherPage() {
     if (!templateId && templates[0]) {
       setTemplateId(templates[0].id);
     }
-    if (!backgroundName || !backgroundOptions.includes(backgroundName)) {
-      setBackgroundName(TRANSPARENT_BACKGROUND_NAME);
-      setBackgroundNames([TRANSPARENT_BACKGROUND_NAME]);
+    if (backgroundsLoaded) {
+      setBackgroundNames((current) => {
+        const next = current.filter((name) => backgroundOptions.includes(name));
+        if (next.length === current.length) {
+          return current;
+        }
+        return next.length ? next : [TRANSPARENT_BACKGROUND_NAME];
+      });
     }
     if (!sessionRestored && !selectedCharacters.length && characters[0]) {
       setSelectedCharacters([characters[0].name]);
     }
   }, [
-    backgroundName,
     backgroundOptions,
+    backgroundsLoaded,
     characters,
     selectedCharacters.length,
     sessionRestored,
@@ -145,7 +173,6 @@ export function ChatLauncherPage() {
       Array.isArray(launchSession.backgroundNames) && launchSession.backgroundNames.length
         ? launchSession.backgroundNames
         : [launchSession.background || TRANSPARENT_BACKGROUND_NAME];
-    setBackgroundName(restoredBackgrounds[0] || TRANSPARENT_BACKGROUND_NAME);
     setBackgroundNames(restoredBackgrounds);
     setSelectedEffects(Array.isArray(launchSession.effectNames) ? launchSession.effectNames : []);
     setSelectedCharacters(Array.isArray(launchSession.selectedCharacters) ? launchSession.selectedCharacters : []);
@@ -236,9 +263,9 @@ export function ChatLauncherPage() {
   };
 
   const launchMutation = useMutation({
-    mutationFn: async (payload: ChatLaunchPayload) => {
+    // The click passes the session in: this function can still belong to the render before the one on screen.
+    mutationFn: async ({ payload, session }: { payload: ChatLaunchPayload; session: TemplateLaunchSession }) => {
       return runChatInitialization(async (options) => {
-        const session = buildSession();
         const savedSession = await saveTemplateSession(session);
         queryClient.setQueryData([...templatesQueryKey, "session"], savedSession);
         const snapshot = await launchChat(synchronizeChatLaunchPayloadWithSession(payload, savedSession), options);
@@ -286,7 +313,7 @@ export function ChatLauncherPage() {
       showToast({ kind: "error", message: t("launch.emptyBody"), title: t("launch.toast.failed") });
       return;
     }
-    launchMutation.mutate({
+    const payload: ChatLaunchPayload = {
       backgroundName,
       backgroundNames,
       characters: selectedCharacters,
@@ -302,7 +329,8 @@ export function ChatLauncherPage() {
       templateId: activeTemplateId,
       templateName: selectedTemplate.name,
       useCg,
-    });
+    };
+    launchMutation.mutate({ payload, session: buildSession() });
   };
 
   return (
@@ -376,11 +404,9 @@ export function ChatLauncherPage() {
               <span className="field-row__control">
                 <Select
                   aria-label={t("launch.background")}
-                  onChange={(event) => {
-                    setBackgroundName(event.target.value);
-                    setBackgroundNames([event.target.value]);
-                  }}
-                  value={backgroundName}
+                  multiple
+                  onChange={(event) => toggleBackgroundName(event.currentTarget.value)}
+                  value={backgroundNames}
                 >
                   {backgroundOptions.map((name) => (
                     <option key={name} value={name}>
@@ -390,10 +416,17 @@ export function ChatLauncherPage() {
                 </Select>
               </span>
             </label>
-            <label className="field-row">
-              <span className="field-row__label">{t("launch.character")}</span>
+            <div className="field-row">
+              <span className="field-row__label">
+                <label className="field-row__label-text" htmlFor="launch-characters">
+                  {t("launch.character")}
+                </label>
+                <FieldHelpTooltip id="launch-characters-help" text={t("launch.historyHelp")} />
+              </span>
               <span className="field-row__control">
                 <Select
+                  aria-describedby="launch-characters-help"
+                  id="launch-characters"
                   multiple
                   onChange={(event) =>
                     updateSelectedCharacters(Array.from(event.currentTarget.selectedOptions).map((item) => item.value))
@@ -406,9 +439,8 @@ export function ChatLauncherPage() {
                     </option>
                   ))}
                 </Select>
-                <span className="field-row__help">{t("launch.historyHelp")}</span>
               </span>
-            </label>
+            </div>
             {effects.length > 0 ? (
               <label className="field-row">
                 <span className="field-row__label">{t("template.field.effectName")}</span>

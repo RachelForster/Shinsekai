@@ -1,11 +1,18 @@
 import type { PropsWithChildren } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { chatRuntimeStatusQueryKey } from "../../../entities/chat/repository";
 import { closeChatRuntime } from "../../../features/chat-startup/runtimeState";
 import { useChatLaunchGuard } from "../../../features/chat-startup/useChatLaunchGuard";
+import { P2pConnectionManager } from "../../../shared/platform/p2pConnectionManager";
+import { resetPlatformForModeSwitch } from "../../../shared/platform/platform";
+import {
+  clearActiveRemoteEndpoint,
+  saveRemoteBridgeConfig,
+  setActiveRemoteEndpoint,
+} from "../../../shared/platform/runtimeTarget";
 import type { ChatSnapshot } from "../../../shared/platform/types";
 
 const mocks = vi.hoisted(() => ({
@@ -34,10 +41,22 @@ function createWrapper() {
   return { client, Wrapper };
 }
 
+function connectByP2p() {
+  saveRemoteBridgeConfig({ mode: "remote-pc", pcEndpointId: "pc", transportType: "iroh", userDisconnected: false });
+  setActiveRemoteEndpoint({ apiBase: "http://127.0.0.1:9", token: "test", pathType: "direct" });
+}
+
+function returnToForeground() {
+  focusManager.setFocused(false);
+  focusManager.setFocused(true);
+}
+
 describe("useChatLaunchGuard", () => {
   beforeEach(() => {
     mocks.closeChat.mockReset();
     mocks.getChatRuntimeStatus.mockReset();
+    localStorage.clear();
+    clearActiveRemoteEndpoint();
     mocks.getChatRuntimeStatus.mockResolvedValue({
       chatProcessRunning: false,
       chatRuntimeClosing: false,
@@ -47,6 +66,7 @@ describe("useChatLaunchGuard", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    focusManager.setFocused(undefined);
   });
 
   it("queries once while idle and does not keep polling", async () => {
@@ -58,6 +78,68 @@ describe("useChatLaunchGuard", () => {
     expect(mocks.getChatRuntimeStatus).toHaveBeenCalledTimes(1);
 
     await act(() => vi.advanceTimersByTimeAsync(3_600));
+    expect(mocks.getChatRuntimeStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps looking on a phone connected to a computer, where a chat may start any time", async () => {
+    vi.useFakeTimers();
+    connectByP2p();
+    const { Wrapper } = createWrapper();
+    const { result } = renderHook(() => useChatLaunchGuard(), { wrapper: Wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(result.current.runtimeState).toBe("idle");
+
+    mocks.getChatRuntimeStatus.mockResolvedValue({
+      chatProcessRunning: true,
+      chatRuntimeClosing: false,
+      state: "running",
+    });
+    await act(() => vi.advanceTimersByTimeAsync(5_100));
+    expect(result.current.runtimeState).toBe("running");
+  });
+
+  it("stops looking once the phone is disconnected, though the computer stays paired", async () => {
+    vi.useFakeTimers();
+    connectByP2p();
+    const { Wrapper } = createWrapper();
+    renderHook(() => useChatLaunchGuard(), { wrapper: Wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    await act(async () => {
+      await new P2pConnectionManager({ resetPlatform: resetPlatformForModeSwitch }).disconnectManual();
+    });
+    await act(() => vi.advanceTimersByTimeAsync(5_100));
+    const calls = mocks.getChatRuntimeStatus.mock.calls.length;
+
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    act(returnToForeground);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(mocks.getChatRuntimeStatus).toHaveBeenCalledTimes(calls);
+  });
+
+  it("stops looking at a LAN address that does not answer until the app returns to the foreground", async () => {
+    vi.useFakeTimers();
+    saveRemoteBridgeConfig({ mode: "remote-pc", transportType: "lan", url: "http://192.168.1.20:8787" });
+    const { Wrapper } = createWrapper();
+    renderHook(() => useChatLaunchGuard(), { wrapper: Wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    mocks.getChatRuntimeStatus.mockRejectedValue(new Error("offline"));
+    await act(() => vi.advanceTimersByTimeAsync(5_100));
+    expect(mocks.getChatRuntimeStatus).toHaveBeenCalledTimes(2);
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(mocks.getChatRuntimeStatus).toHaveBeenCalledTimes(2);
+
+    act(returnToForeground);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(mocks.getChatRuntimeStatus).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not ask again on returning to the foreground without a computer", async () => {
+    vi.useFakeTimers();
+    const { Wrapper } = createWrapper();
+    renderHook(() => useChatLaunchGuard(), { wrapper: Wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    act(returnToForeground);
+    await act(() => vi.advanceTimersByTimeAsync(0));
     expect(mocks.getChatRuntimeStatus).toHaveBeenCalledTimes(1);
   });
 

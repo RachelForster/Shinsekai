@@ -21,6 +21,7 @@ class ImportSource:
     name: str
     kind: str
     units: tuple[str, ...]
+    direct_entries: tuple[str, ...] = ()
 
 
 def _read_supported_text(path: Path) -> str:
@@ -96,10 +97,44 @@ def prepare_import_sources(
     *,
     source_root: str | Path,
 ) -> tuple[ImportSource, ...]:
-    """Read TXT or chat-history JSON sources without AI or target-specific state."""
+    """Read TXT, Lorebook JSON, or chat-history JSON sources without AI or target-specific state."""
+    from core.knowledge.lorebook import extract_lorebook_from_payload, format_lorebook_entry
+    from sdk.exception import AppError
+
     sources: list[ImportSource] = []
     for path in _normalized_paths(paths, source_root=source_root):
-        units = _source_turns(path, _read_supported_text(path))
+        text = _read_supported_text(path)
+        if path.suffix.lower() == ".json":
+            try:
+                payload = json.loads(text)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"JSON 历史消息格式无效：{path.name}（第 {exc.lineno} 行）") from exc
+            book = extract_lorebook_from_payload(payload, fallback_name=path.stem)
+            if book is not None:
+                entries = tuple(
+                    formatted
+                    for entry in book.entries
+                    if (formatted := format_lorebook_entry(entry))
+                )
+                if not entries:
+                    raise AppError(
+                        "lorebook_empty",
+                        {"filename": path.name},
+                        fallback_message=f"No active lorebook entries found in {path.name}",
+                        http_status=400,
+                    )
+                sources.append(
+                    ImportSource(
+                        name=path.name,
+                        kind="lorebook",
+                        units=entries,
+                        direct_entries=entries,
+                    )
+                )
+                continue
+            units = tuple(history_payload_to_turns(payload))
+        else:
+            units = _source_turns(path, text)
         if not units:
             raise ValueError(f"没有从文件中识别到可提取的对话消息：{path.name}")
         sources.append(ImportSource(name=path.name, kind=path.suffix.lower()[1:], units=units))

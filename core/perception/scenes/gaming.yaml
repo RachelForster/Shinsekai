@@ -1,0 +1,63 @@
+scene_id: gaming
+title_key: perception.scene.gaming.title
+description_key: perception.scene.gaming.description
+delivery_hint_key: perception.delivery_exploration
+priority: 75
+selectable: true
+aliases:
+  - game
+  - combat
+  - exploration
+match_rules:
+  any_of:
+    - player_busy: true
+    - post_combat_breather: true
+    - has_active_game: true
+    - explicit_scenes: ["combat", "exploration"]
+    - cloud_scenes: ["combat", "exploration"]
+strategies:
+  mode_resolution:
+    id: auto_signal_heuristic
+    params:
+      hysteresis_sec: 6.0
+  ingestion:
+    id: visual_action
+    params:
+      vlm_diff_threshold: 0.04
+      min_vlm_interval_sec: 1.2
+      ocr_scope_mode: bottom
+      run_ocr: true
+  vlm_perception:
+    id: slim_2b_gguf
+    params:
+      max_tokens: 160
+  memory:
+    id: action_window
+    params:
+      live_window_sec: 45.0
+      max_text_items: 16
+      max_visual_beats: 8
+  freshness:
+    id: on_demand_sync_capture
+    params:
+      stale_after_sec: 1.2
+      max_wait_sec: 1.0
+  proactive:
+    - id: highlight_immediate
+      params:
+        ttl_sec: 15.0
+        min_salience: 0.60
+    - id: combat_breather
+      params:
+        ttl_sec: 10.0
+        urgent_threshold: 0.95
+        breather_salience_delta: -0.18
+    - id: strict_freshness_drop
+      params:
+        ttl_sec: 7.0
+        allow_without_audio: true
+        salience_delta: -0.12
+  context_render:
+    id: now_first_inverted_pyramid
+    params:
+      now_max_age_sec: 12.0

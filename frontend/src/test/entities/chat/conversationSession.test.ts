@@ -50,3 +50,41 @@ it("prefers saved editor options and uses backend defaults for older records", a
   prepare.mockResolvedValue({ characters: [], templateId: "", backgroundName: "", historyPath: "/saved" });
   expect(await getConversationSession("legacy")).toMatchObject({ useCot: false, useStat: true });
 });
+
+it("restores outputFormat from payload or editorSession and omits it for legacy records", async () => {
+  prepare.mockResolvedValueOnce({
+    characters: ["Alice"],
+    templateId: "",
+    backgroundName: "Observatory",
+    historyPath: "/saved",
+    outputFormat: "xml_v1",
+  });
+  expect((await getConversationSession("xml")).outputFormat).toBe("xml_v1");
+
+  prepare.mockResolvedValueOnce({
+    characters: ["Alice"],
+    templateId: "",
+    backgroundName: "Observatory",
+    historyPath: "/saved",
+    outputFormat: "json_v1",
+    editorSession: { outputFormat: "removed_plugin_fmt" },
+  });
+  expect((await getConversationSession("top-level-wins")).outputFormat).toBe("json_v1");
+
+  prepare.mockResolvedValueOnce({
+    characters: ["Alice"],
+    templateId: "",
+    backgroundName: "Observatory",
+    historyPath: "/saved",
+    editorSession: { outputFormat: "xml_v1" },
+  });
+  expect((await getConversationSession("editor-fallback")).outputFormat).toBe("xml_v1");
+
+  prepare.mockResolvedValueOnce({
+    characters: [],
+    templateId: "",
+    backgroundName: "",
+    historyPath: "/legacy",
+  });
+  expect("outputFormat" in (await getConversationSession("legacy-fmt"))).toBe(false);
+});

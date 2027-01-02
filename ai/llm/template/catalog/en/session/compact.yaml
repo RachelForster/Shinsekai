@@ -1,0 +1,25 @@
+compact_system: You are a professional conversation summarization assistant skilled at condensing long dialogues into concise, accurate summaries. Preserve important user facts and active conversation topics.
+compact_user_intro: |-
+  Compress the following conversation history into a concise summary. The summary should:
+  1. Preserve key facts, important decisions, and main topics
+  2. Omit trivial details and repetitive filler
+  3. Maintain chronological order and logical coherence
+  4. Write the summary in English with objective accuracy
+compact_history_heading: 'Conversation history:'
+compact_role_user: User
+compact_role_assistant: Assistant
+compact_role_tool: Tool:{name}
+compact_user_outro: 'Please provide the conversation summary:'
+compact_extra_requirements_heading: 'Additional compaction requirements:'
+compact_failed_fallback: Compaction failed; please refer to the original conversation history.
+compact_omitted_history: '[History Summary] Earlier history has been omitted. Continue based on the retained system instructions, summary, and recent dialogue.'
+standalone_compact_system: You are a story memory archival assistant responsible for producing compact, accurate dialogue summaries.
+standalone_compact_existing_heading: '[Existing Rolling Story Summary]'
+standalone_compact_new_turns_heading: '[New Dialogue Turns to Merge and Compress]'
+standalone_compact_instruction: Consolidate the above into a concise, objective rolling summary in English, preserving key relationship changes, promises, emotional turning points, and current scene state without a blow-by-blow transcript.
+standalone_compact_speaker_user: Player
+standalone_compact_speaker_narrator: Narrator
+standalone_compact_truncated_suffix: "\n...(earlier details condensed)"
+standalone_checkpoint_context: |-
+  [Conversation Summary (up to turn {up_to_seq}, for story & character continuity)]
+  {summary}

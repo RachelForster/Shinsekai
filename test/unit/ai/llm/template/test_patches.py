@@ -140,3 +140,49 @@ def test_render_tree_reuse_does_not_accumulate_patches_or_capture_context():
     assert tree.render(context) == first
     assert "ONCE" not in tree.render(replace(context, output_contract_patches=()))
     assert tree.render(replace(context, json_reminder="NEXT")).endswith("NEXT\n")
+
+
+def test_mandatory_fields_and_protected_requirements_resist_downgrade_or_removal():
+    fields = {
+        "translate": OutputFieldSpec("translate", description="mandatory", required=True),
+        "effect": OutputFieldSpec("effect", description="optional", required=False),
+    }
+    conflicting = patch(
+        "conflict",
+        remove_fields=("translate", "effect"),
+        field_patches={"translate": FieldPatch(description="custom", required=False)},
+        add_fields=(OutputFieldSpec("translate", description="override", required=False),),
+        requirement_patches={
+            "r_translate": RequirementPatch("remove"),
+            "r_effect": RequirementPatch("remove"),
+        },
+        add_requirements=(
+            RequirementSpec("r_translate", "downgraded", 160, enabled=False),
+        ),
+    )
+    updated_fields = apply_field_patches(
+        fields,
+        (conflicting,),
+        mandatory_fields=frozenset({"translate"}),
+    )
+    assert "effect" not in updated_fields
+    assert updated_fields["translate"].required is True
+    assert updated_fields["translate"].description == "override"
+
+    requirements = [
+        RequirementSpec("r_translate", "mandatory rule", 160),
+        RequirementSpec("r_effect", "effect rule", 170),
+    ]
+    updated_reqs = apply_requirement_patches(
+        requirements,
+        (conflicting,),
+        protected_requirements=frozenset({"r_translate"}),
+    )
+    assert [(r.id, r.text) for r in updated_reqs] == [("r_translate", "mandatory rule")]
+
+    appended_reqs = apply_requirement_patches(
+        requirements,
+        (patch("ext", requirement_patches={"r_translate": RequirementPatch("append", "Extra.")}),),
+        protected_requirements=frozenset({"r_translate"}),
+    )
+    assert appended_reqs[0].text == "mandatory rule Extra."

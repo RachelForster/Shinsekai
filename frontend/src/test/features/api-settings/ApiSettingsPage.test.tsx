@@ -9,8 +9,10 @@ import { setMobileAccessPreference } from "../../../features/mobile-access/useMo
 import { reloadPluginService } from "../../../features/plugin-manager/pluginReload";
 import { AppStateProvider } from "../../../shared/app-state/AppState";
 import { I18nProvider } from "../../../shared/i18n";
+import { PlatformRequestError } from "../../../shared/platform/errors";
 import { sampleConfig } from "../../../shared/platform/sampleData";
-import { FileBrowserProvider, ToastProvider } from "../../../shared/ui";
+import { ToastProvider } from "../../../shared/ui";
+import { stubViewport } from "../chat-workspace/viewport";
 
 const mocks = vi.hoisted(() => ({
   cancelTtsBundleDownload: vi.fn(),
@@ -29,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   saveSystemConfig: vi.fn(),
   showChatSurface: vi.fn(),
   testLlmConnection: vi.fn(),
+  testComfyuiConnection: vi.fn(),
   updateRuntimeStatusFromSnapshot: vi.fn(),
   useChatLaunchGuard: vi.fn(),
 }));
@@ -44,6 +47,7 @@ vi.mock("../../../entities/config/repository", () => ({
   saveApiConfig: (...args: unknown[]) => mocks.saveApiConfig(...args),
   saveSystemConfig: (...args: unknown[]) => mocks.saveSystemConfig(...args),
   testLlmConnection: (...args: unknown[]) => mocks.testLlmConnection(...args),
+  testComfyuiConnection: (...args: unknown[]) => mocks.testComfyuiConnection(...args),
   ttsBundleRecommendationQueryKey: ["tts", "bundleRecommendation"],
 }));
 
@@ -80,11 +84,9 @@ function renderPage(
   return render(
     <QueryClientProvider client={client}>
       <ToastProvider>
-        <FileBrowserProvider browse={vi.fn()}>
-          <AppStateProvider>
-            <I18nProvider language={language}>{children}</I18nProvider>
-          </AppStateProvider>
-        </FileBrowserProvider>
+        <AppStateProvider>
+          <I18nProvider language={language}>{children}</I18nProvider>
+        </AppStateProvider>
       </ToastProvider>
     </QueryClientProvider>,
   );
@@ -160,6 +162,52 @@ describe("ApiSettingsPage", () => {
     setMobileAccessPreference(false);
   });
 
+  it("saves the Q4 GGUF switch independently of the regular perception model", async () => {
+    const config = validAppConfig();
+    mocks.getAppConfig.mockResolvedValue({
+      ...config,
+      api_config: {
+        ...config.api_config,
+        perception_model: "custom-vision-model",
+        perception_use_gguf: false,
+      },
+    });
+    mocks.saveApiConfig.mockImplementation(async (api) => api);
+    renderPage();
+    await screen.findByRole("heading", { name: "AI 服务设置" });
+    const saveButton = screen.getByRole("button", { name: "保存" });
+    const resumeButton = screen.getByRole("button", { name: "加载上次聊天并启动" });
+    expect(resumeButton.parentElement).toBe(saveButton.parentElement);
+    expect(resumeButton.compareDocumentPosition(saveButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(screen.getByText("实时感知与游戏反应", { selector: "summary" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "使用 Q4 GGUF" }));
+    expect(screen.getByRole("checkbox", { name: "使用 Q4 GGUF" })).toBeChecked();
+    fireEvent.click(saveButton);
+    await waitFor(() =>
+      expect(mocks.saveApiConfig).toHaveBeenCalledWith(
+        expect.objectContaining({
+          perception_model: "custom-vision-model",
+          perception_use_gguf: true,
+        }),
+      ),
+    );
+  });
+
+  it.each([
+    ["a wide window", false, 1],
+    ["a phone, which has it on its settings screen", true, 0],
+  ])("offers the API usage in its header on %s", async (_where, phone, count) => {
+    stubViewport(phone);
+    try {
+      mocks.getAppConfig.mockResolvedValue(validAppConfig());
+      renderPage();
+      await screen.findByRole("button", { name: "保存" });
+      expect(screen.queryAllByRole("button", { name: "API 用量" })).toHaveLength(count);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("places vision understanding and long-term memory after TTS in the navigation and page", async () => {
     mocks.getAppConfig.mockResolvedValue(validAppConfig());
 
@@ -172,22 +220,26 @@ describe("ApiSettingsPage", () => {
         .getAllByRole("button")
         .map((button) => button.textContent),
     ).toEqual([
-      "界面语言",
-      "LLM API 配置",
-      "TTS 整合包",
+      "语言与外观",
+      "LLM",
+      "语音模块",
       "视觉理解",
+      "实时反应",
       "长期记忆",
       "资料检索",
-      "图像生成（T2I）",
-      "语音输入（ASR）",
+      "图像生成",
+      "语音输入",
+      "任务助手",
       "资源与说明",
     ]);
 
     const ttsSection = document.getElementById("api-tts")!;
     const visionSection = document.getElementById("api-vision")!;
+    const perceptionSection = document.getElementById("api-perception")!;
     const memorySection = document.getElementById("api-memory")!;
     expect(ttsSection.compareDocumentPosition(visionSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(visionSection.compareDocumentPosition(memorySection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(visionSection.compareDocumentPosition(perceptionSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(perceptionSection.compareDocumentPosition(memorySection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("shows a newly loaded ASR adapter and its fields when returning to settings after plugin reload", async () => {
@@ -422,7 +474,7 @@ describe("ApiSettingsPage", () => {
     const languageField = screen.getByText("Interface language", { selector: ".field-row__label" }).closest("label");
     expect(languageField).not.toBeNull();
     fireEvent.click(within(languageField!).getByRole("combobox"));
-    fireEvent.click(screen.getByRole("option", { name: "Japanese" }));
+    fireEvent.click(screen.getByRole("option", { name: "日本語" }));
 
     await waitFor(() => expect(mocks.saveSystemConfig).toHaveBeenCalledTimes(2));
     expect(mocks.saveSystemConfig.mock.calls[1]?.[0]).toEqual(
@@ -601,6 +653,62 @@ describe("ApiSettingsPage", () => {
     );
   });
 
+  it("follows LLM changes in automatic vision mode without creating a separate model override", async () => {
+    const config = validAppConfig();
+    mocks.getAppConfig.mockResolvedValue({
+      ...config,
+      api_config: {
+        ...config.api_config,
+        vision_provider: "auto",
+        vision_model: {},
+        llm_api_key: { Deepseek: "deep-key", ChatGPT: "chat-key" },
+        llm_model: { Deepseek: "deep-current", ChatGPT: "chat-current" },
+      },
+    });
+    renderPage();
+    await screen.findByRole("heading", { name: "AI 服务设置" });
+    expect(screen.getByText(/当前跟随 Deepseek，视觉模型：deep-current/)).toBeInTheDocument();
+    fireEvent.change(screen.getByDisplayValue("Deepseek"), { target: { value: "ChatGPT" } });
+    expect(screen.getByText(/当前跟随 ChatGPT，视觉模型：chat-current/)).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "视觉适配器" })).toHaveTextContent("跟随 LLM（默认）");
+    mocks.saveApiConfig.mockImplementation(async (api) => api);
+    mocks.saveSystemConfig.mockImplementation(async (system) => system);
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() =>
+      expect(mocks.saveApiConfig).toHaveBeenCalledWith(
+        expect.objectContaining({ vision_provider: "auto", vision_model: {} }),
+      ),
+    );
+  });
+
+  it("preserves migration provenance and a newly explicit legacy model when saving", async () => {
+    const config = validAppConfig();
+    mocks.getAppConfig.mockResolvedValue({
+      ...config,
+      api_config: {
+        ...config.api_config,
+        vision_provider: "auto",
+        vision_config_version: 1,
+        vision_model: { deepseek: "deepseek-flash" },
+        llm_model: { Deepseek: "current-model" },
+      },
+    });
+    renderPage();
+    await screen.findByRole("heading", { name: "AI 服务设置" });
+    expect(screen.getByText(/当前跟随 Deepseek，视觉模型：deepseek-flash/)).toBeInTheDocument();
+    mocks.saveApiConfig.mockImplementation(async (api) => api);
+    mocks.saveSystemConfig.mockImplementation(async (system) => system);
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() =>
+      expect(mocks.saveApiConfig).toHaveBeenCalledWith(
+        expect.objectContaining({
+          vision_config_version: 1,
+          vision_model: { deepseek: "deepseek-flash" },
+        }),
+      ),
+    );
+  });
+
   it("downloads a TTS bundle and writes the returned provider path into the draft", async () => {
     mocks.getAppConfig.mockResolvedValue(validAppConfig());
     mocks.getTtsBundleRecommendation.mockResolvedValue({
@@ -628,11 +736,14 @@ describe("ApiSettingsPage", () => {
     renderPage();
 
     await screen.findByRole("heading", { name: "AI 服务设置" });
+    fireEvent.click(screen.getByRole("radio", { name: /本地 \/ 自建服务/ }));
     fireEvent.click(screen.getByRole("button", { name: "选择整合包" }));
 
     const dialog = await screen.findByRole("dialog", { name: "下载 TTS 整合包" });
-    expect(dialog).toHaveTextContent("NVIDIA RTX 5090 / 32 GB");
-    expect(dialog).toHaveTextContent("50 系显卡 GPT-SoVITS v2pro");
+    await waitFor(() => {
+      expect(dialog).toHaveTextContent("NVIDIA RTX 5090 / 32 GB");
+      expect(dialog).toHaveTextContent("50 系显卡 GPT-SoVITS v2pro");
+    });
 
     fireEvent.click(screen.getByRole("button", { name: "开始下载" }));
 
@@ -648,6 +759,7 @@ describe("ApiSettingsPage", () => {
     renderPage();
 
     await screen.findByRole("heading", { name: "AI 服务设置" });
+    fireEvent.click(screen.getByRole("radio", { name: /本地 \/ 自建服务/ }));
     fireEvent.click(screen.getByRole("button", { name: "选择整合包" }));
     fireEvent.click(await screen.findByRole("button", { name: "开始下载" }));
 
@@ -692,6 +804,7 @@ describe("ApiSettingsPage", () => {
     renderPage();
 
     await screen.findByRole("heading", { name: "AI 服务设置" });
+    fireEvent.click(screen.getByRole("radio", { name: /本地 \/ 自建服务/ }));
     fireEvent.click(screen.getByRole("button", { name: "选择整合包" }));
     fireEvent.click(await screen.findByRole("button", { name: "开始下载" }));
 
@@ -699,5 +812,42 @@ describe("ApiSettingsPage", () => {
     fireEvent.click(cancelButton);
 
     await waitFor(() => expect(mocks.cancelTtsBundleDownload).toHaveBeenCalledWith("tts-task"));
+  });
+
+  it("checks Q4 GGUF and local OCR by default in perception settings", async () => {
+    mocks.getAppConfig.mockResolvedValue(validAppConfig());
+    renderPage();
+
+    await screen.findByRole("heading", { name: "AI 服务设置" });
+    fireEvent.click(screen.getByText("实时感知与游戏反应", { selector: "summary" }));
+    fireEvent.click(screen.getByText("高级设置").closest("summary")!);
+
+    expect(screen.getByRole("checkbox", { name: "使用 Q4 GGUF" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "本地 OCR" })).toBeChecked();
+  });
+
+  it("leaves expressions and bubbles off by default and says who reacts to the screen", async () => {
+    mocks.getAppConfig.mockResolvedValue(validAppConfig());
+    renderPage();
+
+    await screen.findByRole("heading", { name: "AI 服务设置" });
+    fireEvent.click(screen.getByText("实时感知与游戏反应", { selector: "summary" }));
+
+    const reflexSwitch = screen.getByRole("checkbox", { name: "表情与气泡" });
+    expect(reflexSwitch).not.toBeChecked();
+    expect(reflexSwitch).toHaveAccessibleDescription(/关闭后屏幕反应统一由角色本人说/);
+  });
+
+  it("translates structured PlatformRequestError codes in save error toasts", async () => {
+    mocks.getAppConfig.mockResolvedValue(validAppConfig());
+    mocks.saveApiConfig.mockRejectedValueOnce(new PlatformRequestError("fallback", 400, "t2i_cloud_api_key_required"));
+
+    renderPage(<ApiSettingsPage />, "ja");
+
+    await screen.findByRole("heading", { name: "API 設定" });
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    expect(
+      await screen.findByText("クラウド画像生成には API キー（または対応する LLM の API キー）が必要です。"),
+    ).toBeInTheDocument();
   });
 });

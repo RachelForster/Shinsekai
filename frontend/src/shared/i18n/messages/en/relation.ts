@@ -1,0 +1,31 @@
+import type { RelationMessageKey } from "../zh_CN/relation";
+
+export const relationEnMessages: Record<RelationMessageKey, string> = {
+  "relation.tableSource": "Source",
+  "relation.tableTarget": "Target",
+  "relation.swapEndpoints": "Swap source and target",
+  "relation.tableRelation": "Relationship",
+  "relation.addRow": "Add relationship",
+  "relation.cancelChanges": "Discard changes",
+  "relation.invalidEndpoints": "Choose two different people as source and target.",
+  "relation.invalidRelation": "Relationship text must be at most 100 characters.",
+  "relation.tooManyChanges": "Save at most 1000 changes at a time.",
+  "relation.editTab": "Edit relationships",
+  "relation.graphTab": "Relationship graph",
+  "relation.addSelected": "Apply",
+  "relation.resetLayout": "Reset layout",
+  "relation.fitGraph": "Fit graph",
+  "relation.noEntry": "No relationship entry",
+  "relation.title": "Character relationships",
+  "relation.saveFirst": "Save this character before editing the graph.",
+  "relation.loading": "Loading relationships…",
+  "relation.temperature": "Affection",
+  "relation.scale": "-10 dislike · 0 neutral · 10 affection",
+  "relation.content": "Relationship text (up to 100 characters)",
+  "relation.deleteEdge": "Delete relationship",
+  "relation.edgeExists": "This connection already exists. Edit it from the graph.",
+  "relation.cleanLegacy": "Clean up old data",
+  "relation.cleanLegacyWarning":
+    "This will delete isolated nodes and relationship edges that do not include the current character. This action cannot be undone.",
+  "relation.reload": "Reload",
+};

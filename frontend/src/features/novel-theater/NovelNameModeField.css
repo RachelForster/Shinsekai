@@ -1,0 +1,89 @@
+.novel-name-mode {
+  display: grid;
+  gap: 6px;
+}
+
+.novel-name-mode__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+.novel-name-mode__label-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.novel-name-mode__help-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.novel-name-mode__tooltip {
+  left: -12px;
+  max-width: min(340px, calc(100vw - 48px));
+  transform: translateY(4px);
+}
+
+.novel-name-mode__tooltip::after {
+  left: 20px;
+}
+
+.field-row__tooltip:hover .novel-name-mode__tooltip,
+.field-row__tooltip:focus-within .novel-name-mode__tooltip,
+.field-row__tooltip[data-open="true"] .novel-name-mode__tooltip {
+  transform: translateY(0);
+}
+
+.field-row__tooltip[data-open="true"] .field-row__tooltip-bubble {
+  transition-delay: 0ms, 0ms, 0s;
+  opacity: 1;
+  visibility: visible;
+}
+
+.novel-name-mode__warning {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--color-warning, var(--color-text-muted));
+}
+
+@media (max-width: 760px) {
+  .novel-name-mode .novel-name-mode__help-btn {
+    display: inline-grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+  }
+
+  .novel-name-mode__bar .segmented-radio--sm .segmented-radio__surface {
+    min-height: 44px;
+  }
+
+  /* From its button this help would run off the edge: it takes the width of the whole field instead. */
+  .novel-name-mode .novel-name-mode__bar {
+    position: relative;
+  }
+
+  .novel-name-mode .novel-name-mode__label-group .field-row__tooltip {
+    position: static;
+  }
+
+  .novel-name-mode .novel-name-mode__tooltip {
+    right: 0;
+    left: 0;
+    width: auto;
+    max-width: none;
+  }
+
+  .novel-name-mode .novel-name-mode__tooltip::after {
+    display: none;
+  }
+}

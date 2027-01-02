@@ -214,6 +214,21 @@ mod tests {
             Some(cacert.display().to_string())
         )));
 
+        let mut configured = Command::new(&python);
+        configure_python_command(&mut configured, &python);
+        let configured_envs = configured
+            .get_envs()
+            .map(|(key, value)| {
+                (
+                    key.to_string_lossy().to_string(),
+                    value.map(|value| value.to_string_lossy().to_string()),
+                )
+            })
+            .collect::<Vec<_>>();
+        assert!(configured_envs.contains(&("PYTHONHOME".to_string(), None)));
+        assert!(configured_envs.contains(&("PYTHONPATH".to_string(), None)));
+        assert!(configured_envs.contains(&("PYTHONUTF8".to_string(), Some("1".to_string()))));
+
         let _ = fs::remove_dir_all(temp_root);
     }
 

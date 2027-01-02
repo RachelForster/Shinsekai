@@ -1,0 +1,31 @@
+import type { RelationMessageKey } from "../zh_CN/relation";
+
+export const relationJaMessages: Record<RelationMessageKey, string> = {
+  "relation.tableSource": "始点",
+  "relation.tableTarget": "終点",
+  "relation.swapEndpoints": "始点と終点を入れ替える",
+  "relation.tableRelation": "関係",
+  "relation.addRow": "関係を追加",
+  "relation.cancelChanges": "変更を取り消す",
+  "relation.invalidEndpoints": "始点と終点には異なる2人を選択してください。",
+  "relation.invalidRelation": "関係の説明は100文字以内です。",
+  "relation.tooManyChanges": "一度に保存できる変更は1000件までです。",
+  "relation.editTab": "関係を編集",
+  "relation.graphTab": "関係グラフ",
+  "relation.addSelected": "適用",
+  "relation.resetLayout": "配置をリセット",
+  "relation.fitGraph": "全体を表示",
+  "relation.noEntry": "関係未入力",
+  "relation.title": "人物関係",
+  "relation.saveFirst": "グラフを編集する前に、このキャラクターを保存してください。",
+  "relation.loading": "人物関係を読み込み中…",
+  "relation.temperature": "好感度",
+  "relation.scale": "-10 嫌悪 · 0 中立 · 10 好意",
+  "relation.content": "関係の説明（100文字以内）",
+  "relation.deleteEdge": "関係を削除",
+  "relation.edgeExists": "この方向の関係は既にあります。グラフから編集してください。",
+  "relation.cleanLegacy": "古いデータを整理",
+  "relation.cleanLegacyWarning":
+    "孤立したノードと、現在のキャラクターを含まない関係の辺を削除します。この操作は取り消せません。",
+  "relation.reload": "再読み込み",
+};

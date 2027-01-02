@@ -1,0 +1,209 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="dg-outer" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ced8ff" stop-opacity="0.72"/>
+      <stop offset="0.48" stop-color="#8ea4ff" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#a78bfa" stop-opacity="0.38"/>
+    </linearGradient>
+    <linearGradient id="dg-inner-gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e8c97a" stop-opacity="0.36"/>
+      <stop offset="0.5" stop-color="#c4b5fd" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#f5c26b" stop-opacity="0.40"/>
+    </linearGradient>
+    <linearGradient id="dg-petal-pink" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff5fa" stop-opacity="0.96"/>
+      <stop offset="0.48" stop-color="#f48fb1" stop-opacity="0.78"/>
+      <stop offset="1" stop-color="#a78bfa" stop-opacity="0.42"/>
+    </linearGradient>
+    <linearGradient id="dg-petal-lav" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f3f4ff" stop-opacity="0.94"/>
+      <stop offset="0.50" stop-color="#a5b4fc" stop-opacity="0.72"/>
+      <stop offset="1" stop-color="#7c3aed" stop-opacity="0.36"/>
+    </linearGradient>
+    <linearGradient id="dg-petal-sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.92"/>
+      <stop offset="0.52" stop-color="#93c5fd" stop-opacity="0.68"/>
+      <stop offset="1" stop-color="#7b8cff" stop-opacity="0.32"/>
+    </linearGradient>
+    <linearGradient id="dg-leaf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#dbeafe" stop-opacity="0.70"/>
+      <stop offset="0.55" stop-color="#818cf8" stop-opacity="0.48"/>
+      <stop offset="1" stop-color="#6366f1" stop-opacity="0.20"/>
+    </linearGradient>
+    <linearGradient id="dg-vine" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f5d08a" stop-opacity="0.80"/>
+      <stop offset="0.55" stop-color="#c4b5fd" stop-opacity="0.56"/>
+      <stop offset="1" stop-color="#93c5fd" stop-opacity="0.36"/>
+    </linearGradient>
+    <linearGradient id="dg-star" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#93c5fd"/>
+      <stop offset="0.48" stop-color="#ffffff"/>
+      <stop offset="0.78" stop-color="#f48fb1"/>
+      <stop offset="1" stop-color="#f5c26b"/>
+    </linearGradient>
+    <radialGradient id="dg-core-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#fffbeb" stop-opacity="1"/>
+      <stop offset="0.42" stop-color="#f5c26b" stop-opacity="0.86"/>
+      <stop offset="1" stop-color="#f48fb1" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="dg-corner-aura" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#f48fb1" stop-opacity="0.26"/>
+      <stop offset="0.55" stop-color="#a78bfa" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#7b8cff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Outer crystal hairline frame (16px 16px 4px 4px radius) -->
+  <path d="M16.75 0.85H143.25A15.9 15.9 0 0 1 159.15 16.75V155.15A4 4 0 0 1 155.15 159.15H4.85A4 4 0 0 1 0.85 155.15V16.75A15.9 15.9 0 0 1 16.75 0.85Z"
+        fill="none" stroke="url(#dg-outer)" stroke-width="1.35"/>
+
+  <!-- Continuous inner filigree double-hairline frame -->
+  <path d="M18 4.4H142A13.6 13.6 0 0 1 155.6 18V153.6A2 2 0 0 1 153.6 155.6H6.4A2 2 0 0 1 4.4 153.6V18A13.6 13.6 0 0 1 18 4.4Z"
+        fill="none" stroke="url(#dg-inner-gold)" stroke-width="0.72"/>
+
+  <!-- Continuous top glass specular highlight & bottom warm-gold dock line (seamless across 9-slice) -->
+  <path d="M22 2.1H138" fill="none" stroke="#ffffff" stroke-opacity="0.24" stroke-width="0.9"/>
+  <path d="M10 158.1H150" fill="none" stroke="#e8c97a" stroke-opacity="0.46" stroke-width="1.05"/>
+
+  <!-- ================= TOP-RIGHT CORNER (x: 106..160, y: 0..54): Lush Star-Blossom Bouquet ================= -->
+  <g id="corner-tr">
+    <!-- Soft petal aura glow -->
+    <circle cx="140" cy="18" r="24" fill="url(#dg-corner-aura)"/>
+
+    <!-- Flowing botanical gold-silver vines -->
+    <path d="M108 4.4C119 4.8 128 8.6 136 14.5M143.5 23.5C150.5 30.2 154.6 39.2 155.6 51.5"
+          fill="none" stroke="url(#dg-vine)" stroke-width="1.15" stroke-linecap="round"/>
+    <path d="M113 8.8C121.5 11.4 127.5 12.2 133.5 15.8"
+          fill="none" stroke="#f5d08a" stroke-opacity="0.52" stroke-width="0.75" stroke-linecap="round"/>
+    <path d="M145.5 28.0C147.8 34.5 150.2 40.5 151.0 46.5"
+          fill="none" stroke="#c4b5fd" stroke-opacity="0.48" stroke-width="0.7" stroke-linecap="round"/>
+
+    <!-- Translucent crystalline botanical leaves -->
+    <path d="M131.5 16.8C125.2 18.2 121.0 22.4 122.4 25.8C126.8 25.4 131.4 21.6 133.6 18.0Z"
+          fill="url(#dg-leaf)" stroke="#eef2ff" stroke-opacity="0.32" stroke-width="0.4"/>
+    <path d="M144.8 29.0C142.8 34.8 144.6 39.8 147.8 41.2C149.8 37.6 149.0 32.0 146.6 28.2Z"
+          fill="url(#dg-leaf)" stroke="#eef2ff" stroke-opacity="0.30" stroke-width="0.4"/>
+    <path d="M120.5 9.2C116.5 11.4 114.2 14.4 115.4 16.4C118.4 15.8 121.2 12.8 122.2 9.8Z"
+          fill="url(#dg-petal-sky)" opacity="0.54"/>
+
+    <!-- Hero 5-petal Layered Gemini Star-Blossom at (141.5, 18.5) -->
+    <g transform="translate(141.5 18.5)">
+      <!-- Back subtle halo petals (rotated 36 deg) -->
+      <g opacity="0.52" transform="rotate(36)">
+        <path d="M0 0C-2.5 -4.2 -2.2 -9.4 0 -11.8C2.2 -9.4 2.5 -4.2 0 0Z" fill="url(#dg-petal-sky)"/>
+        <path d="M0 0C-2.5 -4.2 -2.2 -9.4 0 -11.8C2.2 -9.4 2.5 -4.2 0 0Z" transform="rotate(72)" fill="url(#dg-petal-pink)"/>
+        <path d="M0 0C-2.5 -4.2 -2.2 -9.4 0 -11.8C2.2 -9.4 2.5 -4.2 0 0Z" transform="rotate(144)" fill="url(#dg-petal-lav)"/>
+        <path d="M0 0C-2.5 -4.2 -2.2 -9.4 0 -11.8C2.2 -9.4 2.5 -4.2 0 0Z" transform="rotate(216)" fill="url(#dg-petal-pink)"/>
+        <path d="M0 0C-2.5 -4.2 -2.2 -9.4 0 -11.8C2.2 -9.4 2.5 -4.2 0 0Z" transform="rotate(288)" fill="url(#dg-petal-sky)"/>
+      </g>
+      <!-- Foreground sculpted 5 petals (radius ~14.5px) -->
+      <path d="M0 0C-3.8 -4.8 -3.4 -11.4 0 -14.6C3.4 -11.4 3.8 -4.8 0 0Z"
+            fill="url(#dg-petal-pink)" stroke="#fff5fa" stroke-opacity="0.58" stroke-width="0.55"/>
+      <path d="M0 0C-3.8 -4.8 -3.4 -11.4 0 -14.6C3.4 -11.4 3.8 -4.8 0 0Z"
+            transform="rotate(72)" fill="url(#dg-petal-lav)" stroke="#eef2ff" stroke-opacity="0.52" stroke-width="0.55"/>
+      <path d="M0 0C-3.8 -4.8 -3.4 -11.4 0 -14.6C3.4 -11.4 3.8 -4.8 0 0Z"
+            transform="rotate(144)" fill="url(#dg-petal-pink)" stroke="#fff5fa" stroke-opacity="0.58" stroke-width="0.55"/>
+      <path d="M0 0C-3.8 -4.8 -3.4 -11.4 0 -14.6C3.4 -11.4 3.8 -4.8 0 0Z"
+            transform="rotate(216)" fill="url(#dg-petal-sky)" stroke="#eef2ff" stroke-opacity="0.50" stroke-width="0.55"/>
+      <path d="M0 0C-3.8 -4.8 -3.4 -11.4 0 -14.6C3.4 -11.4 3.8 -4.8 0 0Z"
+            transform="rotate(288)" fill="url(#dg-petal-lav)" stroke="#eef2ff" stroke-opacity="0.52" stroke-width="0.55"/>
+      <!-- Glowing amber-gold star core -->
+      <circle cx="0" cy="0" r="4.6" fill="url(#dg-core-glow)"/>
+      <path d="M0 -4.2Q0 0 4.2 0Q0 0 0 4.2Q0 0 -4.2 0Q0 0 0 -4.2Z" fill="#fffbeb" opacity="0.98"/>
+    </g>
+
+    <!-- Secondary 5-petal Pink-Lavender Blossom at (123.5, 11.2) -->
+    <g transform="translate(123.5 11.2) rotate(18)">
+      <path d="M0 0C-2.2 -3.0 -2.0 -6.8 0 -8.6C2.0 -6.8 2.2 -3.0 0 0Z" fill="url(#dg-petal-sky)" stroke="#fff" stroke-opacity="0.4" stroke-width="0.4"/>
+      <path d="M0 0C-2.2 -3.0 -2.0 -6.8 0 -8.6C2.0 -6.8 2.2 -3.0 0 0Z" transform="rotate(72)" fill="url(#dg-petal-pink)" stroke="#fff" stroke-opacity="0.4" stroke-width="0.4"/>
+      <path d="M0 0C-2.2 -3.0 -2.0 -6.8 0 -8.6C2.0 -6.8 2.2 -3.0 0 0Z" transform="rotate(144)" fill="url(#dg-petal-lav)" stroke="#fff" stroke-opacity="0.4" stroke-width="0.4"/>
+      <path d="M0 0C-2.2 -3.0 -2.0 -6.8 0 -8.6C2.0 -6.8 2.2 -3.0 0 0Z" transform="rotate(216)" fill="url(#dg-petal-pink)" stroke="#fff" stroke-opacity="0.4" stroke-width="0.4"/>
+      <path d="M0 0C-2.2 -3.0 -2.0 -6.8 0 -8.6C2.0 -6.8 2.2 -3.0 0 0Z" transform="rotate(288)" fill="url(#dg-petal-sky)" stroke="#fff" stroke-opacity="0.4" stroke-width="0.4"/>
+      <circle cx="0" cy="0" r="2.1" fill="#f5c26b"/>
+      <circle cx="0" cy="0" r="0.9" fill="#ffffff"/>
+    </g>
+
+    <!-- Gemini 4-pointed diamond star & stardust pearls -->
+    <path d="M151.0 39.0Q151.0 43.8 155.8 43.8Q151.0 43.8 151.0 48.6Q151.0 43.8 146.2 43.8Q151.0 43.8 151.0 39.0Z"
+          fill="url(#dg-star)" opacity="0.92"/>
+    <circle cx="111.0" cy="14.2" r="1.25" fill="#e8c97a" opacity="0.72"/>
+    <circle cx="134.5" cy="30.5" r="1.05" fill="#f48fb1" opacity="0.68"/>
+    <circle cx="141.0" cy="39.5" r="0.85" fill="#dbeafe" opacity="0.60"/>
+  </g>
+
+  <!-- ================= BOTTOM-LEFT CORNER (x: 0..54, y: 106..160): Graceful Blossom Sprig ================= -->
+  <g id="corner-bl">
+    <circle cx="18" cy="142" r="21" fill="url(#dg-corner-aura)" opacity="0.85"/>
+
+    <!-- Curved moonlight vine -->
+    <path d="M4.4 108.5C5.0 120.5 8.6 129.5 14.8 136.5M23.5 145.0C30.8 151.0 39.5 154.6 52.0 155.6"
+          fill="none" stroke="url(#dg-vine)" stroke-width="1.05" stroke-linecap="round"/>
+
+    <!-- Translucent crystal leaves -->
+    <path d="M12.2 128.8C17.4 127.4 21.2 123.8 20.8 120.6C16.6 121.2 12.8 124.8 10.6 128.0Z"
+          fill="url(#dg-leaf)" stroke="#eef2ff" stroke-opacity="0.28" stroke-width="0.4"/>
+    <path d="M29.8 146.2C34.2 143.8 38.8 144.8 40.6 147.8C37.2 150.2 32.4 149.8 28.8 147.8Z"
+          fill="url(#dg-petal-sky)" opacity="0.56"/>
+
+    <!-- Main Bottom-Left 5-petal Blossom at (18.5, 142.5) -->
+    <g transform="translate(18.5 142.5) rotate(-22)">
+      <path d="M0 0C-3.0 -4.0 -2.7 -9.2 0 -11.8C2.7 -9.2 3.0 -4.0 0 0Z"
+            fill="url(#dg-petal-lav)" stroke="#eef2ff" stroke-opacity="0.48" stroke-width="0.48"/>
+      <path d="M0 0C-3.0 -4.0 -2.7 -9.2 0 -11.8C2.7 -9.2 3.0 -4.0 0 0Z"
+            transform="rotate(72)" fill="url(#dg-petal-pink)" stroke="#fff5fa" stroke-opacity="0.50" stroke-width="0.48"/>
+      <path d="M0 0C-3.0 -4.0 -2.7 -9.2 0 -11.8C2.7 -9.2 3.0 -4.0 0 0Z"
+            transform="rotate(144)" fill="url(#dg-petal-sky)" stroke="#eef2ff" stroke-opacity="0.44" stroke-width="0.48"/>
+      <path d="M0 0C-3.0 -4.0 -2.7 -9.2 0 -11.8C2.7 -9.2 3.0 -4.0 0 0Z"
+            transform="rotate(216)" fill="url(#dg-petal-lav)" stroke="#eef2ff" stroke-opacity="0.48" stroke-width="0.48"/>
+      <path d="M0 0C-3.0 -4.0 -2.7 -9.2 0 -11.8C2.7 -9.2 3.0 -4.0 0 0Z"
+            transform="rotate(288)" fill="url(#dg-petal-pink)" stroke="#fff5fa" stroke-opacity="0.50" stroke-width="0.48"/>
+      <circle cx="0" cy="0" r="3.5" fill="url(#dg-core-glow)"/>
+      <path d="M0 -3.2Q0 0 3.2 0Q0 0 0 3.2Q0 0 -3.2 0Q0 0 0 -3.2Z" fill="#fffbeb" opacity="0.96"/>
+    </g>
+
+    <!-- Companion small 4-petal bud at (34.5, 150.5) -->
+    <g transform="translate(34.5 150.5) rotate(12)">
+      <path d="M0 0C-1.4 -2.0 -1.3 -4.4 0 -5.6C1.3 -4.4 1.4 -2.0 0 0Z" fill="url(#dg-petal-pink)" opacity="0.82"/>
+      <path d="M0 0C-1.4 -2.0 -1.3 -4.4 0 -5.6C1.3 -4.4 1.4 -2.0 0 0Z" transform="rotate(90)" fill="url(#dg-petal-lav)" opacity="0.80"/>
+      <path d="M0 0C-1.4 -2.0 -1.3 -4.4 0 -5.6C1.3 -4.4 1.4 -2.0 0 0Z" transform="rotate(180)" fill="url(#dg-petal-sky)" opacity="0.78"/>
+      <path d="M0 0C-1.4 -2.0 -1.3 -4.4 0 -5.6C1.3 -4.4 1.4 -2.0 0 0Z" transform="rotate(270)" fill="url(#dg-petal-pink)" opacity="0.82"/>
+      <circle cx="0" cy="0" r="1.4" fill="#f5c26b"/>
+    </g>
+
+    <!-- Star sparkle & pearls -->
+    <path d="M9.4 114.2Q9.4 118.0 13.2 118.0Q9.4 118.0 9.4 121.8Q9.4 118.0 5.6 118.0Q9.4 118.0 9.4 114.2Z"
+          fill="url(#dg-star)" opacity="0.82"/>
+    <circle cx="46.5" cy="151.5" r="1.1" fill="#e8c97a" opacity="0.70"/>
+    <circle cx="26.0" cy="133.0" r="0.9" fill="#f48fb1" opacity="0.58"/>
+  </g>
+
+  <!-- ================= BOTTOM-RIGHT CORNER (x: 106..160, y: 106..160): Refined Blossom & Filigree ================= -->
+  <g id="corner-br">
+    <path d="M112 155.6C128 155.4 142 153.2 149.2 147.6C153.2 144.2 155.4 132 155.6 114"
+          fill="none" stroke="url(#dg-vine)" stroke-width="0.95" stroke-linecap="round"/>
+    <g transform="translate(146.5 146.5) rotate(42)">
+      <path d="M0 0C-1.8 -2.6 -1.6 -5.8 0 -7.4C1.6 -5.8 1.8 -2.6 0 0Z" fill="url(#dg-petal-pink)" stroke="#fff" stroke-opacity="0.38" stroke-width="0.4"/>
+      <path d="M0 0C-1.8 -2.6 -1.6 -5.8 0 -7.4C1.6 -5.8 1.8 -2.6 0 0Z" transform="rotate(90)" fill="url(#dg-petal-lav)" stroke="#fff" stroke-opacity="0.38" stroke-width="0.4"/>
+      <path d="M0 0C-1.8 -2.6 -1.6 -5.8 0 -7.4C1.6 -5.8 1.8 -2.6 0 0Z" transform="rotate(180)" fill="url(#dg-petal-sky)" stroke="#fff" stroke-opacity="0.36" stroke-width="0.4"/>
+      <path d="M0 0C-1.8 -2.6 -1.6 -5.8 0 -7.4C1.6 -5.8 1.8 -2.6 0 0Z" transform="rotate(270)" fill="url(#dg-petal-pink)" stroke="#fff" stroke-opacity="0.38" stroke-width="0.4"/>
+      <circle cx="0" cy="0" r="1.8" fill="#f5c26b"/>
+      <circle cx="0" cy="0" r="0.75" fill="#ffffff"/>
+    </g>
+    <circle cx="133.5" cy="151.8" r="1.05" fill="#e8c97a" opacity="0.66"/>
+    <circle cx="151.6" cy="133.5" r="0.95" fill="#c4b5fd" opacity="0.62"/>
+  </g>
+
+  <!-- ================= TOP-LEFT CORNER (x: 0..54, y: 0..54): Soft Vine Cradling Nameplate ================= -->
+  <g id="corner-tl">
+    <path d="M4.4 45.5C4.8 30.0 7.2 19.2 13.8 12.2"
+          fill="none" stroke="url(#dg-vine)" stroke-width="0.95" stroke-linecap="round"/>
+    <g transform="translate(10.5 25.5) rotate(-18)">
+      <path d="M0 0C-1.5 -2.2 -1.4 -4.8 0 -6.0C1.4 -4.8 1.5 -2.2 0 0Z" fill="url(#dg-petal-lav)" opacity="0.76"/>
+      <path d="M0 0C-1.5 -2.2 -1.4 -4.8 0 -6.0C1.4 -4.8 1.5 -2.2 0 0Z" transform="rotate(90)" fill="url(#dg-petal-pink)" opacity="0.76"/>
+      <path d="M0 0C-1.5 -2.2 -1.4 -4.8 0 -6.0C1.4 -4.8 1.5 -2.2 0 0Z" transform="rotate(180)" fill="url(#dg-petal-sky)" opacity="0.72"/>
+      <path d="M0 0C-1.5 -2.2 -1.4 -4.8 0 -6.0C1.4 -4.8 1.5 -2.2 0 0Z" transform="rotate(270)" fill="url(#dg-petal-lav)" opacity="0.76"/>
+      <circle cx="0" cy="0" r="1.4" fill="#f5c26b"/>
+    </g>
+    <circle cx="8.2" cy="38.2" r="0.95" fill="#e8c97a" opacity="0.60"/>
+  </g>
+</svg>

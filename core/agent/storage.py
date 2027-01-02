@@ -10,6 +10,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 
+from sdk.adapters.storage import BackendStatus
+
 
 def encode(value: object) -> str:
     return json.dumps(
@@ -28,10 +30,12 @@ class AgentStore:
     and commits snapshots, events and deduplication records in one transaction.
     """
 
-    def __init__(self, path: str | Path) -> None:
+    def __init__(self, path: str | Path, *, name: str = "db.agent") -> None:
         self.path = Path(path).resolve()
+        self._name = str(name or "db.agent").strip() or "db.agent"
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
+        self._closed = False
         self._lease = self.path.with_suffix(self.path.suffix + ".owner").open("a+b")
         try:
             self._lease.seek(0, 2)
@@ -86,6 +90,10 @@ class AgentStore:
                     name TEXT NOT NULL, effect_kind TEXT NOT NULL, result TEXT,
                     PRIMARY KEY (task_id, call_id)
                 );
+                CREATE TABLE IF NOT EXISTS tool_budget (
+                    task_id TEXT NOT NULL, operation_id TEXT NOT NULL,
+                    PRIMARY KEY (task_id, operation_id)
+                ) WITHOUT ROWID;
                 PRAGMA user_version=1;
                 COMMIT;
             """
@@ -120,6 +128,12 @@ class AgentStore:
                 "INSERT INTO records VALUES (?,?,?) ON CONFLICT(kind,id) "
                 "DO UPDATE SET document=excluded.document",
                 (kind, key, encode(document)),
+            )
+
+    def delete(self, kind: str, key: str) -> None:
+        with self._lock:
+            self.connection.execute(
+                "DELETE FROM records WHERE kind=? AND id=?", (kind, key)
             )
 
     def records(self, kind: str) -> list[dict]:
@@ -193,13 +207,38 @@ class AgentStore:
                 (task_id, call_id),
             ).fetchone()
 
+    def tool_count(self, task_id: str) -> int:
+        """Admitted operations, independent of permissions, effects and settlements."""
+        with self._lock:
+            return self.connection.execute(
+                "SELECT COUNT(*) FROM tool_budget WHERE task_id=?", (task_id,)
+            ).fetchone()[0]
+
+    def tool_counted(self, task_id: str, operation_id: str) -> bool:
+        with self._lock:
+            return self.connection.execute(
+                "SELECT 1 FROM tool_budget WHERE task_id=? AND operation_id=?",
+                (task_id, operation_id),
+            ).fetchone() is not None
+
     def begin_tool(
-        self, task_id: str, call_id: str, fingerprint: str, name: str, effect_kind: str
+        self, task_id: str, call_id: str, fingerprint: str, name: str, effect_kind: str,
+        *, operation_id: str | None = None,
     ) -> None:
+        """Record an audit row and any budget debit in the same admission transaction."""
         self.connection.execute(
             "INSERT INTO tool_calls VALUES (?,?,?,?,?,NULL)",
             (task_id, call_id, fingerprint, name, effect_kind),
         )
+        if operation_id is not None:
+            self.count_tool_once(task_id, operation_id)
+
+    def count_tool_once(self, task_id: str, operation_id: str) -> bool:
+        """Called inside the transaction for an admission or a confirmed native outcome."""
+        return self.connection.execute(
+            "INSERT INTO tool_budget VALUES (?,?) ON CONFLICT(task_id,operation_id) DO NOTHING",
+            (task_id, operation_id),
+        ).rowcount == 1
 
     def finish_tool(self, task_id: str, call_id: str, result: dict) -> None:
         self.connection.execute(
@@ -213,7 +252,55 @@ class AgentStore:
                 "SELECT * FROM tool_calls WHERE task_id=? ORDER BY rowid", (task_id,)
             ).fetchall()
 
+    @property
+    def name(self) -> str:
+        """Logical backend identifier for ``StorageHub`` registration."""
+        return self._name
+
+    @property
+    def is_closed(self) -> bool:
+        with self._lock:
+            return self._closed
+
+    def status(self) -> BackendStatus:
+        """Return health, database location, and user_version."""
+        with self._lock:
+            if self._closed:
+                return BackendStatus(
+                    name=self._name,
+                    kind="sqlite",
+                    location=str(self.path),
+                    healthy=False,
+                    schema_version=1,
+                    detail="closed",
+                )
+            try:
+                row = self.connection.execute("PRAGMA user_version").fetchone()
+                version = int(row[0]) if row is not None else 1
+                return BackendStatus(
+                    name=self._name,
+                    kind="sqlite",
+                    location=str(self.path),
+                    healthy=True,
+                    schema_version=version,
+                    detail="lease=held",
+                )
+            except Exception as exc:
+                return BackendStatus(
+                    name=self._name,
+                    kind="sqlite",
+                    location=str(self.path),
+                    healthy=False,
+                    schema_version=1,
+                    detail=f"{type(exc).__name__}: {exc}",
+                )
+
     def close(self) -> None:
         with self._lock:
-            self.connection.close()
-            self._lease.close()
+            if self._closed:
+                return
+            self._closed = True
+            try:
+                self.connection.close()
+            finally:
+                self._lease.close()

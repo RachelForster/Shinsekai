@@ -3,6 +3,7 @@ import json
 import pytest
 
 from core.knowledge import import_sources
+from sdk.exception import AppError
 
 
 @pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "utf-16", "gb18030"])
@@ -62,3 +63,31 @@ def test_file_limits(tmp_path, monkeypatch):
     monkeypatch.setattr(import_sources, "MAX_IMPORT_TOTAL_BYTES", 7)
     with pytest.raises(ValueError, match="总大小"):
         import_sources.prepare_import_sources([path, path], source_root=tmp_path)
+
+
+def test_lorebook_json_and_empty_lorebook(tmp_path):
+    lorebook = tmp_path / "Eldoria.json"
+    lorebook.write_text(
+        json.dumps(
+            {
+                "name": "Eldoria",
+                "entries": {
+                    "0": {"key": ["spire"], "content": "The Crystal Spire rises above Eldoria.", "disable": False},
+                    "1": {"key": ["off"], "content": "Ignored", "disable": True},
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    (source,) = import_sources.prepare_import_sources([lorebook], source_root=tmp_path)
+    assert source.kind == "lorebook"
+    assert source.direct_entries == ("[spire]\nThe Crystal Spire rises above Eldoria.",)
+
+    empty_book = tmp_path / "EmptyLorebook.json"
+    empty_book.write_text(
+        json.dumps({"entries": {"0": {"key": ["a"], "content": "off", "disable": True}}}),
+        encoding="utf-8",
+    )
+    with pytest.raises(AppError) as exc_info:
+        import_sources.prepare_import_sources([empty_book], source_root=tmp_path)
+    assert exc_info.value.error_code == "lorebook_empty"

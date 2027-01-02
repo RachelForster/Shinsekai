@@ -5,6 +5,12 @@ from html.parser import HTMLParser
 name_map = {
 }
 
+DEFAULT_TRANSLATE_TIMEOUT = (5, 10)
+
+# A task or question ID such as ``at_59a99daf261b4b839ee89556c2762d3b`` (prefix + uuid4 hex),
+# with the backticks a model may put around it.
+_MACHINE_ID_RE = re.compile(r'`?\b[a-z]{1,8}_[0-9a-f]{32}\b`?')
+
 
 class _PlainTextParser(HTMLParser):
     def __init__(self) -> None:
@@ -48,10 +54,11 @@ class TextProcessor:
         return "".join(parser.parts)
 
     def remove_parentheses(self, text):
-        """移除所有动作描写"""
+        """移除所有动作描写，以及任务号这类机器编号（这些不念）"""
         text = re.sub(r'\([^()]*\)', '', text)
-        text = re.sub(r'（[^()]*）', '', text)  # 处理中文括号
+        text = re.sub(r'（[^（）]*）', '', text)  # 处理中文括号（逐对删除，两对括号之间的台词要保留）
         text = re.sub(r'\*.*?\*', '', text, flags=re.DOTALL)
+        text = _MACHINE_ID_RE.sub('', text)
         return text.strip()
 
     # use replace_names instead of this
@@ -73,15 +80,24 @@ class TextProcessor:
             text = text.replace(name, japanese_name)
         return text
 
-    def libre_translate(self, text, source='zh', target='ja'):
+    def libre_translate(self, text, source='zh', target='ja', *, timeout=DEFAULT_TRANSLATE_TIMEOUT):
         '''使用LibreTranslate API进行翻译'''
         url = "https://api.mymemory.translated.net/get"
         params = {
             "q": text,
             "langpair": f"{source}|{target}"
         }
-        response = requests.get(url, params=params)
-        return response.json()['responseData']['translatedText']
+        response = requests.get(url, params=params, timeout=timeout)
+        response.raise_for_status()
+        payload = response.json()
+        translated = (
+            payload.get("responseData", {}).get("translatedText")
+            if isinstance(payload, dict)
+            else None
+        )
+        if not isinstance(translated, str) or not translated.strip():
+            raise ValueError("Translation response missing translatedText")
+        return translated
 
     def preprocess_for_tts(self, text):
         """文本预处理流程：移除括号 -> 去除富文本 -> 翻译 -> 替换人称"""

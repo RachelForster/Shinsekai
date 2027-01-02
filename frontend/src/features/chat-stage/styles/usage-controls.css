@@ -1,0 +1,292 @@
+/* The usage panel's controls: pickers, buttons, icons and the "fill in" buttons. */
+.usage-cost {
+  --usage-radius: 10px;
+  --usage-field-bg: color-mix(in srgb, currentColor 5%, transparent);
+  --usage-field-border: color-mix(in srgb, currentColor 16%, transparent);
+  --usage-primary: var(--stage-accent);
+  --usage-on-primary: #fff;
+}
+
+.usage-cost svg {
+  flex: none;
+}
+
+.usage-cost__picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--usage-control-height, 32px);
+  box-sizing: border-box;
+  border: 1px solid var(--usage-field-border);
+  border-radius: var(--usage-radius);
+  color: inherit;
+  background: var(--usage-field-bg);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.usage-cost__picker:hover {
+  border-color: color-mix(in srgb, var(--stage-accent) 45%, var(--usage-field-border));
+}
+
+.usage-cost__picker:focus-within {
+  border-color: var(--stage-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--stage-accent) 18%, transparent);
+}
+
+.usage-cost .usage-cost__picker-select {
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  min-height: 30px;
+  margin: 0;
+  padding: 0 30px 0 11px;
+  border: 0;
+  border-radius: inherit;
+  outline: none;
+  color: inherit;
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.usage-cost .usage-cost__picker-icon + .usage-cost__picker-select {
+  padding-inline-start: 34px;
+}
+
+.usage-cost__picker-select option {
+  color: CanvasText;
+  background: Canvas;
+}
+
+.usage-cost__picker-icon,
+.usage-cost__picker-arrow {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  pointer-events: none;
+}
+
+.usage-cost__picker-icon {
+  left: 12px;
+  color: var(--stage-accent);
+}
+
+.usage-cost__picker-arrow {
+  right: 10px;
+  opacity: 0.6;
+}
+
+.usage-cost .usage-cost__refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.usage-cost__refresh svg {
+  width: 15px;
+  height: 15px;
+}
+
+.usage-cost__refresh[data-busy="true"] svg {
+  animation: usage-cost-spin 0.9s linear infinite;
+}
+
+@keyframes usage-cost-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .usage-cost__refresh[data-busy="true"] svg {
+    animation: none;
+  }
+}
+
+.usage-cost .usage-cost__button--primary {
+  border-color: transparent;
+  color: var(--usage-on-primary);
+  background: var(--usage-primary);
+  font-weight: 650;
+}
+
+.usage-cost .usage-cost__button--primary:disabled {
+  color: inherit;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  opacity: 0.6;
+}
+
+.usage-cost .usage-cost__heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.usage-cost__heading svg {
+  width: 16px;
+  height: 16px;
+  color: var(--stage-accent);
+}
+
+.usage-cost__metrics dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.usage-cost__metric-icon {
+  width: 14px;
+  height: 14px;
+  opacity: 0.75;
+}
+
+.usage-cost .usage-cost__metrics > div:first-child dd {
+  font-size: clamp(20px, 3.8cqi, 28px);
+}
+
+@container usage (min-width: 561px) {
+  .usage-cost__metrics {
+    grid-template-columns: minmax(0, 1.35fr) repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* An unpriced cost and an unknown balance both invite the user to fill in a figure. */
+.usage-cost .usage-cost__cost[data-unpriced="true"],
+.usage-cost .usage-cost__balance-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border: 1px dashed color-mix(in srgb, currentColor 32%, transparent);
+  border-radius: 999px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-weight: 400;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.usage-cost .usage-cost__cost[data-unpriced="true"]:hover,
+.usage-cost .usage-cost__balance-pick:hover,
+.usage-cost .usage-cost__balance-pick[data-active="true"] {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--stage-accent) 45%, transparent);
+  color: var(--stage-accent);
+  background: var(--usage-tint);
+  opacity: 1;
+}
+
+:is(.usage-cost__cost, .usage-cost__balance-pick, .usage-cost__clear, .usage-cost__billing-link, .usage-cost__notes)
+  svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* A priced cost opens the price form too; show that on hover without moving the figure. */
+.usage-cost .usage-cost__cost:not([data-unpriced="true"]) {
+  margin: -3px -4px;
+  padding: 3px 4px;
+  border-radius: 7px;
+}
+
+.usage-cost .usage-cost__cost:not([data-unpriced="true"]):hover {
+  background: var(--usage-tint);
+}
+
+.usage-cost .usage-cost__billing-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--usage-tint);
+  font-size: 0.86em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.usage-cost .usage-cost__billing-link:hover {
+  background: color-mix(in srgb, var(--stage-accent) 16%, transparent);
+}
+
+.usage-cost .usage-cost__clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.9em;
+}
+
+.usage-cost .usage-cost__clear:hover:not(:disabled) {
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  opacity: 1;
+}
+
+.usage-cost .usage-cost__tag {
+  padding: 1px 7px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  font-size: 0.86em;
+}
+
+.usage-cost__notes {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.usage-cost__notes svg {
+  margin-block-start: 0.2em;
+}
+
+/* Category rows sit on a band, so the table reads as groups. */
+.usage-cost .usage-cost__table :is(th, td):first-child {
+  padding-inline-start: 8px;
+}
+
+.usage-cost .usage-cost__table :is(th, td):last-child {
+  padding-inline-end: 8px;
+}
+
+.usage-cost .usage-cost__group :is(th, td) {
+  border-top: 0;
+  background: var(--usage-tint);
+}
+
+.usage-cost .usage-cost__group th {
+  border-radius: 8px 0 0 8px;
+}
+
+.usage-cost .usage-cost__group td {
+  border-radius: 0 8px 8px 0;
+}
+
+.usage-cost .usage-cost__group + tr td {
+  border-top: 0;
+}
+
+@container usage (max-width: 560px) {
+  .usage-cost .usage-cost__table :is(th, td):first-child {
+    padding-inline-start: 4px;
+  }
+  .usage-cost .usage-cost__table :is(th, td):last-child {
+    padding-inline-end: 4px;
+  }
+  .usage-cost .usage-cost__cost[data-unpriced="true"] {
+    padding: 2px 5px;
+  }
+  .usage-cost .usage-cost__cost[data-unpriced="true"] svg {
+    display: none;
+  }
+}

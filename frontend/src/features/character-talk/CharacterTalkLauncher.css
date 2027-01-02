@@ -1,0 +1,98 @@
+/* Keep the foot of the sidebar in reach when the settings list is taller than the window. */
+.sidebar__nav:not(.sidebar__nav--secondary) {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.talk-launcher {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 11px;
+  border: 0;
+  border-radius: 999px;
+  padding: 6px;
+  color: var(--color-text-primary);
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition: background-color 150ms ease;
+}
+
+.talk-launcher:hover {
+  background: var(--m3-surface-container-high, var(--color-surface-hover));
+}
+
+.talk-launcher[aria-expanded="true"] {
+  color: var(--m3-on-secondary-container, var(--color-text-primary));
+  background: var(--m3-secondary-container, var(--color-accent-bg));
+}
+
+.talk-launcher:focus-visible {
+  outline: 2px solid var(--color-accent-primary);
+  outline-offset: 1px;
+}
+
+.talk-launcher__picture {
+  position: relative;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--m3-on-secondary-container, var(--color-text-primary));
+  background: var(--m3-surface-container-highest, var(--color-accent-bg));
+}
+
+.talk-launcher__picture .portrait {
+  color: inherit;
+  font-size: 17px;
+}
+
+.talk-launcher__picture svg {
+  width: 20px;
+  height: 20px;
+}
+
+.talk-launcher__picture[data-news="true"]::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--m3-sidebar-bg, var(--color-bg-sidebar));
+  border-radius: 50%;
+  background: var(--m3-primary, var(--color-accent-primary));
+  content: "";
+}
+
+.talk-launcher__text {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.talk-launcher__text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.talk-launcher__text strong {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.talk-launcher__text span {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .talk-launcher {
+    transition: none;
+  }
+}

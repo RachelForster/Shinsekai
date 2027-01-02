@@ -1,0 +1,43 @@
+/*
+ * One UI scale for the whole stage.
+ *
+ * The dock (dialog, toolbar, input) follows --chat-ui-window-scale through its own transforms. The
+ * small chrome around it follows --chat-ui-chrome-scale, the same scale held to a narrower band so
+ * pills and panels neither vanish in a small window nor balloon in a large one. It is applied with
+ * the `scale` property, which composes with each element's own transform and entrance animation,
+ * and grows from the corner the element is anchored to.
+ */
+.chat-stage {
+  --chat-ui-chrome-scale: 1;
+}
+
+.chat-stage:not([data-mini-avatar="true"]) :is(.top-stage-tools, .chat-stage__cg-controls, .token-usage-layer) {
+  scale: var(--chat-ui-chrome-scale);
+  transform-origin: top right;
+}
+
+.chat-stage:not([data-mini-avatar="true"]) :is(.chat-stage__busy, .chat-stage__notification) {
+  scale: var(--chat-ui-chrome-scale);
+  transform-origin: top right;
+}
+
+.chat-stage:not([data-mini-avatar="true"]) :is(.stat-layer, .effect-image-layer) {
+  scale: var(--chat-ui-chrome-scale);
+  transform-origin: top left;
+}
+
+/* A top-tools pill that is centred over the stage scales around its own centre line. */
+.chat-stage:not([data-mini-avatar="true"]) .top-stage-tools[data-standalone-desktop="true"] {
+  transform-origin: top center;
+}
+
+/* The standalone desktop window is as small as the user makes it; the stage never outgrows it. */
+.chat-stage-window[data-standalone-desktop="true"] > .chat-stage {
+  min-height: 0;
+}
+
+/* The moment the window is resized, the chrome snaps to its new scale with the dock. */
+.chat-stage[data-stage-resizing="true"]
+  :is(.chat-stage__cg-controls, .token-usage-layer, .chat-stage__busy, .chat-stage__notification, .stat-layer) {
+  transition: none;
+}

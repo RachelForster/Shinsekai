@@ -1,0 +1,162 @@
+/*
+ * tokens.status.ribbon: the connection pill and the status pills become ribbons, square on the left and
+ * cut to an arrow on the right, with an optional emblem at the left end (tokens.status.ribbonEmblem).
+ * Docked top-left, they run in from the stage's left edge. tokens.status.voiceMeter adds a VOICE bar
+ * that shows how far the playing voice has got.
+ */
+@container style(--chat-status-ribbon: on) {
+  .chat-stage :is(.top-stage-tools, .chat-stage__busy, .chat-stage__notification) {
+    --ribbon-tip: 18px;
+    padding-right: calc(var(--ribbon-tip) + 14px);
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none;
+    backdrop-filter: none;
+    clip-path: polygon(0 0, calc(100% - var(--ribbon-tip)) 0, 100% 50%, calc(100% - var(--ribbon-tip)) 100%, 0 100%);
+    font-family: Georgia, "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "Songti SC", SimSun, serif;
+    letter-spacing: 0.06em;
+  }
+
+  .chat-stage :is(.chat-stage__busy, .chat-stage__notification) {
+    background: var(--chat-status-background, var(--stage-glass-strong));
+  }
+
+  .chat-stage .top-stage-tools {
+    min-width: clamp(200px, 21vw, 340px);
+    min-height: clamp(44px, 5.4vw, 60px);
+    background: var(--chat-top-tools-background, var(--chat-status-background, var(--stage-glass-strong)));
+  }
+
+  /* Like a chapter title: the connection on one large line, its state in small spaced letters under it. */
+  .chat-stage .top-stage-tools .top-stage-tools__status {
+    gap: 0;
+    padding-right: 6px;
+  }
+
+  .chat-stage .top-stage-tools .top-stage-tools__transport {
+    font-size: clamp(16px, 1.7vw, 24px);
+    font-weight: 600;
+    line-height: 1.15;
+    text-shadow: 0 1px 2px rgba(110, 24, 48, 0.45);
+  }
+
+  .chat-stage .top-stage-tools .top-stage-tools__transport::before {
+    display: none;
+  }
+
+  .chat-stage .top-stage-tools .top-stage-tools__state {
+    font-size: 10px;
+    letter-spacing: 0.32em;
+    opacity: 0.85;
+  }
+}
+
+@container style(--chat-status-ribbon: on) and style(--chat-status-ribbon-emblem) {
+  .chat-stage :is(.top-stage-tools, .chat-stage__busy, .chat-stage__notification) {
+    padding-left: 38px;
+    background-image: var(--chat-status-ribbon-emblem);
+    background-position: 10px 50%;
+    background-repeat: no-repeat;
+    background-size: 20px 20px;
+  }
+
+  .chat-stage :is(.chat-stage__busy, .chat-stage__notification) {
+    background-color: transparent;
+    background-image: var(--chat-status-ribbon-emblem), var(--chat-status-background, none);
+    background-position:
+      10px 50%,
+      0 0;
+    background-size:
+      20px 20px,
+      100% 100%;
+  }
+
+  .chat-stage .top-stage-tools {
+    background-image: var(--chat-status-ribbon-emblem), var(--chat-top-tools-background, none);
+    background-position:
+      10px 50%,
+      0 0;
+    background-size:
+      20px 20px,
+      100% 100%;
+  }
+}
+
+@container style(--chat-status-ribbon: on) and style(--chat-top-tools-anchor: top-left) {
+  .chat-stage .top-stage-tools.top-stage-tools.top-stage-tools {
+    left: 0 !important;
+  }
+}
+
+/* The taller connection ribbon pushes what sits under it further down. */
+@container style(--chat-status-ribbon: on) and style(--chat-top-tools-anchor: top-left) {
+  .chat-stage .stat-layer,
+  .chat-stage .chat-stage__notification {
+    top: calc(var(--stage-safe-top) + clamp(44px, 5.4vw, 60px) + 10px) !important;
+  }
+
+  .chat-stage .chat-stage__busy {
+    top: calc(
+      var(--stage-safe-top) + clamp(44px, 5.4vw, 60px) + 10px + var(--stage-status-notification-offset, 0px)
+    ) !important;
+  }
+}
+
+@container style(--chat-status-ribbon: on) and style(--chat-status-anchor: top-left) {
+  /* Beside an open stats panel they keep the place stage-entry.css gives them. */
+  .chat-stage:not([data-stat-visible="true"]) :is(.chat-stage__busy, .chat-stage__notification) {
+    left: 0 !important;
+  }
+}
+
+.chat-stage__voice-meter {
+  display: none;
+}
+
+@container style(--chat-voice-meter: on) {
+  .chat-stage:not([data-mini-avatar="true"]) .chat-stage__voice-meter {
+    position: absolute;
+    right: calc(var(--stage-safe-x) + 8px);
+    bottom: 48px;
+    z-index: 9;
+    display: grid;
+    justify-items: start;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 220ms ease;
+  }
+
+  .chat-stage .chat-stage__voice-meter[data-active="true"] {
+    opacity: 1;
+  }
+
+  .chat-stage .chat-stage__voice-meter-tab {
+    padding: 1px 7px 0;
+    border-radius: 2px 2px 0 0;
+    color: #fff4ec;
+    background: color-mix(in oklch, var(--stage-accent) 35%, #4a0f1e);
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    line-height: 1.4;
+  }
+
+  .chat-stage .chat-stage__voice-meter-track {
+    display: block;
+    width: 170px;
+    height: 6px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 226, 214, 0.4);
+    background: rgba(36, 10, 20, 0.6);
+  }
+
+  .chat-stage .chat-stage__voice-meter-fill {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, color-mix(in oklch, var(--stage-accent) 70%, #d8452f), var(--stage-accent));
+    transform: scaleX(var(--voice-meter-progress, 0));
+    transform-origin: left center;
+  }
+}

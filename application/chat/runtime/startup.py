@@ -1,18 +1,34 @@
-"""Create chat providers and startup dependencies outside the process entry point."""
+"""Orchestrate chat startup phases using injectable provider factories."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
-from contextlib import AbstractContextManager, nullcontext
+from contextlib import nullcontext
 from dataclasses import dataclass
 import json
 import logging
-import os
-from pathlib import Path
-from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any
 
-from core.chat_history.storage import chat_history_active_path
+from application.chat.capabilities import (
+    SessionCapabilitySet,
+    StartupCapabilityContext,
+    build_default_session_capabilities,
+)
+from application.chat.dialog_media.director_mode import decide_director_mode
+from application.chat.runtime.provider_factories import (
+    ChatStartupProviders,
+    MissingLlmProviderError,
+    StartupPhase,
+    TranslateText,
+    build_default_startup_providers,
+    build_llm_manager,
+    build_t2i_manager,
+    build_tts_manager,
+    import_default_provider_runtime,
+    load_chat_inputs,
+    load_plugin_manager_for_chat,
+)
+from core.chat_history.storage import chat_history_active_path, chat_history_db_path
 
 if TYPE_CHECKING:
     from ai.llm.llm_manager import LLMManager
@@ -26,13 +42,6 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class TranslateText(Protocol):
-    def __call__(self, key: str, **kwargs: object) -> str: ...
-
-
-StartupPhase = Callable[[str], AbstractContextManager[None]]
-
-
 @dataclass(frozen=True, slots=True)
 class ChatStartupContext:
     """Dependencies created while preparing one chat runtime."""
@@ -44,25 +53,52 @@ class ChatStartupContext:
     plugin_manager: PluginManager | None
     messages: list[Any]
     character_names: tuple[str, ...]
+    stores: Any = None
 
 
-class MissingLlmProviderError(RuntimeError):
-    """Raised when chat cannot start because no LLM provider is configured."""
+def load_chat_config_with_stores() -> tuple[ConfigManager, Any | None]:
+    """Load chat configuration and return any newly opened ``AppStores`` for explicit cleanup."""
+    from config.config_manager import ConfigManager
+    from core.storage.layout import StorageLayout
+
+    layout = StorageLayout.from_env()
+    existing_manager = ConfigManager._instance
+    stores: Any | None = None
+    if (
+        (existing_manager is None or existing_manager.active_backend is None)
+        and (
+            layout.main_db_path.is_file()
+            or layout.config_file("characters.yaml").is_file()
+        )
+    ):
+        from application.runtime.stores import build_app_stores
+
+        stores = build_app_stores(layout.project_root)
+
+    try:
+        return ConfigManager(), stores
+    except BaseException:
+        if stores is not None:
+            stores.close()
+        raise
 
 
 def load_chat_config() -> ConfigManager:
     """Load chat configuration without exposing its concrete constructor to main."""
+    import atexit
 
-    from config.config_manager import ConfigManager
-
-    return ConfigManager()
+    config, stores = load_chat_config_with_stores()
+    if stores is not None:
+        atexit.register(stores.close)
+    return config
 
 
 def chat_history_is_present(history_argument: str) -> bool:
-    """Return whether the active history file contains a serialized message list."""
-
+    """Return whether the active history file or SQLite session store exists."""
     if not str(history_argument or "").strip():
         return False
+    if chat_history_db_path(history_argument).is_file():
+        return True
     active_path = chat_history_active_path(history_argument)
     try:
         return isinstance(json.loads(active_path.read_text(encoding="utf-8")), list)
@@ -79,103 +115,115 @@ def create_chat_startup_context(
     phase: StartupPhase | None = None,
     output: Callable[[str], None] = print,
     on_plugins_loaded: Callable[[PluginManager | None], None] | None = None,
+    capabilities: SessionCapabilitySet | None = None,
+    providers: ChatStartupProviders | None = None,
+    stores: Any = None,
 ) -> ChatStartupContext:
     """Create providers, managers, restored messages, and startup hooks."""
-
     startup_phase = phase or (lambda _step: nullcontext())
-
-    with startup_phase("plugins.import"):
-        runtime = _import_provider_runtime()
-    with startup_phase("plugins.load"):
-        plugin_manager = _load_plugin_manager(config, runtime)
-    if on_plugins_loaded is not None:
-        on_plugins_loaded(plugin_manager)
-
-    t2i_manager = _initialize_t2i(
-        args,
-        config,
-        init_service,
-        runtime,
-        phase=startup_phase,
-    )
-    tts_manager, tts_provider = _initialize_tts(
-        args,
-        config,
-        init_service,
-        runtime,
-        phase=startup_phase,
+    active_capabilities = (
+        capabilities
+        if capabilities is not None
+        else build_default_session_capabilities()
     )
 
-    output(translate("main.print_load_template", a=args))
-    with startup_phase("template.load"):
-        messages, user_template = _load_chat_inputs(
-            args, translate=translate, output=output
+    if providers is None:
+        with startup_phase("plugins.import"):
+            runtime = _import_provider_runtime()
+        with startup_phase("plugins.load"):
+            plugin_manager = _load_plugin_manager(config, runtime)
+        if on_plugins_loaded is not None:
+            on_plugins_loaded(plugin_manager)
+        t2i_manager = _initialize_t2i(
+            args,
+            config,
+            init_service,
+            runtime,
+            phase=startup_phase,
         )
+        tts_manager, tts_provider = _initialize_tts(
+            args,
+            config,
+            init_service,
+            runtime,
+            phase=startup_phase,
+        )
+        output(translate("main.print_load_template", a=args))
+        with startup_phase("template.load"):
+            messages, user_template = _load_chat_inputs(
+                args, translate=translate, output=output
+            )
+    else:
+        with startup_phase("plugins.import"):
+            runtime = providers.prepare_runtime()
+        with startup_phase("plugins.load"):
+            plugin_manager = providers.load_plugins(config, runtime)
+        if on_plugins_loaded is not None:
+            on_plugins_loaded(plugin_manager)
+        t2i_manager = providers.create_t2i(
+            args,
+            config,
+            init_service,
+            runtime,
+            phase=startup_phase,
+        )
+        tts_manager, tts_provider = providers.create_tts(
+            args,
+            config,
+            init_service,
+            runtime,
+            phase=startup_phase,
+        )
+        output(translate("main.print_load_template", a=args))
+        with startup_phase("template.load"):
+            messages, user_template = providers.load_inputs(
+                args, translate=translate, output=output
+            )
 
-    llm_provider, llm_model, base_url, api_key = config.get_llm_api_config()
-    logger.info(
-        "LLM configuration selected",
-        extra={
-            "event": "llm.config.selected",
-            "provider": llm_provider,
-            "model": llm_model,
-            "custom_base_url": bool(base_url),
-            "auth_configured": bool(api_key),
-        },
+    args.director_mode = decide_director_mode(
+        config,
+        user_template,
+        output_format=getattr(args, "output_format", None),
+        media_selection_mode=getattr(args, "media_selection_mode", None),
     )
-    if not llm_provider:
-        raise MissingLlmProviderError("No language model provider is configured.")
+    character_names = _session_character_names(args, config)
+    primary_character_names = _session_primary_character_names(args)
+    hook_dispatcher = (
+        plugin_manager.hook_dispatcher if plugin_manager is not None else None
+    )
 
-    character_names = _memory_character_names(args, config)
     with startup_phase("llm.init"):
-        llm_adapter = runtime.LLMAdapterFactory.create_adapter(
-            **config.merged_llm_factory_kwargs(
-                llm_provider,
-                {
-                    "llm_provider": llm_provider,
-                    "api_key": api_key,
-                    "base_url": base_url,
-                    "model": llm_model,
-                },
+        if providers is None:
+            llm_adapter, llm_manager = build_llm_manager(
+                args,
+                config,
+                user_template=user_template,
+                hook_dispatcher=hook_dispatcher,
+                runtime=runtime,
+                history_active_path_fn=chat_history_active_path,
             )
-        )
-        llm_manager = runtime.LLMManager(
-            adapter=llm_adapter,
-            user_template=user_template,
-            max_tokens=int(config.config.api_config.max_context_tokens),
-            compact_threshold=float(config.config.api_config.compact_threshold),
-            compact_target_ratio=float(config.config.api_config.compact_target_ratio),
-            history_recent_messages=int(
-                config.config.api_config.history_recent_messages
-            ),
-            max_tool_result_chars=int(config.config.api_config.max_tool_result_chars),
-            max_active_tool_groups=int(config.config.api_config.max_active_tool_groups),
-            generation_config={
-                "temperature": float(config.config.api_config.temperature),
-                "repetition_penalty": float(
-                    config.config.api_config.repetition_penalty
-                ),
-                "presence_penalty": float(config.config.api_config.presence_penalty),
-                "frequency_penalty": float(config.config.api_config.frequency_penalty),
-                "max_tokens": 4096,
-            },
-            history_file=(
-                str(chat_history_active_path(args.history)) if args.history else ""
-            ),
-            hook_dispatcher=(
-                plugin_manager.hook_dispatcher if plugin_manager is not None else None
-            ),
-            media_selection_mode=str(
-                getattr(args, "media_selection_mode", "indexed") or "indexed"
-            ),
-            **({"use_current_template_for_history": True} if getattr(args, "use_current_template_for_history", False) else {}),
-        )
-        if plugin_manager is not None:
-            runtime.install_memory_hooks(
-                plugin_manager.hook_dispatcher,
+        else:
+            llm_adapter, llm_manager = providers.create_llm(
+                args,
+                config,
+                user_template=user_template,
+                hook_dispatcher=hook_dispatcher,
+                runtime=runtime,
+            )
+        active_capabilities.on_llm_ready(
+            StartupCapabilityContext(
+                args=args,
+                config=config,
                 llm_adapter=llm_adapter,
-                character_names=character_names,
+                llm_manager=llm_manager,
+                plugin_manager=plugin_manager,
+                hook_dispatcher=hook_dispatcher,
+                character_names=tuple(character_names),
+                primary_character_names=primary_character_names,
+                runtime_imports=runtime,
+                tts_manager=tts_manager,
             )
+        )
 
     from application.story.prompt_runtime import install_story_prompt_hooks
 
@@ -184,25 +232,38 @@ def create_chat_startup_context(
     if story_hooks is not None and story_hooks.journal.load() is not None:
         story_hooks.recover_pending()
         # Recovery can restore a reply whose append was interrupted. Reload it
-        # before branches and the UI consume startup history.
+        # before the UI consumes startup history.
         from application.chat.history.state import load_chat_history
+
         messages = load_chat_history(str(chat_history_active_path(args.history)))
 
     with startup_phase("chat.init_hooks"):
         if plugin_manager is not None:
-            init_context = runtime.InitChatContext(
+            init_ctx_factory = (
+                providers.create_init_chat_context
+                if providers is not None
+                else getattr(runtime, "InitChatContext", None)
+            )
+            if init_ctx_factory is None:
+                from sdk.chat_init import InitChatContext
+
+                init_ctx_factory = InitChatContext
+            init_context = init_ctx_factory(
                 service=init_service,
                 character_names=tuple(character_names),
                 tts_provider=tts_provider,
                 voice_language=str(config.config.system_config.voice_language or "ja"),
-                memory_enabled=_memory_auto_enabled(),
                 runtime_mode=(
                     "react"
                     if args.stream_endpoint
                     else "headless" if args.headless else "native"
                 ),
                 headless=bool(args.headless),
-                metadata={"workflowPath": str(args.workflow or "")},
+                metadata={
+                    "workflowPath": str(args.workflow or ""),
+                    "historyPath": str(args.history or ""),
+                },
+                **active_capabilities.collect_init_chat_flags(),
             ).scaled(0.68, 0.82)
             plugin_manager.hook_dispatcher.dispatch_init_chat(init_context)
 
@@ -217,154 +278,38 @@ def create_chat_startup_context(
         plugin_manager=plugin_manager,
         messages=messages,
         character_names=tuple(character_names),
+        stores=stores,
     )
 
 
-def _import_provider_runtime() -> SimpleNamespace:
-    from ai.asr.asr_manager import ASRAdapterFactory
-    from ai.llm.llm_manager import LLMAdapterFactory, LLMManager
-    from ai.memory.hooks import install_memory_hooks
-    from ai.t2i.t2i_manager import T2IAdapterFactory, T2IManager
-    from ai.tools.tool_manager import ToolManager
-    from ai.tts.tts_manager import TTSAdapterFactory, TTSManager
-    from ai.vision.fallback_registry import configure_registered_fallbacks
-    from core.media.avatar.registry import (
-        configure_registered_formats,
-        configure_builtin_formats,
-    )
-    configure_builtin_formats()
-    from plugin_system.host import ensure_plugins_loaded, PluginRuntimeBindings
-    from sdk.chat_init import InitChatContext
-
-    return SimpleNamespace(
-        ASRAdapterFactory=ASRAdapterFactory,
-        InitChatContext=InitChatContext,
-        LLMAdapterFactory=LLMAdapterFactory,
-        LLMManager=LLMManager,
-        PluginRuntimeBindings=PluginRuntimeBindings,
-        T2IAdapterFactory=T2IAdapterFactory,
-        T2IManager=T2IManager,
-        TTSAdapterFactory=TTSAdapterFactory,
-        TTSManager=TTSManager,
-        ToolManager=ToolManager,
-        configure_registered_fallbacks=configure_registered_fallbacks,
-        configure_registered_formats=configure_registered_formats,
-        ensure_plugins_loaded=ensure_plugins_loaded,
-        install_memory_hooks=install_memory_hooks,
-    )
+def _import_provider_runtime() -> Any:
+    return import_default_provider_runtime()
 
 
-def _load_plugin_manager(
-    config: ConfigManager, runtime: SimpleNamespace
-) -> PluginManager | None:
-    def register_mcp_tools(tool_manager: Any) -> None:
-        from ai.tools.mcp_tool_setup import register_mcp_tools_from_config
-
-        register_mcp_tools_from_config(tool_manager)
-
-    return runtime.ensure_plugins_loaded(
-        config,
-        runtime_bindings=runtime.PluginRuntimeBindings(
-            llm_adapters=runtime.LLMAdapterFactory._adapters,
-            tts_adapters=runtime.TTSAdapterFactory._adapters,
-            asr_adapters=runtime.ASRAdapterFactory._adapters,
-            t2i_adapters=runtime.T2IAdapterFactory._adapters,
-            create_tool_manager=runtime.ToolManager,
-            configure_vision_fallbacks=runtime.configure_registered_fallbacks,
-            configure_avatar_formats=runtime.configure_registered_formats,
-            register_mcp_tools=register_mcp_tools,
-        ),
-    )
+def _load_plugin_manager(config: ConfigManager, runtime: Any) -> PluginManager | None:
+    return load_plugin_manager_for_chat(config, runtime)
 
 
 def _initialize_t2i(
     args: Any,
     config: ConfigManager,
     init_service: ChatInitService,
-    runtime: SimpleNamespace,
+    runtime: Any,
     *,
     phase: StartupPhase,
 ) -> T2IManager | None:
-    if not args.t2i:
-        return None
-    with phase("t2i.init"):
-        raw = str(args.t2i or "").strip()
-        adapter_name = (
-            str(config.config.api_config.t2i_provider or "comfyui").strip()
-            if raw.lower() == "comfyui"
-            else raw
-        )
-        try:
-            adapter = runtime.T2IAdapterFactory.create_adapter(
-                adapter_name=adapter_name,
-                **config.merged_t2i_factory_kwargs(
-                    adapter_name,
-                    {
-                        "work_path": config.config.api_config.t2i_work_path,
-                        "api_url": config.config.api_config.t2i_api_url,
-                        "workflow_path": config.config.api_config.t2i_default_workflow_path,
-                        "prompt_node_id": config.config.api_config.t2i_prompt_node_id,
-                        "output_node_id": config.config.api_config.t2i_output_node_id,
-                    },
-                ),
-            )
-            return runtime.T2IManager(adapter)
-        except Exception:
-            init_service.report(
-                phase="t2i.init",
-                message="Image generation is unavailable; continuing without it.",
-                log="Image generation initialization failed and was skipped.",
-            )
-            logger.exception(
-                "T2I initialization failed",
-                extra={"event": "t2i.init.failed"},
-            )
-            return None
+    return build_t2i_manager(args, config, init_service, runtime, phase=phase)
 
 
 def _initialize_tts(
     args: Any,
     config: ConfigManager,
     init_service: ChatInitService,
-    runtime: SimpleNamespace,
+    runtime: Any,
     *,
     phase: StartupPhase,
 ) -> tuple[TTSManager | None, str]:
-    gsv_url, gsv_api_path, config_provider = config.get_gpt_sovits_config()
-    adapter_name = str(args.tts or "").strip() or str(config_provider or "")
-    if not adapter_name or adapter_name.casefold() == "none":
-        return None, adapter_name
-    with phase("tts.init"):
-        try:
-            adapter = runtime.TTSAdapterFactory.create_adapter(
-                adapter_name=adapter_name,
-                wait_until_ready=True,
-                **config.merged_tts_factory_kwargs(
-                    adapter_name,
-                    {
-                        "gpt_sovits_work_path": gsv_api_path,
-                        "tts_server_url": gsv_url,
-                    },
-                ),
-            )
-            manager = runtime.TTSManager(tts_server_url=gsv_url)
-            manager.set_tts_adapter(adapter=adapter)
-            voice_language = (
-                str(config.config.system_config.voice_language or "ja").strip() or "ja"
-            )
-            manager.set_language(voice_language)
-            return manager, adapter_name
-        except Exception:
-            init_service.report(
-                phase="tts.init",
-                message="Voice service is unavailable; continuing with text chat.",
-                log="Voice service initialization failed and was skipped.",
-            )
-            logger.exception(
-                "TTS initialization failed",
-                extra={"event": "tts.init.failed"},
-            )
-            return None, adapter_name
+    return build_tts_manager(args, config, init_service, runtime, phase=phase)
 
 
 def _load_chat_inputs(
@@ -373,15 +318,12 @@ def _load_chat_inputs(
     translate: TranslateText,
     output: Callable[[str], None],
 ) -> tuple[list[Any], str]:
-    from application.chat.history.state import load_chat_history
-
-    messages: list[Any] = []
-    if args.history:
-        output(translate("main.print_load_history", path=args.history))
-        messages = load_chat_history(str(chat_history_active_path(args.history)))
-
-    template_path = Path("data/character_templates") / f"{args.template}.txt"
-    return messages, template_path.read_text(encoding="utf-8")
+    return load_chat_inputs(
+        args,
+        translate=translate,
+        output=output,
+        history_active_path_fn=chat_history_active_path,
+    )
 
 
 def _parse_character_names(raw: str) -> list[str]:
@@ -397,7 +339,24 @@ def _parse_character_names(raw: str) -> list[str]:
     return [str(item).strip() for item in parsed if str(item).strip()]
 
 
-def _memory_character_names(args: Any, config: ConfigManager) -> list[str]:
+def _session_primary_character_names(args: Any) -> tuple[str, ...] | None:
+    raw = getattr(args, "primary_characters", None)
+    if raw is None:
+        return None
+    text = str(raw).strip()
+    if not text:
+        return None
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        parts = tuple(part.strip() for part in text.split(",") if part.strip())
+        return parts or None
+    if not isinstance(parsed, list):
+        return None
+    return tuple(str(item).strip() for item in parsed if str(item).strip())
+
+
+def _session_character_names(args: Any, config: ConfigManager) -> list[str]:
     from application.chat.presentation.initial_sprite import find_character_sprite_by_path
 
     names = _parse_character_names(getattr(args, "characters", ""))
@@ -410,9 +369,9 @@ def _memory_character_names(args: Any, config: ConfigManager) -> list[str]:
         matched = find_character_sprite_by_path(config, init_sprite_path)
     except OSError:
         logger.warning(
-            "Failed to resolve memory character from initial sprite path",
+            "Failed to resolve session character from initial sprite path",
             extra={
-                "event": "memory.character.resolve_failed",
+                "event": "chat.character.resolve_failed",
                 "sprite_path": init_sprite_path,
             },
             exc_info=True,
@@ -421,12 +380,15 @@ def _memory_character_names(args: Any, config: ConfigManager) -> list[str]:
     return [matched[0]] if matched is not None else []
 
 
-def _memory_auto_enabled() -> bool:
-    return str(
-        os.environ.get("SHINSEKAI_MEMORY_AUTO_ENABLED") or "1"
-    ).strip().lower() not in {
-        "0",
-        "false",
-        "no",
-        "off",
-    }
+__all__ = [
+    "ChatStartupContext",
+    "ChatStartupProviders",
+    "MissingLlmProviderError",
+    "StartupPhase",
+    "TranslateText",
+    "build_default_startup_providers",
+    "chat_history_is_present",
+    "create_chat_startup_context",
+    "load_chat_config",
+    "load_chat_config_with_stores",
+]

@@ -27,9 +27,13 @@ const desktopApiMocks = vi.hoisted(() => ({
   toggleMaximizeDesktopWindow: vi.fn(),
 }));
 
-vi.mock("../../../shared/platform/platform", () => ({
-  getPlatform: () => platformMocks.getPlatform(),
-}));
+vi.mock("../../../shared/platform/platform", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../shared/platform/platform")>();
+  return {
+    ...actual,
+    getPlatform: () => platformMocks.getPlatform(),
+  };
+});
 
 vi.mock("../../../shared/plugin/PluginSlot", () => ({
   PluginSlot: () => null,
@@ -183,8 +187,9 @@ describe("ChatStagePage http platform integration", () => {
         "src",
         `${mediaOrigin}/api/media?path=data%2Fbackgrounds%2Fschool.png`,
       );
-      const sprites = document.querySelectorAll(".sprite-layer__image");
-      expect(sprites).toHaveLength(spriteCount);
+      const hosts = document.querySelectorAll(".sprite-layer__image");
+      expect(hosts).toHaveLength(spriteCount);
+      const sprites = [...hosts].map((host) => host.querySelector("img,video")!);
       for (const sprite of sprites) {
         expect(sprite.getAttribute("src")?.startsWith(`${mediaOrigin}/api/media?`)).toBe(true);
       }

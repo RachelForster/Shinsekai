@@ -88,10 +88,10 @@ describe("Background management sections", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /school-day.webp/ }));
     fireEvent.change(screen.getByLabelText("Tag"), { target: { value: "storm" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save image description" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save description" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
-    fireEvent.click(screen.getByRole("button", { name: "Batch image tags" }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete all images" }));
+    fireEvent.click(screen.getByRole("button", { name: "Batch tags" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete all" }));
 
     expect(onSelectImage).toHaveBeenCalledWith(1);
     expect(onUpdateImageTag).toHaveBeenCalledWith(0, "storm");
@@ -145,9 +145,9 @@ describe("Background management sections", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Select 1" }));
     fireEvent.change(screen.getAllByLabelText("Tag")[0], { target: { value: "battle" } });
     fireEvent.click(screen.getByRole("button", { name: "Remove intro.mp3" }));
-    fireEvent.click(screen.getByRole("button", { name: "Batch BGM tags" }));
+    fireEvent.click(screen.getByRole("button", { name: "Batch tags" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete selected BGM" }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete all BGM" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete all" }));
 
     expect(onToggleAllSelection).toHaveBeenCalledTimes(1);
     expect(onSortToggle).toHaveBeenCalledWith("index");

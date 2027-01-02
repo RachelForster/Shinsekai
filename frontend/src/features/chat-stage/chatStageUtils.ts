@@ -2,6 +2,7 @@ import type { SyntheticEvent } from "react";
 
 import { fileUrl } from "../../entities/files/repository";
 import type { MessageKey } from "../../shared/i18n";
+import { isStandaloneRuntimeActive } from "../../shared/platform/runtimeTarget";
 import type { ChatTransportMode, ChatTransportState } from "../../shared/platform/types";
 
 interface ChatStagePageLocation {
@@ -83,7 +84,10 @@ export function stageAssetUrl(path?: string) {
       // Fall through to the existing path handling.
     }
   }
-  if (/^(?:https?:|data:|blob:|\/assets\/)/i.test(path)) {
+  if (/^(?:https?:|data:|blob:)/i.test(path)) {
+    return path;
+  }
+  if (/^\/assets\//i.test(path) && !isStandaloneRuntimeActive()) {
     return path;
   }
   return fileUrl(path);
@@ -104,4 +108,29 @@ export function transportStatusText(
     return t("chat.transport.reconnecting");
   }
   return t("chat.transport.connecting");
+}
+
+const RUNTIME_STATUSES = [
+  "error",
+  "generating",
+  "idle",
+  "initializing",
+  "listening",
+  "paused",
+  "replaying",
+  "speaking",
+  "streaming",
+] as const;
+
+/** "plain" is a neutral label; "character" is a line in the character's own voice (a theme's choice). */
+export type RuntimeStatusWording = "plain" | "character";
+
+/** A runtime status in the given wording; an unknown status is shown as it came. */
+export function runtimeStatusText(
+  t: (key: MessageKey) => string,
+  status: string,
+  wording: RuntimeStatusWording = "plain",
+) {
+  const known = RUNTIME_STATUSES.find((item) => item === status);
+  return known ? t(`chat.runtimeStatus.${wording}.${known}`) : status;
 }

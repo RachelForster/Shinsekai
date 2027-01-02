@@ -11,14 +11,25 @@ import {
   isDesktopRestarting,
   writeDesktopRestartDebugLog,
 } from "./shared/desktop/desktopApi";
+import { startColorScheme } from "./shared/theme/colorScheme";
 import { ErrorBoundary } from "./shared/ui";
 import "./shared/theme/color.css";
+import "./shared/theme/dusk.css";
 import "./shared/theme/typography.css";
 import "./shared/theme/tokens.css";
 import "./shared/theme/global.css";
 import "./shared/theme/settings-base.css";
 import "./app/shell/shell.css";
 import "./shared/desktop/DesktopChrome.css";
+import "./app/shell/desktop-adapt.css";
+import "./app/shell/mobile-adapt.css";
+import "./app/shell/mobile-pages-adapt.css";
+import "./app/shell/mobile-actions-adapt.css";
+import "./app/shell/mobile-lists-adapt.css";
+import "./app/shell/mobile-chat-stage.css";
+import "./app/shell/mobile-settings-adapt.css";
+import "./app/shell/mobile-themes-adapt.css";
+import "./app/shell/mobile-touch-targets.css";
 
 function logGlobalBridgeError(source: string, error: unknown) {
   if (!isDesktopBridgeConnectionError(error)) {
@@ -99,6 +110,8 @@ window.addEventListener("error", (event) => {
 window.addEventListener("unhandledrejection", (event) => {
   logGlobalBridgeError("window.unhandledrejection", event.reason);
 });
+
+startColorScheme();
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

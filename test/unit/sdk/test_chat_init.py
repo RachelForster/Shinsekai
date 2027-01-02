@@ -86,3 +86,61 @@ def test_chat_init_service_emits_terminal_failure_states(
     event_count = len(events)
     service.report(progress=1.0, message="ignored after terminal")
     assert len(events) == event_count
+
+
+def test_chat_init_service_propagates_and_clears_localized_message_keys() -> None:
+    events: list[dict] = []
+    service = ChatInitService(
+        events.append,
+        title="Initialize chat",
+        title_key="chat.init.title",
+        title_params={"step": 1},
+    )
+    assert service.snapshot()["titleKey"] == "chat.init.title"
+    assert service.snapshot()["titleParams"] == {"step": 1}
+
+    ctx = InitChatContext(service=service).scaled(0.0, 0.5)
+    localized = ctx.report(
+        0.5,
+        "Cloud image generation requires an API key.",
+        phase="t2i.init",
+        message_key="error.t2i_cloud_api_key_required",
+        message_params={"provider": "OpenAI"},
+    )
+    assert localized["messageKey"] == "error.t2i_cloud_api_key_required"
+    assert localized["messageParams"] == {"provider": "OpenAI"}
+    assert localized["titleKey"] == "chat.init.title"
+
+    # A subsequent plain report clears stale messageKey/messageParams.
+    plain = service.report(progress=0.8, message="Warming up TTS")
+    assert "messageKey" not in plain
+    assert "messageParams" not in plain
+    assert plain["titleKey"] == "chat.init.title"
+
+    # A title replacement clears stale titleKey/titleParams unless re-specified.
+    renamed = service.report(title="Ready to chat")
+    assert "titleKey" not in renamed
+    assert "titleParams" not in renamed
+
+
+def test_chat_init_service_failed_preserves_structured_app_error_fields() -> None:
+    from sdk.exception.types import AppError
+
+    events: list[dict] = []
+    service = ChatInitService(events.append)
+    service.report(
+        phase="t2i.init",
+        message="Cloud check",
+        message_key="error.t2i_cloud_api_key_required",
+    )
+    failed = service.failed(
+        AppError(
+            "t2i_auth_failed",
+            params={"provider": "OpenAI", "status": 401},
+            fallback_message="OpenAI T2I authentication failed (HTTP 401).",
+        )
+    )
+    assert failed["errorCode"] == "t2i_auth_failed"
+    assert failed["errorParams"] == {"provider": "OpenAI", "status": 401}
+    assert "messageKey" not in failed
+    assert "messageParams" not in failed

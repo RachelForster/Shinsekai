@@ -1,4 +1,32 @@
 import type { FileBrowserSnapshot } from "../platform/types";
+import {
+  clearDesktopBridgeRestarting,
+  clearDesktopRestarting,
+  desktopRestartErrorMessage,
+  ensureDesktopBridgeRestartEvents,
+  isDesktopBridgeConnectionError,
+  isDesktopBridgeRestarting,
+  isDesktopRestarting,
+  isExpectedDesktopRestartDisconnect,
+  markDesktopBridgeRestarting,
+  markDesktopRestarting,
+  waitForDesktopBridgeRestart,
+  waitForDesktopRestartExit,
+} from "./bridgeRestart";
+import { isTauriDesktopEnvironment } from "./tauriEnv";
+
+export {
+  clearDesktopBridgeRestarting,
+  clearDesktopRestarting,
+  desktopRestartErrorMessage,
+  isDesktopBridgeConnectionError,
+  isDesktopBridgeRestarting,
+  isDesktopRestarting,
+  isExpectedDesktopRestartDisconnect,
+  markDesktopBridgeRestarting,
+  markDesktopRestarting,
+  waitForDesktopBridgeRestart,
+};
 
 export type DesktopRuntimeStatus = "checking" | "missing" | "needsAction" | "updating" | "ready" | "error";
 
@@ -30,6 +58,17 @@ export type DesktopResizeDirection =
 export interface DesktopWindowCursorPosition {
   x: number;
   y: number;
+}
+
+export type DesktopMiniDockSide = "left" | "right";
+
+export interface DesktopMiniWindowLayout {
+  dockSide: DesktopMiniDockSide;
+}
+
+export interface DesktopMiniInputShortcutStatus {
+  registered: boolean;
+  error?: string | null;
 }
 
 export interface DesktopRuntimeCandidate {
@@ -107,58 +146,68 @@ export interface DesktopProjectRootStatus {
 
 export type DesktopEventUnlisten = () => void;
 
-declare global {
-  interface Window {
-    __TAURI_INTERNALS__?: unknown;
-    __SHINSEKAI_RESTARTING__?: boolean;
-    __SHINSEKAI_BRIDGE_RESTARTING__?: boolean;
-    __SHINSEKAI_BRIDGE_RESTART_EVENTS_BOUND__?: boolean;
-  }
-}
-
-const bridgeRestartFinishedEvent = "shinsekai:bridge-restart-finished";
-const bridgeRestartStateEvent = "shinsekai:bridge-restart-state";
 const desktopChatStageRuntimeConfigChangeEvent = "shinsekai:chat-stage-runtime-config-change";
+const desktopMiniAvatarInputShortcutEvent = "shinsekai:mini-avatar-input-shortcut";
 const desktopUpdateProgressEvent = "shinsekai:update-progress";
 const desktopRuntimeProgressEvent = "shinsekai:runtime-progress";
 
-function detectTauriDesktopEnvironment() {
-  if (typeof window === "undefined") {
+export interface TauriStandaloneHttpRequest {
+  url: string;
+  method: string;
+  headers?: Record<string, string>;
+  bodyBase64?: string;
+  timeoutMs?: number;
+}
+
+export interface TauriStandaloneHttpResponse {
+  status: number;
+  headers: Record<string, string>;
+  bodyBase64: string;
+}
+
+let tauriNativeHttpUnsupported = false;
+
+export function hasTauriNativeHttp(): boolean {
+  if (typeof window === "undefined" || tauriNativeHttpUnsupported) {
     return false;
   }
+  return Boolean(window.__TAURI_INTERNALS__);
+}
+
+export function markTauriNativeHttpUnsupported(): void {
+  tauriNativeHttpUnsupported = true;
+}
+
+export function resetTauriNativeHttpStateForTests(): void {
+  tauriNativeHttpUnsupported = false;
+}
+
+export function isUnknownTauriCommandError(error: unknown): boolean {
+  const message = (error instanceof Error ? error.message : String(error ?? "")).toLowerCase();
+  if (!message) {
+    return false;
+  }
+  if (message.includes("unknown command") || message.includes("not allowed by acl")) {
+    return true;
+  }
   return (
-    Boolean(window.__TAURI_INTERNALS__) ||
-    window.location.protocol === "shinsekai:" ||
-    window.location.protocol === "tauri:" ||
-    window.location.hostname === "tauri.localhost"
+    message.includes("standalone_http_request") &&
+    (message.includes("not found") ||
+      message.includes("not registered") ||
+      message.includes("unimplemented") ||
+      message.includes("not allowed"))
   );
 }
 
-async function ensureDesktopBridgeRestartEvents() {
-  if (!detectTauriDesktopEnvironment() || typeof window === "undefined") {
-    return;
-  }
-  if (window.__SHINSEKAI_BRIDGE_RESTART_EVENTS_BOUND__) {
-    return;
-  }
-  window.__SHINSEKAI_BRIDGE_RESTART_EVENTS_BOUND__ = true;
-  try {
-    const { listen } = await import("@tauri-apps/api/event");
-    await listen<boolean>(bridgeRestartStateEvent, (event) => {
-      if (event.payload) {
-        markDesktopBridgeRestarting();
-      } else {
-        clearDesktopBridgeRestarting();
-      }
-    });
-  } catch (error) {
-    window.__SHINSEKAI_BRIDGE_RESTART_EVENTS_BOUND__ = false;
-    console.error("Desktop bridge restart listener failed", error);
-  }
+export async function invokeTauriStandaloneHttp(
+  request: TauriStandaloneHttpRequest,
+): Promise<TauriStandaloneHttpResponse> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<TauriStandaloneHttpResponse>("standalone_http_request", { request });
 }
 
 export function isTauriDesktop() {
-  const tauri = detectTauriDesktopEnvironment();
+  const tauri = isTauriDesktopEnvironment();
   if (tauri) {
     void ensureDesktopBridgeRestartEvents();
   }
@@ -168,6 +217,10 @@ export function isTauriDesktop() {
 async function invokeDesktop<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   const { invoke } = await import("@tauri-apps/api/core");
   return invoke<T>(command, args);
+}
+
+export function takeDesktopPluginChatWake() {
+  return invokeDesktop<string | null>("desktop_take_plugin_chat_wake");
 }
 
 export function getDesktopRuntimeState() {
@@ -184,6 +237,19 @@ export function installDesktopRuntimeProfile(profile: DesktopRuntimeProfile) {
 
 export function browseDesktopFiles(options?: { path?: string; showHidden?: boolean }) {
   return invokeDesktop<FileBrowserSnapshot>("desktop_files_browse", options ?? {});
+}
+
+export async function saveDesktopHistoryExport(blob: Blob) {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<{ name: string; path: string; opened: boolean }>(
+    "desktop_files_save_history_export",
+    await blob.arrayBuffer(),
+  );
+}
+
+export async function saveDesktopTextExport(name: string, text: string) {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<{ name: string; path: string; opened: boolean }>("desktop_files_save_text_export", { name, text });
 }
 
 export interface DesktopNativePickOptions {
@@ -328,95 +394,6 @@ export async function writeDesktopRestartDebugLog(message: string) {
   }
 }
 
-export function markDesktopRestarting() {
-  if (typeof window !== "undefined") {
-    window.__SHINSEKAI_RESTARTING__ = true;
-  }
-}
-
-export function isDesktopRestarting() {
-  return typeof window !== "undefined" && window.__SHINSEKAI_RESTARTING__ === true;
-}
-
-export function clearDesktopRestarting() {
-  if (typeof window !== "undefined") {
-    window.__SHINSEKAI_RESTARTING__ = false;
-  }
-}
-
-export function markDesktopBridgeRestarting() {
-  if (typeof window !== "undefined") {
-    window.__SHINSEKAI_BRIDGE_RESTARTING__ = true;
-  }
-}
-
-export function isDesktopBridgeRestarting() {
-  return typeof window !== "undefined" && window.__SHINSEKAI_BRIDGE_RESTARTING__ === true;
-}
-
-export function clearDesktopBridgeRestarting() {
-  if (typeof window !== "undefined") {
-    window.__SHINSEKAI_BRIDGE_RESTARTING__ = false;
-    window.dispatchEvent(new Event(bridgeRestartFinishedEvent));
-  }
-}
-
-export function waitForDesktopBridgeRestart(timeoutMs = 15000) {
-  if (!isDesktopBridgeRestarting() || typeof window === "undefined") {
-    return Promise.resolve();
-  }
-  return new Promise<void>((resolve) => {
-    const finish = () => {
-      window.clearTimeout(timeoutId);
-      window.removeEventListener(bridgeRestartFinishedEvent, finish);
-      resolve();
-    };
-    const timeoutId = window.setTimeout(finish, timeoutMs);
-    window.addEventListener(bridgeRestartFinishedEvent, finish, { once: true });
-  });
-}
-
-export function desktopRestartErrorMessage(error: unknown) {
-  if (error instanceof Error) {
-    return error.message;
-  }
-  if (typeof error === "string") {
-    return error;
-  }
-  try {
-    return JSON.stringify(error);
-  } catch {
-    return String(error);
-  }
-}
-
-export function isExpectedDesktopRestartDisconnect(error: unknown) {
-  return isDesktopBridgeConnectionError(error) || isDesktopIpcDisconnect(error);
-}
-
-export function isDesktopBridgeConnectionError(error: unknown) {
-  const message = desktopRestartErrorMessage(error).toLowerCase();
-  return (
-    message.includes("127.0.0.1") ||
-    message.includes("localhost") ||
-    message.includes("connection refused") ||
-    message.includes("could not connect") ||
-    message.includes("connection reset") ||
-    message.includes("connection closed") ||
-    message.includes("failed to fetch") ||
-    message.includes("network")
-  );
-}
-
-function isDesktopIpcDisconnect(error: unknown) {
-  const message = desktopRestartErrorMessage(error).toLowerCase();
-  return message.includes("ipc") || message.includes("channel");
-}
-
-function waitForDesktopRestartExit(): Promise<never> {
-  return new Promise(() => {});
-}
-
 export function minimizeDesktopWindow() {
   return invokeDesktop<void>("desktop_window_minimize");
 }
@@ -445,12 +422,60 @@ export function startDesktopWindowResize(direction: DesktopResizeDirection) {
   return invokeDesktop<void>("desktop_window_start_resize", { direction });
 }
 
+export type DesktopResizeCorner = Extract<
+  DesktopResizeDirection,
+  "NorthEast" | "NorthWest" | "SouthEast" | "SouthWest"
+>;
+
+/** Smallest chat window, in logical pixels (matches the window's own minimum). */
+const CHAT_WINDOW_MIN_SIZE = { minHeight: 620, minWidth: 960 };
+
+/**
+ * Drags one corner of the window while keeping the stage's proportions, so the whole stage scales
+ * as one. `chromeHeight` is the fixed chrome above the stage (logical pixels), which does not scale.
+ */
+export function startDesktopWindowAspectResize(direction: DesktopResizeCorner, chromeHeight = 0) {
+  return invokeDesktop<void>("desktop_window_start_aspect_resize", {
+    chromeHeight,
+    direction,
+    ...CHAT_WINDOW_MIN_SIZE,
+  });
+}
+
 export function setDesktopWindowClickThrough(ignore: boolean) {
   return invokeDesktop<void>("desktop_window_set_ignore_cursor_events", { ignore });
 }
 
 export function getDesktopWindowCursorPosition() {
   return invokeDesktop<DesktopWindowCursorPosition>("desktop_window_cursor_position");
+}
+
+export function setDesktopChatWindowMiniMode(mini: boolean, restoreAlwaysOnTop = true) {
+  return invokeDesktop<DesktopMiniWindowLayout>("desktop_chat_window_set_mini_mode", {
+    mini,
+    restoreAlwaysOnTop,
+  });
+}
+
+export function setDesktopChatWindowMiniInputShortcut(shortcut: string | null) {
+  if (!isTauriDesktop()) {
+    return Promise.resolve<DesktopMiniInputShortcutStatus>({ error: null, registered: false });
+  }
+  return invokeDesktop<DesktopMiniInputShortcutStatus>("desktop_chat_window_set_mini_input_shortcut", {
+    shortcut: shortcut?.trim() || null,
+  });
+}
+
+export async function onDesktopMiniAvatarInputShortcut(listener: () => void): Promise<DesktopEventUnlisten> {
+  if (!isTauriDesktop()) {
+    return () => undefined;
+  }
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen<unknown>(desktopMiniAvatarInputShortcutEvent, () => listener());
+}
+
+export function syncDesktopChatWindowMiniLayout() {
+  return invokeDesktop<DesktopMiniWindowLayout>("desktop_chat_window_sync_mini_layout");
 }
 
 export function closeDesktopWindow() {

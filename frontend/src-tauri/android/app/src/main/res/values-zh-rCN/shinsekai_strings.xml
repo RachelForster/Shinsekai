@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shinsekai_floating_channel_name">Shinsekai 后台悬浮伴侣</string>
+    <string name="shinsekai_floating_channel_desc">在后台运行时显示悬浮角色立绘</string>
+    <string name="shinsekai_floating_notification_title">%1$s 悬浮窗陪伴中</string>
+    <string name="shinsekai_floating_notification_text">点击悬浮头像或此通知回到对话；可随意拖动，松手后贴到较近的一边。结束对话后才会关闭</string>
+    <string name="shinsekai_p2p_channel_name">Shinsekai P2P 连接保活</string>
+    <string name="shinsekai_p2p_channel_desc">在后台保持与电脑端的 P2P 加密连接</string>
+    <string name="shinsekai_p2p_notification_text">正在后台保持与电脑端的 P2P 连接</string>
+    <string name="shinsekai_p2p_notification_title">Shinsekai · %1$s</string>
+    <string name="shinsekai_p2p_peer_fallback">电脑</string>
+    <string name="shinsekai_p2p_notification_text_direct">正在后台保持与电脑端的 P2P 加密连接（直连）</string>
+    <string name="shinsekai_p2p_notification_text_relay">正在后台保持与电脑端的 P2P 加密连接（中继）</string>
+    <string name="shinsekai_floating_ask_title">切换到悬浮窗？</string>
+    <string name="shinsekai_floating_ask_message">角色会浮在其他应用上，连接保持在线。回到应用时它会暂时隐藏，在应用里结束对话后才会关闭。</string>
+    <string name="shinsekai_floating_ask_float">悬浮窗</string>
+    <string name="shinsekai_floating_ask_back">直接返回</string>
+</resources>

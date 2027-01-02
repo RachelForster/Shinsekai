@@ -9,7 +9,7 @@ from application.story.editor import read_story_document, save_story_document, s
 from application.story.library import list_story_library, prepare_story_launch
 from application.story.coordinator import start_or_recover_story_session, clear_story_session
 from application.story.project_loader import StoryProjectLoader
-from config.feature_flags import FeatureDisabledError, FeatureFlag, FeatureFlagConfigManager
+from config.env.feature_flags import FeatureDisabledError, FeatureFlag, FeatureFlagConfigManager
 from core.story import AdvanceStoryTurn
 from frontend_bridge_core.routes.router import ApiRequest, TaskResponse
 from frontend_bridge_core.routes.story_routes import STORY_ROUTES

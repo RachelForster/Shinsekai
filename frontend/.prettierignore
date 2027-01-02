@@ -1,5 +1,6 @@
 coverage
 dist
+dist-toy
 .vite
 node_modules
 vendor/cubism-framework
@@ -13,3 +14,6 @@ test-results
 src-tauri/gen
 src-tauri/resources
 src-tauri/target
+src/shared/config/generatedConfigDefaults.json
+src/shared/config/generatedConfigTypes.ts
+src/shared/config/generatedProviderSpecs.json

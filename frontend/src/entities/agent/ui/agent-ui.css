@@ -1,0 +1,38 @@
+/* Shared by the agent UI components and the agent panel: action rows and error/warning callouts. */
+.agent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.agent-error,
+.agent-warning {
+  overflow-wrap: anywhere;
+  color: var(--color-text-primary);
+  padding: 10px 12px;
+  border-left: 2px solid var(--color-accent-primary);
+  background: var(--color-accent-bg);
+  font-size: 12px;
+}
+.agent-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  background: var(--color-accent-bg);
+  font-size: 12px;
+}
+.agent-notice p {
+  flex: 1;
+  margin: 0;
+  line-height: 1.6;
+}
+.agent-notice progress {
+  max-width: 160px;
+  accent-color: var(--color-accent-primary);
+}

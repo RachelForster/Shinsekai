@@ -8,7 +8,7 @@ import type {
   TtsBundleRecommendation,
   TtsGpuInfo,
 } from "../../shared/platform/types";
-import { AsyncButton, Button, Dialog, Select, TaskProgress } from "../../shared/ui";
+import { AsyncButton, Button, Dialog, FieldHelpTooltip, Select, TaskProgress } from "../../shared/ui";
 
 type Translate = ReturnType<typeof useI18n>["t"];
 
@@ -43,6 +43,7 @@ interface TtsBundleSectionProps {
   dialogOpen: boolean;
   downloadPending: boolean;
   error: string | null;
+  hideTriggerCard?: boolean;
   id?: string;
   kind: TtsBundleKind;
   onCancelDownload: () => void;
@@ -63,6 +64,7 @@ export function TtsBundleSection({
   dialogOpen,
   downloadPending,
   error,
+  hideTriggerCard = false,
   id,
   kind,
   onCancelDownload,
@@ -87,23 +89,25 @@ export function TtsBundleSection({
 
   return (
     <>
-      <section className="section page-section-anchor" id={id}>
-        <div className="section__header">
-          <div>
-            <h2 className="section__title">{t("api.tts.bundleTitle")}</h2>
-            <p className="section__description">{t("api.tts.bundleHint")}</p>
+      {hideTriggerCard ? null : (
+        <section className="section page-section-anchor" id={id}>
+          <div className="section__header">
+            <div>
+              <h2 className="section__title">{t("api.tts.bundleTitle")}</h2>
+              <p className="section__description">{t("api.tts.bundleHint")}</p>
+            </div>
+            <div className="inline-actions">
+              <Button
+                icon={<DownloadCloud aria-hidden className="button__icon" />}
+                onClick={onOpenDialog}
+                variant={downloadPending ? "primary" : "default"}
+              >
+                {downloadPending ? t("api.tts.bundleOpenRunning") : t("api.tts.bundleOpenDialog")}
+              </Button>
+            </div>
           </div>
-          <div className="inline-actions">
-            <Button
-              icon={<DownloadCloud aria-hidden className="button__icon" />}
-              onClick={onOpenDialog}
-              variant={downloadPending ? "primary" : "default"}
-            >
-              {downloadPending ? t("api.tts.bundleOpenRunning") : t("api.tts.bundleOpenDialog")}
-            </Button>
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
       <Dialog
         className="tts-bundle-dialog"
         closeLabel={t("api.tts.bundleClose")}
@@ -164,11 +168,18 @@ export function TtsBundleSection({
               <span className="tts-bundle-summary__value">{recommendedBundle || t("api.tts.bundleGenie")}</span>
             </div>
           </div>
-          <label className="field-row field-row--stack">
-            <span className="field-row__label">{t("api.tts.bundlePick")}</span>
+          <div className="field-row field-row--stack">
+            <span className="field-row__label">
+              <label className="field-row__label-text" htmlFor="tts-bundle-kind">
+                {t("api.tts.bundlePick")}
+              </label>
+              <FieldHelpTooltip id="tts-bundle-kind-help" text={t("api.tts.bundleManualPick")} />
+            </span>
             <span className="field-row__control">
               <Select
+                aria-describedby="tts-bundle-kind-help"
                 disabled={downloadPending || savePending}
+                id="tts-bundle-kind"
                 onChange={(event) => onKindChange(event.target.value as TtsBundleKind)}
                 value={kind}
               >
@@ -176,9 +187,8 @@ export function TtsBundleSection({
                 <option value="gptso">{t("api.tts.bundleGptSovits")}</option>
                 <option value="gptso50">{t("api.tts.bundleGptSovits50")}</option>
               </Select>
-              <span className="field-row__help">{t("api.tts.bundleManualPick")}</span>
             </span>
-          </label>
+          </div>
           {error ? (
             <div className="tts-bundle-status__error" role="alert">
               {error}

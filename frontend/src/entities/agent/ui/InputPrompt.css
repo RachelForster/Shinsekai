@@ -1,0 +1,31 @@
+.agent-input-prompt {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-control);
+  background: var(--color-accent-bg);
+}
+.agent-input-prompt p {
+  margin: 0 0 10px;
+}
+.agent-input-prompt__question {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.agent-input-prompt form {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+.agent-input-prompt textarea {
+  width: 100%;
+  min-width: 0;
+  max-height: 180px;
+  resize: vertical;
+  border: 0;
+  color: var(--color-text-primary);
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.6;
+}

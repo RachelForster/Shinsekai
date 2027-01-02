@@ -6,9 +6,24 @@ import json
 import math
 from pathlib import Path
 
-from sdk.adapters import ModelAssetAdapter, ModelCapabilities, ModelFiles
-from sdk.path_utils import is_portable_relative_path, safe_child_path
+from sdk.adapters import ModelAssetAdapter, ModelBootstrapState, ModelCapabilities, ModelFiles
+from sdk.host.path_utils import is_portable_relative_path, safe_child_path
 from core.media.avatar.l2d_sdk import Live2DRuntimeInstaller
+from core.media.avatar.registry import builtin_avatar_format
+
+_MAX_BOOTSTRAP_EXPRESSIONS = 20
+_MAX_BOOTSTRAP_STATES = 32
+
+
+def _strip_cubism_suffix(relative: str, suffix: str) -> str:
+    name = Path(relative).name
+    if name.lower().endswith(suffix):
+        return name[: -len(suffix)]
+    return Path(name).stem
+
+
+def _clean_tag(raw: object) -> str:
+    return " ".join(str(raw or "").splitlines()).strip()
 
 
 def _file(root: Path, value: object) -> Path:
@@ -20,6 +35,7 @@ def _file(root: Path, value: object) -> Path:
     return path
 
 
+@builtin_avatar_format
 class Live2DAdapter(ModelAssetAdapter):
     format_id = "l2d"
     capabilities = ModelCapabilities(mouth=True, blink=True, motion=True)
@@ -102,3 +118,60 @@ class Live2DAdapter(ModelAssetAdapter):
                 raise ValueError("Expected .motion3.json motion")
             paths.append(_file(root, state["motion"]))
         return tuple(dict.fromkeys(paths))
+
+    def default_states(self, model: Path) -> tuple[ModelBootstrapState, ...]:
+        root = model.resolve(strict=True).parent
+        refs = json.loads(model.read_text(encoding="utf-8")).get("FileReferences")
+        if not isinstance(refs, dict):
+            return ()
+        items: list[ModelBootstrapState] = []
+        seen_expressions: set[str] = set()
+        for entry in refs.get("Expressions", []) or []:
+            if len(items) >= _MAX_BOOTSTRAP_EXPRESSIONS or not isinstance(entry, dict):
+                continue
+            rel = entry.get("File")
+            if not isinstance(rel, str) or not rel.endswith(".exp3.json") or rel in seen_expressions:
+                continue
+            try:
+                json.loads(_file(root, rel).read_text(encoding="utf-8"))
+            except (OSError, ValueError, json.JSONDecodeError):
+                continue
+            seen_expressions.add(rel)
+            tag = _clean_tag(entry.get("Name")) or _strip_cubism_suffix(rel, ".exp3.json")
+            items.append(ModelBootstrapState(state={"parameters": {}, "expressions": [rel], "motion": ""}, tag=tag))
+
+        seen_motions: set[str] = set()
+        motions = refs.get("Motions", {})
+        if isinstance(motions, dict):
+            for group, entries in motions.items():
+                if not isinstance(entries, list):
+                    continue
+                group_name = _clean_tag(group)
+                for entry in entries:
+                    if len(items) + 1 >= _MAX_BOOTSTRAP_STATES:
+                        break
+                    if not isinstance(entry, dict):
+                        continue
+                    rel = entry.get("File")
+                    if not isinstance(rel, str) or not rel.endswith(".motion3.json") or rel in seen_motions:
+                        continue
+                    try:
+                        json.loads(_file(root, rel).read_text(encoding="utf-8"))
+                    except (OSError, ValueError, json.JSONDecodeError):
+                        continue
+                    seen_motions.add(rel)
+                    stem = _strip_cubism_suffix(rel, ".motion3.json")
+                    tag = (
+                        f"{group_name} - {stem}"
+                        if group_name and stem and not stem.lower().startswith(group_name.lower())
+                        else (stem or group_name)
+                    )
+                    items.append(
+                        ModelBootstrapState(state={"parameters": {}, "expressions": [], "motion": rel}, tag=tag)
+                    )
+                if len(items) + 1 >= _MAX_BOOTSTRAP_STATES:
+                    break
+        if not items:
+            return ()
+        neutral = ModelBootstrapState(state={"parameters": {}, "expressions": [], "motion": ""}, tag_key="neutral")
+        return (neutral, *items)

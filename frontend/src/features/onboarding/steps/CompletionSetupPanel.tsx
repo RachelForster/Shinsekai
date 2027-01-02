@@ -1,42 +1,79 @@
-import { ArrowRight } from "lucide-react";
-import { useNavigate } from "react-router-dom";
-
-import { Button } from "../../../shared/ui";
-import { OnboardingPanelLayout } from "../OnboardingPanelLayout";
-import type { OnboardingCopy } from "../onboardingCopy";
+import { useI18n } from "../../../shared/i18n";
+import type { OnboardingStepId } from "../onboardingUtils";
+import { MobileCompletionSummary } from "./MobileCompletionSummary";
 
 interface CompletionSetupPanelProps {
-  copy: OnboardingCopy;
+  aiCharacterNames: string[];
+  backgroundCount: number;
+  installedPluginCount: number;
+  llmSummary: string;
+  onJumpToStep: (step: OnboardingStepId) => void;
 }
 
-export function CompletionSetupPanel({ copy }: CompletionSetupPanelProps) {
-  const navigate = useNavigate();
+type ChecklistStatus = "done" | "pending" | "optional";
 
-  return (
-    <OnboardingPanelLayout
-      copy={copy}
-      description={copy.complete.description}
-      title={copy.complete.title}
-      actions={
-        <Button
-          icon={<ArrowRight aria-hidden size={16} />}
-          onClick={() => navigate("/settings/templates")}
-          variant="primary"
-        >
-          {copy.complete.openTemplates}
-        </Button>
-      }
-    >
-      <section className="onboarding-complete-banner">
-        <div className="onboarding-complete-banner__content">
-          <span className="onboarding-complete-banner__eyebrow">{copy.common.done}</span>
-          <h2>{copy.complete.bannerTitle}</h2>
-          <p>{copy.complete.bannerBody}</p>
-        </div>
-        <div className="onboarding-complete-banner__mascot" aria-hidden>
-          <img alt="" src="/onboarding-catgirl-complete.png" />
-        </div>
-      </section>
-    </OnboardingPanelLayout>
-  );
+export interface ChecklistItem {
+  detail: string;
+  id: OnboardingStepId;
+  status: ChecklistStatus;
+  statusLabel: string;
+  title: string;
+}
+
+/** The last step on the phone. The wide screen ends with `FirstChatPanel`. */
+export function CompletionSetupPanel({
+  aiCharacterNames,
+  backgroundCount,
+  installedPluginCount,
+  llmSummary,
+  onJumpToStep,
+}: CompletionSetupPanelProps) {
+  const { t } = useI18n();
+
+  const apiReady = Boolean(llmSummary);
+  const charactersReady = aiCharacterNames.length > 0;
+
+  const items: ChecklistItem[] = [
+    {
+      detail: apiReady ? llmSummary : t("onboarding.complete.checklistApiEmpty"),
+      id: "api",
+      status: apiReady ? "done" : "pending",
+      statusLabel: apiReady ? t("onboarding.common.done") : t("onboarding.common.pendingStatus"),
+      title: t("onboarding.mobile.api.title"),
+    },
+    {
+      detail:
+        installedPluginCount > 0
+          ? t("onboarding.complete.checklistPluginsCount", { count: installedPluginCount })
+          : t("onboarding.mobile.complete.pluginsNone"),
+      id: "plugins",
+      status: installedPluginCount > 0 ? "done" : "optional",
+      statusLabel: installedPluginCount > 0 ? t("onboarding.common.done") : t("onboarding.common.optionalStatus"),
+      title: t("onboarding.plugins.title"),
+    },
+    {
+      detail: charactersReady
+        ? t("onboarding.complete.checklistCharactersCount", {
+            count: aiCharacterNames.length,
+            names: aiCharacterNames.slice(0, 3).join(", "),
+          })
+        : t("onboarding.complete.checklistCharactersEmpty"),
+      id: "characters",
+      status: charactersReady ? "done" : "pending",
+      statusLabel: charactersReady ? t("onboarding.common.done") : t("onboarding.common.pendingStatus"),
+      title: t("onboarding.mobile.characters.title"),
+    },
+    {
+      detail:
+        backgroundCount > 0
+          ? t("onboarding.complete.checklistBackgroundsCount", { count: backgroundCount })
+          : t("onboarding.mobile.complete.backgroundsNone"),
+      id: "backgrounds",
+      status: backgroundCount > 0 ? "done" : "optional",
+      statusLabel: backgroundCount > 0 ? t("onboarding.common.done") : t("onboarding.common.optionalStatus"),
+      title: t("onboarding.mobile.backgrounds.title"),
+    },
+  ];
+
+  return <MobileCompletionSummary items={items} onOpen={onJumpToStep} />;
 }

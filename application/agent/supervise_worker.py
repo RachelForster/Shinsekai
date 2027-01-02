@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import signal
 import subprocess
@@ -18,81 +19,7 @@ from sdk.agent import (
     AgentBackendConfig,
     AgentBackendDescriptor,
 )
-
-
-class _WindowsJob:
-    def __init__(self, process: subprocess.Popen) -> None:
-        import ctypes
-        from ctypes import wintypes
-
-        class Basic(ctypes.Structure):
-            _fields_ = [
-                ("PerProcessUserTimeLimit", ctypes.c_int64),
-                ("PerJobUserTimeLimit", ctypes.c_int64),
-                ("LimitFlags", wintypes.DWORD),
-                ("MinimumWorkingSetSize", ctypes.c_size_t),
-                ("MaximumWorkingSetSize", ctypes.c_size_t),
-                ("ActiveProcessLimit", wintypes.DWORD),
-                ("Affinity", ctypes.c_size_t),
-                ("PriorityClass", wintypes.DWORD),
-                ("SchedulingClass", wintypes.DWORD),
-            ]
-
-        class Counters(ctypes.Structure):
-            _fields_ = [
-                (name, ctypes.c_uint64)
-                for name in (
-                    "ReadOperationCount",
-                    "WriteOperationCount",
-                    "OtherOperationCount",
-                    "ReadTransferCount",
-                    "WriteTransferCount",
-                    "OtherTransferCount",
-                )
-            ]
-
-        class Extended(ctypes.Structure):
-            _fields_ = [
-                ("BasicLimitInformation", Basic),
-                ("IoInfo", Counters),
-                ("ProcessMemoryLimit", ctypes.c_size_t),
-                ("JobMemoryLimit", ctypes.c_size_t),
-                ("PeakProcessMemoryUsed", ctypes.c_size_t),
-                ("PeakJobMemoryUsed", ctypes.c_size_t),
-            ]
-
-        self.api = ctypes.WinDLL("kernel32", use_last_error=True)
-        self.api.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
-        self.api.CreateJobObjectW.restype = wintypes.HANDLE
-        self.api.SetInformationJobObject.argtypes = [
-            wintypes.HANDLE,
-            ctypes.c_int,
-            ctypes.c_void_p,
-            wintypes.DWORD,
-        ]
-        self.api.SetInformationJobObject.restype = wintypes.BOOL
-        self.api.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
-        self.api.AssignProcessToJobObject.restype = wintypes.BOOL
-        self.api.CloseHandle.argtypes = [wintypes.HANDLE]
-        self.api.CloseHandle.restype = wintypes.BOOL
-        self.handle = self.api.CreateJobObjectW(None, None)
-        if not self.handle:
-            raise ctypes.WinError(ctypes.get_last_error())
-        limits = Extended()
-        limits.BasicLimitInformation.LimitFlags = 0x00002000  # KILL_ON_JOB_CLOSE
-        if not self.api.SetInformationJobObject(
-            self.handle, 9, ctypes.byref(limits), ctypes.sizeof(limits)
-        ) or not self.api.AssignProcessToJobObject(
-            self.handle, wintypes.HANDLE(int(process._handle))
-        ):
-            error = ctypes.WinError(ctypes.get_last_error())
-            self.close()
-            raise error
-
-    def close(self) -> None:
-        if self.handle:
-            self.api.CloseHandle(self.handle)
-            self.handle = None
+from sdk.host.process_guard import WindowsJobObject
 
 
 class AgentWorkerSupervisor:
@@ -112,15 +39,18 @@ class AgentWorkerSupervisor:
         )
         self.process: subprocess.Popen | None = None
         self.peer: JsonRpcPeer | None = None
-        self.job: _WindowsJob | None = None
+        self.job: WindowsJobObject | None = None
         self.stderr: deque[str] = deque(maxlen=64)
         self.opened_sessions: set[str] = set()
 
-    def start(self) -> AgentBackendDescriptor:
+    def start(self, config: AgentBackendConfig | None = None) -> AgentBackendDescriptor:
         if self.process is not None:
             raise RuntimeError("Worker must be stopped before starting another")
+        config = config or self.config
         env = os.environ.copy()
-        if self.environment:
+        if config.options.get("executor"):
+            env = {k: v for k, v in env.items() if not k.upper().startswith("SHINSEKAI_PI_API_KEY")}
+        elif self.environment:
             env.update(self.environment())
         env["PYTHONPATH"] = str(source_root()) + os.pathsep + env.get("PYTHONPATH", "")
         flags = (
@@ -139,7 +69,7 @@ class AgentWorkerSupervisor:
         )
         try:
             if os.name == "nt":
-                self.job = _WindowsJob(self.process)
+                self.job = WindowsJobObject(self.process)
             process = self.process
 
             def drain() -> None:
@@ -160,7 +90,7 @@ class AgentWorkerSupervisor:
                 {
                     "protocolVersion": AGENT_PROTOCOL_VERSION,
                     "eventSchemaVersion": AGENT_EVENT_SCHEMA_VERSION,
-                    "config": self.config.to_wire(),
+                    "config": config.to_wire(),
                 },
             )
             if not isinstance(response, dict):
@@ -174,8 +104,8 @@ class AgentWorkerSupervisor:
                 raise fault("PROTOCOL_MISMATCH", "Worker handshake is incompatible")
             descriptor = AgentBackendDescriptor.model_validate(response["backend"])
             if (descriptor.backend_id, descriptor.version) != (
-                self.config.backend_id,
-                self.config.backend_version,
+                config.backend_id,
+                config.backend_version,
             ) or descriptor.availability != "ready":
                 raise fault(
                     "PROTOCOL_MISMATCH", "Worker reported a different backend binding"
@@ -209,6 +139,15 @@ class AgentWorkerSupervisor:
             process.kill()
         process.wait(timeout=3)
         for stream in (process.stdin, process.stdout, process.stderr):
-            stream.close()
+            try:
+                stream.close()
+            except OSError as error:
+                # Closing buffered stdin may flush an RPC reply after the child
+                # exits. This is expected during termination, like communicate().
+                if stream is not process.stdin or not (
+                    error.errno == errno.EPIPE
+                    or (os.name == "nt" and error.errno == errno.EINVAL)
+                ):
+                    raise
         self.process, self.peer = None, None
         self.opened_sessions.clear()

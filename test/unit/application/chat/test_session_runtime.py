@@ -175,11 +175,11 @@ def test_factory_reports_missing_llm_as_initialization_failure(
 def test_config_error_is_reported_through_preparsed_transport(monkeypatch) -> None:
     transport = _Transport(streaming=False)
     monkeypatch.setattr(
-        "config.network_proxy.apply_network_proxy_environment_from_system_config",
+        "config.env.proxy.apply_network_proxy_environment_from_system_config",
         lambda: None,
     )
     monkeypatch.setattr(
-        "config.mirror_env.apply_mirror_environment_from_system_config",
+        "config.env.mirror.apply_mirror_environment_from_system_config",
         lambda: None,
     )
     monkeypatch.setattr(session_runtime, "_import_builtin_tools", lambda: None)
@@ -233,11 +233,11 @@ def test_argument_error_is_reported_through_preparsed_transport(monkeypatch) -> 
         )
     )
     monkeypatch.setattr(
-        "config.network_proxy.apply_network_proxy_environment_from_system_config",
+        "config.env.proxy.apply_network_proxy_environment_from_system_config",
         lambda: None,
     )
     monkeypatch.setattr(
-        "config.mirror_env.apply_mirror_environment_from_system_config",
+        "config.env.mirror.apply_mirror_environment_from_system_config",
         lambda: None,
     )
     monkeypatch.setattr(session_runtime, "_import_builtin_tools", lambda: None)
@@ -269,11 +269,11 @@ def test_argparse_system_exit_is_reported_as_failure(monkeypatch) -> None:
         )
     )
     monkeypatch.setattr(
-        "config.network_proxy.apply_network_proxy_environment_from_system_config",
+        "config.env.proxy.apply_network_proxy_environment_from_system_config",
         lambda: None,
     )
     monkeypatch.setattr(
-        "config.mirror_env.apply_mirror_environment_from_system_config",
+        "config.env.mirror.apply_mirror_environment_from_system_config",
         lambda: None,
     )
     monkeypatch.setattr(session_runtime, "_import_builtin_tools", lambda: None)
@@ -632,12 +632,12 @@ def test_streaming_shutdown_supplies_all_lifecycle_callbacks(monkeypatch) -> Non
         text_processor=None,
         opencc=None,
     )
-    runtime_asr = SimpleNamespace(close=Mock())
-    branch_manager = SimpleNamespace(persist=Mock())
+    closed = []
+    runtime_asr = SimpleNamespace(close=Mock(side_effect=lambda: closed.append("asr")))
     session.streaming_bindings = SimpleNamespace(
         runtime_asr=runtime_asr,
-        branch_manager=branch_manager,
     )
+    session.chat_turn_service = SimpleNamespace(close=Mock(side_effect=lambda: closed.append("turns")))
     session.ui_updates = SimpleNamespace(
         current_background_path="bg.png",
         current_bgm_path="bgm.mp3",
@@ -658,8 +658,10 @@ def test_streaming_shutdown_supplies_all_lifecycle_callbacks(monkeypatch) -> Non
     captured["emit_session_closed"]()
 
     assert captured["workflow"] is workflow
-    assert captured["pre_shutdown"] == runtime_asr.close
-    assert captured["save_history"] == branch_manager.persist
+    captured["pre_shutdown"]()
+    # The open turn ends as closed, then speech input closes.
+    assert closed == ["turns", "asr"]
+    assert callable(captured["save_history"])
     assert captured["close_stream_sink"] == transport.close
     assert saved_background == [{"bg_path": "bg.png", "bgm_path": "bgm.mp3"}]
     assert transport.events[-1]["type"] == "session.closed"
@@ -736,3 +738,115 @@ def test_session_knowledge_follows_configuration_and_shared_init_lifecycle(
     else:
         transport.knowledge_search.assert_not_called()
         assert len(query.messages) == 1
+
+
+def test_parse_launch_options_and_install_app_runtime_wire_stores(monkeypatch) -> None:
+    transport = _Transport(streaming=False)
+    fake_stores = SimpleNamespace(close=Mock())
+    config = SimpleNamespace(
+        config=SimpleNamespace(system_config=SimpleNamespace(ui_language="en")),
+    )
+    monkeypatch.setattr(
+        "config.env.proxy.apply_network_proxy_environment_from_system_config",
+        lambda: None,
+    )
+    monkeypatch.setattr(
+        "config.env.mirror.apply_mirror_environment_from_system_config",
+        lambda: None,
+    )
+    monkeypatch.setattr(session_runtime, "_import_builtin_tools", lambda: None)
+    monkeypatch.setattr("i18n.init_i18n", lambda _language: None)
+    monkeypatch.setattr(
+        "application.chat.runtime.launch_args.load_chat_launch_config",
+        lambda: {"headless": True, "stream_endpoint": ""},
+    )
+
+    options = session_runtime.parse_launch_options(
+        transport,
+        argv=[],
+        config_loader=lambda: (config, fake_stores),
+    )
+    assert options.stores is fake_stores
+
+    startup = _startup(config)
+    startup.stores = fake_stores
+    session = session_runtime.HeadlessChatSession(
+        options,
+        startup,
+        transport,
+        _Initialization(),
+    )
+    session.ui_updates = "ui-updates"
+    session.chat_turn_service = "turn-service"
+    session.runtime = session_runtime._RuntimeComponents(
+        workflow=SimpleNamespace(),
+        input_queue="input",
+        dialog_queue="tts",
+        presentation_queue="audio",
+        ui_worker="worker",
+        presentation_assets=SimpleNamespace(bgm_paths=[]),
+        effect_keyword_map={},
+        text_processor="processor",
+        opencc="opencc",
+    )
+    captured = []
+    monkeypatch.setattr("application.runtime.context.set_app_runtime", captured.append)
+
+    session._install_app_runtime()
+
+    assert session.application_services.stores is fake_stores
+    assert captured[0].services is session.application_services
+
+
+def test_startup_errors_close_injected_stores_cleanly(monkeypatch) -> None:
+    transport = _Transport(streaming=False)
+    stores_on_parse = SimpleNamespace(close=Mock())
+    config = SimpleNamespace(
+        config=SimpleNamespace(system_config=SimpleNamespace(ui_language="en")),
+    )
+    monkeypatch.setattr(
+        "config.env.proxy.apply_network_proxy_environment_from_system_config",
+        lambda: None,
+    )
+    monkeypatch.setattr(
+        "config.env.mirror.apply_mirror_environment_from_system_config",
+        lambda: None,
+    )
+    monkeypatch.setattr(session_runtime, "_import_builtin_tools", lambda: None)
+    monkeypatch.setattr("i18n.init_i18n", lambda _language: None)
+    monkeypatch.setattr(
+        "application.chat.runtime.launch_args.load_chat_launch_config",
+        lambda: {},
+    )
+    monkeypatch.setattr(
+        "application.chat.runtime.launch_args.parse_chat_args",
+        Mock(side_effect=ValueError("bad args")),
+    )
+
+    with pytest.raises(ValueError, match="bad args"):
+        session_runtime.parse_launch_options(
+            transport,
+            config_loader=lambda: (config, stores_on_parse),
+        )
+    stores_on_parse.close.assert_called_once_with()
+
+    stores_on_session = SimpleNamespace(close=Mock())
+    options = session_runtime.ChatLaunchOptions(
+        args=_options().args,
+        config=config,
+        translate=lambda key, **_kw: key,
+        translate_bundle=lambda key, _loc, **_kw: key,
+        create_asr_adapter=Mock(),
+        asr_language=lambda _cfg: "en",
+        started_at=0.0,
+        stores=stores_on_session,
+    )
+    monkeypatch.setattr(
+        session_runtime,
+        "create_chat_startup_context",
+        Mock(side_effect=session_runtime.MissingLlmProviderError("missing llm")),
+    )
+
+    with pytest.raises(session_runtime.MissingLlmProviderError):
+        session_runtime.create_chat_session(options, _Transport(streaming=True))
+    stores_on_session.close.assert_called_once_with()

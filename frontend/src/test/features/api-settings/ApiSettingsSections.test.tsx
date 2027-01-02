@@ -14,6 +14,7 @@ import { resourceLinks } from "../../../features/api-settings/apiSettingsUtils";
 import { I18nProvider } from "../../../shared/i18n";
 import { sampleConfig } from "../../../shared/platform/sampleData";
 import type { TaskSnapshot, TtsBundleDownloadResult } from "../../../shared/platform/types";
+import { applyColorScheme } from "../../../shared/theme/colorScheme";
 import { ToastProvider } from "../../../shared/ui";
 
 const filesMock = vi.hoisted(() => ({
@@ -162,8 +163,8 @@ describe("API settings sections", () => {
     expect(screen.getByText("该模型不支持思考模式。")).toBeInTheDocument();
   });
 
-  it("updates UI language and persists the self-drawn color scheme toggle", () => {
-    localStorage.setItem("shinsekai-color-scheme", "light");
+  it("updates UI language and persists the picked colour scheme", () => {
+    applyColorScheme("light");
     const onChange = vi.fn();
 
     renderZh(<ApiLanguageSection disabled={false} onChange={onChange} systemDraft={sampleConfig.system_config} />);
@@ -173,7 +174,8 @@ describe("API settings sections", () => {
     fireEvent.click(screen.getByRole("option", { name: "English" }));
     expect(onChange).toHaveBeenCalledWith("en");
 
-    fireEvent.click(screen.getByRole("checkbox"));
+    expect(screen.getByRole("radio", { name: "亮色" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "暗色" }));
     expect(localStorage.getItem("shinsekai-color-scheme")).toBe("dark");
     expect(document.documentElement).toHaveAttribute("data-color-scheme", "dark");
   });
@@ -602,5 +604,29 @@ describe("API settings sections", () => {
     expect(onCancelDownload).toHaveBeenCalledTimes(1);
     expect(onStartDownload).toHaveBeenCalledTimes(1);
     expect(onKindChange).toHaveBeenCalledWith("gptso50");
+  });
+
+  it("displays native hybrid memory engine labels when engine is onnx_sqlite_hybrid", async () => {
+    configRepositoryMock.getMemoryStatus.mockResolvedValueOnce({
+      engine: "onnx_sqlite_hybrid",
+      modelCached: false,
+      status: "not_started",
+    });
+
+    const first = renderZh(
+      <MemorySettingsSection draft={{ ...sampleConfig.api_config, memory_auto_enabled: false }} onChange={vi.fn()} />,
+    );
+    expect(await screen.findByText("本地 ONNX 混合记忆引擎已就绪 · 模型尚未下载")).toBeInTheDocument();
+    first.unmount();
+
+    configRepositoryMock.getMemoryStatus.mockResolvedValueOnce({
+      engine: "onnx_sqlite_hybrid",
+      modelCached: true,
+      status: "ready",
+    });
+    renderZh(
+      <MemorySettingsSection draft={{ ...sampleConfig.api_config, memory_auto_enabled: false }} onChange={vi.fn()} />,
+    );
+    expect(await screen.findByText("本地 ONNX 混合记忆引擎已就绪 · 模型已就绪")).toBeInTheDocument();
   });
 });

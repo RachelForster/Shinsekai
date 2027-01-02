@@ -1,0 +1,296 @@
+/* Section layout */
+.character-relation-section {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
+}
+.relation-header-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.character-relation-section > .section__header {
+  flex-wrap: wrap;
+}
+.relation-action-slot {
+  display: contents;
+}
+.relation-field {
+  display: grid;
+  gap: var(--space-2);
+  margin-block: var(--space-3);
+}
+.relation-character-picker .template-character-grid {
+  max-height: 280px;
+}
+.relation-field select {
+  width: 100%;
+  padding: 8px;
+  color: var(--color-text-primary);
+  background: var(--color-bg-panel);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+}
+/* Graph view */
+.relation-tabs {
+  display: flex;
+  gap: var(--space-2);
+}
+.relation-tabs [aria-selected="true"] {
+  border-color: var(--color-accent-secondary);
+  background: var(--color-control-active);
+}
+.relation-graph-canvas {
+  box-sizing: border-box;
+  min-width: 0;
+  background: var(--color-bg-app);
+  height: 560px;
+  min-height: 320px;
+  width: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  touch-action: none;
+}
+.relation-graph-view {
+  min-width: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+/* Character selection */
+.relation-character-picker {
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+.relation-custom-node-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.relation-character-area {
+  display: grid;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+.relation-character-area h3 {
+  margin: 0;
+}
+.relation-custom-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.relation-custom-header input {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.relation-custom-node {
+  cursor: default;
+}
+.relation-custom-node button {
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.relation-custom-node button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.relation-custom-node button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.character-relation-section [hidden] {
+  display: none;
+}
+
+/* Relationship table */
+.relation-sheet {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.relation-rows {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.relation-row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 28px minmax(0, 1fr) minmax(0, 1.5fr) minmax(76px, 0.45fr);
+  align-items: start;
+  gap: var(--space-2);
+}
+.relation-row__field {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.relation-row__label {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+.relation-row__swap {
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 36px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.relation-row__swap:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.relation-row__field .textarea {
+  height: 36px;
+  min-height: 36px;
+  max-height: 36px;
+  padding: 7px 11px;
+  line-height: 1.35;
+  resize: none;
+}
+.relation-row__number {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+.relation-row__number button {
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.relation-row__number button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+/* Column names sit in the header row; the phone card shows them beside each field instead. */
+.relation-row__inline-label {
+  display: none;
+}
+
+@media (max-width: 800px) {
+  .relation-row {
+    grid-template-columns: 24px minmax(0, 1fr) 28px minmax(0, 1fr) minmax(0, 1.5fr) minmax(56px, 0.6fr);
+  }
+}
+
+/* On a phone each relation is a small card: who to whom, then what, then how warm. */
+@media (max-width: 760px) {
+  .relation-row--header {
+    display: none;
+  }
+
+  .relation-row {
+    grid-template-columns: 24px minmax(0, 1fr) 28px minmax(0, 1fr);
+    grid-template-areas:
+      "number source swap target"
+      "number relation relation relation"
+      "number temperature temperature temperature";
+    padding: var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+  }
+
+  .relation-row__number {
+    grid-area: number;
+  }
+
+  .relation-row__field--source {
+    grid-area: source;
+  }
+
+  .relation-row__swap {
+    grid-area: swap;
+    align-self: end;
+  }
+
+  .relation-row__field--target {
+    grid-area: target;
+  }
+
+  .relation-row__description {
+    grid-area: relation;
+  }
+
+  .relation-row__field--temperature {
+    grid-area: temperature;
+    grid-template-columns: auto minmax(72px, 96px);
+    align-items: center;
+    justify-content: start;
+    gap: var(--space-2);
+  }
+
+  .relation-row__inline-label {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: 12px;
+  }
+
+  .relation-row__field .textarea {
+    height: 60px;
+    min-height: 60px;
+    max-height: 120px;
+    resize: vertical;
+  }
+
+  /* The phone field padding would squeeze the picker's arrow to nothing. */
+  .relation-row .relation-person-select__button.custom-select__button {
+    width: 36px;
+    height: 100%;
+    padding: 0;
+  }
+
+  .relation-row .relation-person-select > .input {
+    margin-right: calc(36px + var(--space-1));
+  }
+}
+
+/* Responsive layout */
+@media (max-width: 600px) {
+  .relation-graph-canvas {
+    height: 420px;
+  }
+}
+
+.relation-person-select {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  gap: var(--space-1);
+}
+.relation-person-select > .input {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-right: calc(31px + var(--space-1));
+}
+.relation-person-select__button {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 31px;
+  height: 31px;
+  min-height: 0;
+  justify-content: center;
+  padding: 0;
+  background: var(--color-border);
+}
+.relation-person-select__button:hover:not(:disabled) {
+  background: var(--color-control-hover);
+}

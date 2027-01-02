@@ -96,7 +96,7 @@ def test_missing_branch_error_includes_template_hint(monkeypatch):
     message = str(exc_info.value)
     assert "No release branch found" in message
     assert "- Parent release: v2.1.0" in message
-    assert "docs/RELEASE_PROCESS_zh-CN.md#5-bug-修复与-cherry-pick" in message
+    assert "docs/releases/RELEASE_PROCESS_zh-CN.md#5-bug-修复与-cherry-pick" in message
 
 
 def test_run_rejects_unsupported_subprocess_command(monkeypatch):

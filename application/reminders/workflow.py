@@ -3,21 +3,34 @@
 from datetime import datetime
 import random
 
+from ai.llm.template.core import PROMPT_CATALOG
 from ai.llm.template.dialog import DialogTemplateContext
 from ai.llm.template.integrations.localization import (
     _target_voice_display_name,
     _ui_voice_same_lang,
+    is_explicit_voice_language,
+    resolve_template_locale,
+    translate_template,
 )
 from ai.llm.template.reminder import (
+    REMINDER_PROMPT_SPEC,
     ReminderContext,
     build_reminder_system_section,
     build_reminder_user_section,
 )
 from core.messaging.dialog_output import has_valid_dialog_output
 from core.messaging.stream_parser import LlmResponseStreamParser
-from i18n import tr_in_bundle
 from sdk.messages import LLMDialogMessage
+from sdk.adapters.usage import usage_feature
 
+
+REMINDER_STYLE_KEYS = (
+    "session.reminder_style_direct",
+    "session.reminder_style_caring",
+    "session.reminder_style_question",
+    "session.reminder_style_playful",
+    "session.reminder_style_encouragement",
+)
 
 # Vary only the phrasing, never the event's timing, facts or character identity.
 REMINDER_EXPRESSION_STYLES = (
@@ -29,18 +42,31 @@ REMINDER_EXPRESSION_STYLES = (
 )
 
 
+def reminder_expression_styles(locale: str = "zh_CN") -> tuple[str, ...]:
+    return tuple(
+        PROMPT_CATALOG.translate(key, locale=locale) for key in REMINDER_STYLE_KEYS
+    )
+
+
 class ReminderDialogWorkflow:
     def __init__(self, config):
         self.config = config
 
     def generate(self, data, character) -> LLMDialogMessage:
-        language = self.config.config.system_config.ui_language
+        locale = resolve_template_locale(self.config)
 
         def translate(key, **kwargs):
-            return tr_in_bundle(f"template_gen.{key}", language, **kwargs)
+            return translate_template(key, locale=locale, **kwargs)
 
         now = datetime.now().astimezone()
         previous_count = data.get("delivery_count", 0)
+        characters = ((character.name, character),)
+        use_llm_translation = not _ui_voice_same_lang(
+            self.config, characters=characters
+        )
+        translation_mandatory = bool(
+            use_llm_translation and is_explicit_voice_language(self.config)
+        )
         context = ReminderContext(
             payload={
                 **data,
@@ -48,14 +74,19 @@ class ReminderDialogWorkflow:
                 "current_time": now.isoformat(timespec="seconds"),
                 "previous_reminder_count": previous_count,
                 "reminder_number": previous_count + 1,
-                "expression_style": random.choice(REMINDER_EXPRESSION_STYLES),
+                "expression_style": random.choice(reminder_expression_styles(locale)),
             },
+            locale=locale,
             dialog=DialogTemplateContext(
-                characters=((character.name, character),),
+                characters=characters,
                 translate=translate,
-                target_voice_name=_target_voice_display_name(self.config, translate),
+                target_voice_name=_target_voice_display_name(
+                    self.config, translate, characters=characters
+                ),
                 json_reminder=translate("closing_json_reminder"),
-                use_llm_translation=not _ui_voice_same_lang(self.config),
+                locale=locale,
+                use_llm_translation=use_llm_translation,
+                translation_mandatory=translation_mandatory,
                 use_choice=False,
                 use_narration=False,
                 use_stat=False,
@@ -64,8 +95,8 @@ class ReminderDialogWorkflow:
             ),
         )
         raw = self.complete(
-            build_reminder_system_section().render(context),
-            build_reminder_user_section().render(context),
+            REMINDER_PROMPT_SPEC.render_system(context),
+            REMINDER_PROMPT_SPEC.render_user(context),
         )
         if not has_valid_dialog_output(raw):
             raise ValueError("Invalid reminder dialog output")
@@ -106,17 +137,19 @@ class ReminderDialogWorkflow:
                 adapter,
                 user_template=system_prompt,
                 tools_enabled=False,
+                locale=resolve_template_locale(self.config),
                 generation_config={
                     "temperature": float(getattr(api, "temperature", 0.7)),
                     "max_tokens": 1024,
                 },
             )
-            return manager.chat(
-                user_input,
-                stream=False,
-                dialog_output_required=True,
-                include_local_time=False,
-            )
+            with usage_feature("reminder"):
+                return manager.chat(
+                    user_input,
+                    stream=False,
+                    dialog_output_required=True,
+                    include_local_time=False,
+                )
         finally:
             close = getattr(getattr(adapter, "client", None), "close", None)
             if callable(close):

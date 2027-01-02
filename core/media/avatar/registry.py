@@ -8,9 +8,13 @@
 
 from __future__ import annotations
 
+import importlib
 import logging
+import pkgutil
 import threading
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from types import ModuleType
+from typing import TypeVar
 
 from sdk.adapters import (
     AvatarFormatContribution,
@@ -21,21 +25,65 @@ from sdk.adapters import (
 logger = logging.getLogger(__name__)
 
 _STATIC_AVATAR_TYPE = "static"
+_BUILTIN_FORMAT_ATTR = "__shinsekai_builtin_avatar_format__"
+
+A = TypeVar("A", bound=ModelAssetAdapter)
 
 _lock = threading.RLock()
 _builtin: dict[str, ModelAssetAdapter] = {}
 _plugin: dict[str, ModelAssetAdapter] = {}
 
 
+def builtin_avatar_format(cls: type[A]) -> type[A]:
+    """Mark a built-in ``ModelAssetAdapter`` subclass for package auto-discovery."""
+    setattr(cls, _BUILTIN_FORMAT_ATTR, True)
+    return cls
+
+
+def discover_builtin_avatar_formats(
+    package: ModuleType | str = "core.media.avatar",
+) -> tuple[type[ModelAssetAdapter], ...]:
+    """Discover ``@builtin_avatar_format`` subclasses inside ``package`` sorted by ``format_id``."""
+    pkg = importlib.import_module(package) if isinstance(package, str) else package
+    pkg_path = getattr(pkg, "__path__", None)
+    if pkg_path is None:
+        raise ValueError(f"{getattr(pkg, '__name__', pkg)!r} is not a Python package")
+
+    found: dict[str, type[ModelAssetAdapter]] = {}
+    for mod_info in sorted(pkgutil.iter_modules(pkg_path), key=lambda item: item.name):
+        if mod_info.name.startswith("_") or mod_info.name == "registry":
+            continue
+        module = importlib.import_module(f"{pkg.__name__}.{mod_info.name}")
+        for obj in list(vars(module).values()):
+            if getattr(obj, "__module__", None) != module.__name__:
+                continue
+            if not getattr(obj, "__dict__", {}).get(_BUILTIN_FORMAT_ATTR):
+                continue
+            if not isinstance(obj, type) or not issubclass(obj, ModelAssetAdapter):
+                raise TypeError(
+                    f"@builtin_avatar_format requires a ModelAssetAdapter subclass, got {obj!r}"
+                )
+            format_id = _normalize_format_id(getattr(obj, "format_id", ""))
+            if not format_id or format_id == _STATIC_AVATAR_TYPE:
+                raise ValueError(f"Invalid built-in avatar format_id on {module.__name__}.{obj.__qualname__}")
+            existing = found.get(format_id)
+            if existing is not None and existing is not obj:
+                raise ValueError(
+                    f"Duplicate built-in avatar format {format_id!r}: "
+                    f"{existing.__module__}.{existing.__qualname__} and {module.__name__}.{obj.__qualname__}"
+                )
+            found[format_id] = obj
+    return tuple(found[key] for key in sorted(found))
+
+
 def configure_builtin_formats() -> None:
     """Explicit composition entry; harmless when both bridge and chat initialize."""
-    from core.media.avatar.l2d import Live2DAdapter
-    from core.media.avatar.mmd import MmdAdapter
+    adapter_classes = discover_builtin_avatar_formats()
     with _lock:
-        if "l2d" not in _builtin:
-            register_adapter(Live2DAdapter())
-        if "mmd" not in _builtin:
-            register_adapter(MmdAdapter())
+        for adapter_cls in adapter_classes:
+            format_id = _normalize_format_id(getattr(adapter_cls, "format_id", ""))
+            if format_id not in _builtin:
+                register_adapter(adapter_cls())
 
 
 def _normalize_format_id(format_id: object) -> str:

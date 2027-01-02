@@ -16,9 +16,14 @@ from application.chat.templates import (
     _history_id_from_scenario,
     _scenario_from_template_like,
 )
+from core.chat_history.behavior_state_store import read_latest_behavior_id_readonly
+from core.chat_history.sqlite_session_store import read_session_preferences_readonly
 from core.chat_history.storage import (
     ACTIVE_HISTORY_FILENAME,
     BRANCH_TREE_FILENAME,
+    chat_history_db_path,
+    chat_history_session_dir,
+    legacy_active_history_branch,
 )
 
 
@@ -107,3 +112,44 @@ def persist_confirmed_history_path(state: Any, history_path: str | Path) -> bool
     except OSError:
         return False
     return True
+
+
+def read_history_behavior_id(history_path: str | Path) -> str:
+    """Return the bound session behavior_id on ``history_path``'s active branch, if any."""
+    session_dir = chat_history_session_dir(history_path)
+    active_branch = legacy_active_history_branch(history_path)
+    return read_latest_behavior_id_readonly(session_dir, branch_id=active_branch)
+
+
+def read_launched_memory_mode(state: Any, history_path: str) -> str:
+    """Return the memory mode the launched chat really uses, if it has stored one."""
+    if not history_path.strip():
+        return ""
+    path = resolve_history_path_for_project(state, history_path)
+    if not chat_history_db_path(path).is_file():
+        return ""
+    return str(read_session_preferences_readonly(chat_history_session_dir(path)).get("memoryMode") or "")
+
+
+def resume_template_memory_mode(session: dict[str, Any], history_path: Path) -> str:
+    """Let a save with its own stored mode keep it; the mode may have changed since the launch."""
+    if chat_history_db_path(history_path).is_file():
+        return ""
+    return str(session.get("memoryMode") or "").strip()
+
+
+def resume_template_outfit_preferences(
+    session: dict[str, Any], history_path: Path,
+) -> dict[str, Any]:
+    """Use template outfit choices only for the save linked to that template."""
+    has_link = bool(str(session.get("historyPath") or "").strip())
+    auto_switch = session.get("autoOutfitSwitch")
+    initial_outfits = session.get("initialOutfits")
+    return {
+        "autoOutfitSwitch": (
+            auto_switch
+            if has_link and isinstance(auto_switch, bool) and not chat_history_db_path(history_path).is_file()
+            else None
+        ),
+        "initialOutfits": initial_outfits if has_link and isinstance(initial_outfits, dict) else {},
+    }

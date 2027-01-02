@@ -63,10 +63,15 @@ export function ImportPreview({
           <dd>≈ {formatNumber(preview.estimatedTotalTokens)}</dd>
         </div>
       </dl>
-      <p className="memory-import-preview__notice">
-        <AlertTriangle aria-hidden size={18} />
-        <span>{t("character.memory.importBillingNote")}</span>
-      </p>
+      {preview.chunkCount > 0 ? (
+        <p className="memory-import-preview__notice">
+          <AlertTriangle aria-hidden size={18} />
+          <span>{t("character.memory.importBillingNote")}</span>
+        </p>
+      ) : null}
+      {preview.files.some((file) => file.kind.toLowerCase() === "lorebook") ? (
+        <p className="inline-status">{t("knowledge.importLorebookNote")}</p>
+      ) : null}
       {preview.files.some((file) => file.kind.toLowerCase() === "json") ? (
         <p className="inline-status">{t("character.memory.importJsonNote")}</p>
       ) : null}
@@ -78,18 +83,26 @@ export function ImportPreview({
         </ul>
       ) : null}
       <div className="memory-import-preview__files">
-        {preview.files.map((file, index) => (
-          <div className="memory-import-preview__file" key={`${file.name}-${index}`}>
-            <strong>{file.name}</strong>
-            <span>
-              {t("character.memory.importFileDetail", {
-                chunks: formatNumber(file.chunkCount),
-                kind: file.kind.toUpperCase(),
-                tokens: formatNumber(file.sourceTokens),
-              })}
-            </span>
-          </div>
-        ))}
+        {preview.files.map((file, index) => {
+          const isLorebook = file.kind.toLowerCase() === "lorebook";
+          return (
+            <div className="memory-import-preview__file" key={`${file.name}-${index}`}>
+              <strong>{file.name}</strong>
+              <span>
+                {isLorebook
+                  ? t("knowledge.importLorebookFileDetail", {
+                      entries: formatNumber(file.dialogueLineCount),
+                      tokens: formatNumber(file.sourceTokens),
+                    })
+                  : t("character.memory.importFileDetail", {
+                      chunks: formatNumber(file.chunkCount),
+                      kind: file.kind.toUpperCase(),
+                      tokens: formatNumber(file.sourceTokens),
+                    })}
+              </span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

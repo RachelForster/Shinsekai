@@ -1,0 +1,55 @@
+.character-import-guide {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  border-color: rgba(212, 118, 92, 0.35);
+  background: linear-gradient(135deg, rgba(212, 118, 92, 0.08), rgba(255, 255, 255, 0.02));
+  margin-bottom: 16px;
+}
+
+.character-import-guide__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.character-import-guide__title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.95rem;
+}
+
+.character-import-guide__icon {
+  color: var(--accent, #d07d7d);
+  flex-shrink: 0;
+}
+
+.character-import-guide__copy,
+.character-import-guide__lorebook {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.character-import-guide__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 760px) {
+  .character-import-guide {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .character-import-guide__actions {
+    justify-content: flex-end;
+  }
+}

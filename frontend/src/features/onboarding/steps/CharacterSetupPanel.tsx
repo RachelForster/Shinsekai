@@ -1,36 +1,35 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, FileUp } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowUpRight, ExternalLink, FileUp, Info } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 import { openExternal } from "../../../entities/files/repository";
-import { charactersQueryKey, importCharacters, listCharacters } from "../../../entities/character/repository";
-import type { Character } from "../../../entities/config/types";
-import { Button, EmptyState, QueryErrorState, useToast } from "../../../shared/ui";
+import { charactersQueryKey, listCharacters } from "../../../entities/character/repository";
+import { useIsPhoneViewport } from "../../../shared/hooks/useIsPhoneViewport";
+import { formatCharacterDisplayName, useI18n } from "../../../shared/i18n";
+import { Button, EmptyState, QueryErrorState } from "../../../shared/ui";
 import { CHARACTER_RESOURCES_URL } from "../../character-editor/characterEditorUtils";
 import { ExistingList, OnboardingPanelLayout } from "../OnboardingPanelLayout";
-import type { OnboardingCopy } from "../onboardingCopy";
+import { getAiCharacters } from "../onboardingUtils";
+import { CHARACTER_FILE_TYPES, useCharacterImport } from "../useCharacterImport";
+import { CharacterChoice } from "./CharacterChoice";
 
 interface CharacterSetupPanelProps {
-  copy: OnboardingCopy;
+  onPick?: (name: string) => void;
+  picked?: string;
 }
 
-export function CharacterSetupPanel({ copy }: CharacterSetupPanelProps) {
-  const queryClient = useQueryClient();
-  const { showToast } = useToast();
+const ignorePick = () => {};
+
+export function CharacterSetupPanel({ onPick = ignorePick, picked = "" }: CharacterSetupPanelProps) {
+  const { t } = useI18n();
+  const isPhone = useIsPhoneViewport();
+  const navigate = useNavigate();
   const charactersQuery = useQuery({ queryFn: listCharacters, queryKey: charactersQueryKey });
 
-  const importMutation = useMutation({
-    mutationFn: (files: File[]) => importCharacters(files),
-    onError(error) {
-      showToast({ kind: "error", message: error instanceof Error ? error.message : "", title: copy.toastFailed });
-    },
-    onSuccess(imported) {
-      void queryClient.invalidateQueries({ queryKey: charactersQueryKey });
-      showToast({ kind: "success", message: String(imported.length), title: copy.characters.imported });
-    },
-  });
+  const importMutation = useCharacterImport();
 
   if (charactersQuery.isLoading) {
-    return <EmptyState title={copy.common.loading} />;
+    return <EmptyState title={t("onboarding.common.loading")} />;
   }
 
   if (charactersQuery.isError) {
@@ -38,27 +37,30 @@ export function CharacterSetupPanel({ copy }: CharacterSetupPanelProps) {
       <QueryErrorState
         error={charactersQuery.error}
         onRetry={() => void charactersQuery.refetch()}
-        retryLabel={copy.actions.retry}
-        title={copy.toastFailed}
+        retryLabel={t("onboarding.actions.retry")}
+        title={t("onboarding.toastFailed")}
       />
     );
   }
 
-  const characters = charactersQuery.data ?? [];
+  if (!isPhone) {
+    return <CharacterChoice characters={charactersQuery.data ?? []} onPick={onPick} picked={picked} />;
+  }
+
+  const aiCharacters = getAiCharacters(charactersQuery.data ?? []);
 
   return (
     <OnboardingPanelLayout
-      copy={copy}
-      description={copy.characters.description}
-      done={characters.length > 0}
-      title={copy.characters.title}
+      description={t("onboarding.mobile.characters.description")}
+      done={aiCharacters.length > 0}
+      title={t("onboarding.mobile.characters.title")}
     >
       <div className="onboarding-resource-steps">
         <section className="onboarding-resource-step">
           <span className="onboarding-resource-step__index">1</span>
           <div className="onboarding-resource-step__body">
-            <h3>{copy.characters.resourceLink}</h3>
-            <p>{copy.characters.resourceBody}</p>
+            <h3>{t("onboarding.characters.resourceLink")}</h3>
+            <p>{t("onboarding.characters.resourceBody")}</p>
           </div>
           <Button
             className="onboarding-compact-button"
@@ -66,15 +68,19 @@ export function CharacterSetupPanel({ copy }: CharacterSetupPanelProps) {
             onClick={() => openExternal(CHARACTER_RESOURCES_URL)}
             variant="ghost"
           >
-            {copy.characters.resourceLink}
+            {t("onboarding.characters.resourceLink")}
           </Button>
         </section>
+
         <section className="onboarding-resource-step">
           <span className="onboarding-resource-step__index">2</span>
           <div className="onboarding-resource-step__body">
-            <h3>{copy.actions.import}</h3>
-            <p>{copy.characters.description}</p>
-            <ExistingList emptyLabel={copy.characters.empty} items={characters.map((item) => item.name)} />
+            <h3>{t("onboarding.characters.importTitle")}</h3>
+            <p>{t("onboarding.characters.importHint")}</p>
+            <ExistingList
+              emptyLabel={t("onboarding.characters.empty")}
+              items={aiCharacters.map((item) => formatCharacterDisplayName(item, t))}
+            />
           </div>
           <Button
             className="onboarding-compact-button onboarding-file-picker-button"
@@ -82,9 +88,9 @@ export function CharacterSetupPanel({ copy }: CharacterSetupPanelProps) {
             loading={importMutation.isPending}
             variant="primary"
           >
-            {copy.actions.import}
+            {t("onboarding.actions.import")}
             <input
-              accept=".char,.cha"
+              accept={CHARACTER_FILE_TYPES}
               multiple
               onChange={(event) => {
                 const files = Array.from(event.target.files ?? []);
@@ -97,6 +103,19 @@ export function CharacterSetupPanel({ copy }: CharacterSetupPanelProps) {
             />
           </Button>
         </section>
+      </div>
+
+      <div className="onboarding-resource-note onboarding-resource-note--with-action">
+        <Info aria-hidden size={18} />
+        <span>{t("onboarding.mobile.characters.createBody")}</span>
+        <Button
+          className="onboarding-compact-button"
+          icon={<ArrowUpRight aria-hidden size={14} />}
+          onClick={() => navigate("/settings/characters")}
+          variant="ghost"
+        >
+          {t("onboarding.mobile.characters.create")}
+        </Button>
       </div>
     </OnboardingPanelLayout>
   );
