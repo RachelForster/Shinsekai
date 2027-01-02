@@ -79,10 +79,14 @@ export function buildRestoredSessionSnapshot({
         : [];
   const restoredMediaSelectionMode = createOnly ? "indexed" : (launchSession.mediaSelectionMode ?? "indexed");
   const restoredPlayer = normalizePlayerOptions(launchSession);
+  const explicitBackground = String(launchSession.background || "").trim();
+  const rawBackgroundNames = Array.isArray(launchSession.backgroundNames)
+    ? launchSession.backgroundNames.filter((name) => Boolean(String(name || "").trim()))
+    : [];
   const restoredBackgrounds =
-    Array.isArray(launchSession.backgroundNames) && launchSession.backgroundNames.length
-      ? launchSession.backgroundNames
-      : [launchSession.background || TRANSPARENT_BACKGROUND_NAME];
+    rawBackgroundNames.length && (!explicitBackground || rawBackgroundNames.includes(explicitBackground))
+      ? rawBackgroundNames
+      : [explicitBackground || TRANSPARENT_BACKGROUND_NAME];
   const restoredBackground = restoredBackgrounds[0] || TRANSPARENT_BACKGROUND_NAME;
   const restoredBehaviorId = createOnly
     ? String(initialBehaviorId ?? "").trim()

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from ai.llm.template_generator import normalize_selected_backgrounds
 from application.chat.player_control import resolve_player, resolve_player_display_name
 from application.chat.build_effect_context import build_effect_context
 from application.chat.conversation_library import (
@@ -54,6 +53,7 @@ from application.chat.templates import (
     _resolve_template_character_names,
     _resume_template_parts,
     _scenario_from_template_like,
+    normalize_selected_backgrounds,
 )
 from application.chat.dialog_formats import normalize_output_format
 from application.runtime.dependencies import runtime_dependency_error_from_text

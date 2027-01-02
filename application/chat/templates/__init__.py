@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 from ai.llm.template.integrations.localization import translate_template
-from ai.llm.template_generator import NoValidCharactersError, json_format_reminder
+from ai.llm.template_generator import (
+    NoValidCharactersError,
+    json_format_reminder,
+    normalize_selected_backgrounds,
+)
 
 from .catalog import (
     _generate_template_summary,
